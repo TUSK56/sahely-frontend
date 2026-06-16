@@ -3,7 +3,7 @@
 import { useState, ChangeEvent, FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import signUpImg from "@/public/images/signUpImg.png"
+import signUpImg from "@/public/images/signUpImg.png";
 interface FormData {
   fullName: string;
   phoneNumber: string;
@@ -134,26 +134,17 @@ export default function page() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* ── Left panel ── */}
-      <div className="relative hidden lg:flex lg:w-[45%] xl:w-1/2 flex-col justify-end overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-end overflow-hidden">
         {/* Background image — replace src with your actual asset */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-     
-        >
-          <Image 
-          src="signUpImg" 
-          />
+        <div className="absolute inset-0 bg-cover bg-center">
+          <Image src={signUpImg} alt="sign up" fill />
         </div>
 
         {/* Dark gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-
-        {/* Logo */}
-        <div className="relative z-10 p-8 pb-0">
-          <div className="flex items-center gap-3">
-            {/* Replace with <Image src="/logo.svg" … /> when asset is available */}
-            <SahelyLogo />
-          </div>
+        {/* logo */}
+        <div>
+          <h1 className="text-red-600">maher mayar </h1>
         </div>
 
         {/* Bottom copy */}
@@ -161,7 +152,7 @@ export default function page() {
           <h2 className="text-white text-3xl xl:text-4xl font-semibold leading-tight mb-3">
             Elegance in every sunrise.
           </h2>
-          <p className="text-white/75 text-sm xl:text-base max-w-sm leading-relaxed">
+          <p className="text-white/55 text-sm xl:text-base max-w-sm leading-relaxed">
             Join an exclusive community of property owners and investors in
             Egypt&apos;s most sought-after coastal destination.
           </p>
@@ -169,214 +160,213 @@ export default function page() {
       </div>
 
       {/* ── Right panel ── */}
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:px-8 bg-white">
-        {/* Mobile logo */}
-        <div className="lg:hidden mb-8 self-start">
-          <SahelyLogo dark />
-        </div>
+      <div
+        className="w-full lg:w-1/2 xl:w-[50%] flex items-center justify-center
+       bg-white px-6 overflow-y-auto"
+      >
+        <div className="w-full max-w-[420px] py-8">
+          <div className="w-full max-w-md">
+            {/* Heading */}
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
+              Create an account
+            </h1>
+            <p className="text-sm text-gray-500 mb-5">
+              Complete your registration to access the most exclusive listings
+              in the North Coast.
+            </p>
 
-        <div className="w-full max-w-md">
-          {/* Heading */}
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1">
-            Create an account
-          </h1>
-          <p className="text-sm text-gray-500 mb-5">
-            Complete your registration to access the most exclusive listings in
-            the North Coast.
-          </p>
-
-          {/* Progress bar */}
-          <div className="mb-6">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-medium text-[#C49A3C] uppercase tracking-widest">
-                Registration Progress
-              </span>
-              <span className="text-xs text-gray-400">
-                Step {step} of {totalSteps}
-              </span>
-            </div>
-            <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-[#C49A3C] rounded-full transition-all duration-500"
-                style={{ width: `${(step / totalSteps) * 100}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* Full Name */}
-            <Field
-              label="Full Name"
-              error={errors.fullName}
-            >
-              <input
-                type="text"
-                name="fullName"
-                placeholder="Toka Yasser"
-                value={formData.fullName}
-                onChange={handleChange}
-                className={inputClass(!!errors.fullName)}
-              />
-            </Field>
-
-            {/* Phone */}
-            <Field label="Phone Number" error={errors.phoneNumber}>
-              <input
-                type="tel"
-                name="phoneNumber"
-                placeholder="+20 1XX XXX XXXX"
-                value={formData.phoneNumber}
-                onChange={handleChange}
-                className={inputClass(!!errors.phoneNumber)}
-              />
-            </Field>
-
-            {/* Email */}
-            <Field label="Email Address" error={errors.emailAddress}>
-              <input
-                type="email"
-                name="emailAddress"
-                placeholder="tokayasser345@gmail.com"
-                value={formData.emailAddress}
-                onChange={handleChange}
-                className={inputClass(!!errors.emailAddress)}
-              />
-            </Field>
-
-            {/* Date of Birth */}
-            <Field label="Date of Birth" error={errors.dateOfBirth}>
-              <input
-                type="date"
-                name="dateOfBirth"
-                value={formData.dateOfBirth}
-                onChange={handleChange}
-                className={inputClass(!!errors.dateOfBirth)}
-              />
-            </Field>
-
-            {/* Password row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Password" error={errors.password}>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className={inputClass(!!errors.password) + " pr-10"}
-                  />
-                  <EyeToggle
-                    show={showPassword}
-                    onToggle={() => setShowPassword((v) => !v)}
-                  />
-                </div>
-              </Field>
-
-              <Field label="Confirm Password" error={errors.confirmPassword}>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    name="confirmPassword"
-                    placeholder="••••••••"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className={
-                      inputClass(!!errors.confirmPassword) + " pr-10"
-                    }
-                  />
-                  <EyeToggle
-                    show={showConfirmPassword}
-                    onToggle={() => setShowConfirmPassword((v) => !v)}
-                  />
-                </div>
-              </Field>
-            </div>
-
-            {/* Identity Verification notice */}
-            <div className="flex gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-600 leading-relaxed">
-              <span className="mt-0.5 text-[#C49A3C] shrink-0">
-                <ShieldIcon />
-              </span>
-              <div>
-                <p className="font-semibold text-gray-700 mb-0.5">
-                  Identity Verification Protocol
-                </p>
-                Our premium network requires a mandatory AI-Driven OCR Scan and
-                Liveness Check in the next step to ensure a secure environment
-                for all members.
+            {/* Progress bar */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-[#C49A3C] uppercase tracking-widest">
+                  Registration Progress
+                </span>
+                <span className="text-xs text-gray-400">
+                  Step {step} of {totalSteps}
+                </span>
+              </div>
+              <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#C49A3C] rounded-full transition-all duration-500"
+                  style={{ width: `${(step / totalSteps) * 100}%` }}
+                />
               </div>
             </div>
 
-            {/* Terms checkbox */}
-            <div>
-              <label className="flex items-start gap-2.5 cursor-pointer">
+            {/* Form */}
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {/* Full Name */}
+              <Field label="Full Name" error={errors.fullName}>
                 <input
-                  type="checkbox"
-                  name="agreeToTerms"
-                  checked={formData.agreeToTerms}
+                  type="text"
+                  name="fullName"
+                  placeholder="Toka Yasser"
+                  value={formData.fullName}
                   onChange={handleChange}
-                  className="mt-0.5 w-4 h-4 accent-[#C49A3C] cursor-pointer"
+                  className={inputClass(!!errors.fullName)}
                 />
-                <span className="text-xs text-gray-500">
-                  I agree to the{" "}
-                  <Link
-                    href="/terms"
-                    className="text-[#C49A3C] hover:underline"
-                  >
-                    Terms of Service
-                  </Link>{" "}
-                  and{" "}
-                  <Link
-                    href="/privacy"
-                    className="text-[#C49A3C] hover:underline"
-                  >
-                    Privacy Policy
-                  </Link>
+              </Field>
+
+              {/* Phone */}
+              <Field label="Phone Number" error={errors.phoneNumber}>
+                <input
+                  type="tel"
+                  name="phoneNumber"
+                  placeholder="+20 1XX XXX XXXX"
+                  value={formData.phoneNumber}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.phoneNumber)}
+                />
+              </Field>
+
+              {/* Email */}
+              <Field label="Email Address" error={errors.emailAddress}>
+                <input
+                  type="email"
+                  name="emailAddress"
+                  placeholder="tokayasser345@gmail.com"
+                  value={formData.emailAddress}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.emailAddress)}
+                />
+              </Field>
+
+              {/* Date of Birth */}
+              <Field label="Date of Birth" error={errors.dateOfBirth}>
+                <input
+                  type="date"
+                  name="dateOfBirth"
+                  value={formData.dateOfBirth}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.dateOfBirth)}
+                />
+              </Field>
+
+              {/* Password row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Password" error={errors.password}>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="••••••••"
+                      value={formData.password}
+                      onChange={handleChange}
+                      className={inputClass(!!errors.password) + " pr-10"}
+                    />
+                    <EyeToggle
+                      show={showPassword}
+                      onToggle={() => setShowPassword((v) => !v)}
+                    />
+                  </div>
+                </Field>
+
+                <Field label="Confirm Password" error={errors.confirmPassword}>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      name="confirmPassword"
+                      placeholder="••••••••"
+                      value={formData.confirmPassword}
+                      onChange={handleChange}
+                      className={
+                        inputClass(!!errors.confirmPassword) + " pr-10"
+                      }
+                    />
+                    <EyeToggle
+                      show={showConfirmPassword}
+                      onToggle={() => setShowConfirmPassword((v) => !v)}
+                    />
+                  </div>
+                </Field>
+              </div>
+
+              {/* Identity Verification notice */}
+              <div className="flex gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-600 leading-relaxed">
+                <span className="mt-0.5 text-[#C49A3C] shrink-0">
+                  <ShieldIcon />
                 </span>
-              </label>
-              {errors.agreeToTerms && (
-                <p className="mt-1 text-xs text-red-500">
-                  {errors.agreeToTerms}
-                </p>
-              )}
-            </div>
+                <div>
+                  <p className="font-semibold text-gray-700 mb-0.5">
+                    Identity Verification Protocol
+                  </p>
+                  Our premium network requires a mandatory AI-Driven OCR Scan
+                  and Liveness Check in the next step to ensure a secure
+                  environment for all members.
+                </div>
+              </div>
 
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3.5 rounded-xl bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98] text-white font-semibold text-sm tracking-wide transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {isLoading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Creating account…
-                </>
-              ) : (
-                "Create Account"
-              )}
-            </button>
-          </form>
+              {/* Terms checkbox */}
+              <div>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="agreeToTerms"
+                    checked={formData.agreeToTerms}
+                    onChange={handleChange}
+                    className="mt-0.5 w-4 h-4 accent-[#C49A3C] cursor-pointer"
+                  />
+                  <span className="text-xs text-gray-500">
+                    I agree to the{" "}
+                    <Link
+                      href="/terms"
+                      className="text-[#C49A3C] hover:underline"
+                    >
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      href="/privacy"
+                      className="text-[#C49A3C] hover:underline"
+                    >
+                      Privacy Policy
+                    </Link>
+                  </span>
+                </label>
+                {errors.agreeToTerms && (
+                  <p className="mt-1 text-xs text-red-500">
+                    {errors.agreeToTerms}
+                  </p>
+                )}
+              </div>
 
-          {/* Footer link */}
-          <p className="mt-5 text-center text-sm text-gray-500">
-            Already have an account?{" "}
-            <Link
-              href="/login"
-              className="text-[#C49A3C] font-medium hover:underline"
-            >
-              Login
-            </Link>
-          </p>
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 !rounded-full  bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
+               text-black font-semibold text-sm tracking-wide transition-all duration-200
+                disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
+                    Creating account…
+                  </>
+                ) : (
+                  "Create Account"
+                )}
+              </button>
+            </form>
+
+            {/* Footer link */}
+            <p className="mt-5 text-center text-sm text-gray-500">
+              Already have an account?{" "}
+              <Link
+                href="/login"
+                className="text-[#C49A3C] font-medium hover:underline"
+              >
+                Login
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/* ─── Helpers ─────────────────────────────────────────────── */
+/* Helpers  */
 
 function inputClass(hasError: boolean) {
   return [
@@ -423,13 +413,37 @@ function EyeToggle({
       aria-label={show ? "Hide password" : "Show password"}
     >
       {show ? (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 4.411m0 0L21 21" />
+        <svg
+          className="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 4.411m0 0L21 21"
+          />
         </svg>
       ) : (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        <svg
+          className="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+          />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+          />
         </svg>
       )}
     </button>
@@ -441,17 +455,44 @@ function SahelyLogo({ dark = false }: { dark?: boolean }) {
   const color = dark ? "#1a1a2e" : "white";
   const gold = "#C49A3C";
   return (
-    <svg width="140" height="48" viewBox="0 0 140 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      width="140"
+      height="48"
+      viewBox="0 0 140 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
       {/* Mountain / roof icon */}
       <path d="M12 30 L20 14 L28 30Z" fill={gold} />
       <circle cx="24" cy="12" r="4" fill={gold} />
       {/* Wave */}
-      <path d="M10 34 Q16 30 22 34 Q28 38 34 34" stroke={gold} strokeWidth="2" fill="none" strokeLinecap="round"/>
+      <path
+        d="M10 34 Q16 30 22 34 Q28 38 34 34"
+        stroke={gold}
+        strokeWidth="2"
+        fill="none"
+        strokeLinecap="round"
+      />
       {/* SAHELY text */}
-      <text x="40" y="26" fontFamily="Georgia, serif" fontSize="18" fontWeight="700" fill={color} letterSpacing="2">
+      <text
+        x="40"
+        y="26"
+        fontFamily="Georgia, serif"
+        fontSize="18"
+        fontWeight="700"
+        fill={color}
+        letterSpacing="2"
+      >
         SAHELY
       </text>
-      <text x="40" y="38" fontFamily="Georgia, serif" fontSize="7" fill={gold} letterSpacing="3">
+      <text
+        x="40"
+        y="38"
+        fontFamily="Georgia, serif"
+        fontSize="7"
+        fill={gold}
+        letterSpacing="3"
+      >
         LUXURY NORTH COAST
       </text>
     </svg>
@@ -460,8 +501,19 @@ function SahelyLogo({ dark = false }: { dark?: boolean }) {
 
 function ShieldIcon() {
   return (
-    <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+    <svg
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+      />
     </svg>
   );
 }

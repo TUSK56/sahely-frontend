@@ -27,9 +27,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex">
+  <div className="h-screen w-full flex overflow-hidden">
       {/* LEFT SIDE — Hero Image */}
-      <div className="relative hidden lg:flex lg:w-1/2 xl:w-[50%] px-10  overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-end overflow-hidden">
         <Image
           src={seaEntrance}
           alt="Luxury North Coast"
@@ -39,7 +39,7 @@ export default function LoginPage() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
 
-        <div className="relative z-10 flex flex-col gap-8 w-full">
+        <div className="relative z-10 flex flex-col gap-8 w-full p-10">
           <div className="flex justify-center">
             <Image
               src={LogoBranding}
@@ -62,11 +62,12 @@ export default function LoginPage() {
               exclusive properties in Marassi, Hacienda, and beyond.
             </p>
           </div>
+
           {/* Feature badges */}
-          <div className="flex flex-col gap-2 mt-6">
+          <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full border border-[#c89f4a] flex items-center justify-center bg-[#c89f4a]/10">
-                <Image src={biometric} width={17} />
+                <Image src={biometric} width={17} alt="biometric" />
               </div>
               <span className="text-white/80 text-sm">
                 Biometric Identity Verification
@@ -74,7 +75,7 @@ export default function LoginPage() {
             </div>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full border border-[#c89f4a] flex items-center justify-center bg-[#c89f4a]/10">
-                <Image src={container} width={15} />
+                <Image src={container} width={15} alt="encryption" />
               </div>
               <span className="text-white/80 text-sm">
                 Bank-Grade Encryption
@@ -82,7 +83,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="mx-auto ">
+          <div className="mx-auto">
             <span className="text-xs text-white/70">
               © 2024 Sahely. Luxury Living on the North Coast.
             </span>
@@ -91,8 +92,8 @@ export default function LoginPage() {
       </div>
 
       {/* RIGHT SIDE — Login Form */}
-      <div className="w-full lg:w-1/2 xl:w-[50%] flex items-center justify-center bg-white px-6 ">
-        <div className="w-full max-w-[420px]">
+      <div className="w-full lg:w-1/2 xl:w-[50%] flex items-center justify-center bg-white px-6 overflow-y-auto">
+        <div className="w-full max-w-[420px] py-8">
           {/* Tabs */}
           <div className="flex border-b border-gray-200 mb-8">
             <button
@@ -106,11 +107,10 @@ export default function LoginPage() {
               Login
             </button>
             <button
-                          onClick={() => router.push("/signUp")}
-
+              onClick={() => router.push("/signUp")}
               className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
                 activeTab === "signUp"
-                  ? " border-b-2 border-[#c89f4a]"
+                  ? "border-b-2 border-[#c89f4a]"
                   : "text-gray-400 hover:text-gray-600"
               }`}
             >
@@ -146,6 +146,7 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+
             {/* Password */}
             <div>
               <label className="text-[10px] tracking-widest text-gray-400 uppercase font-medium block mb-1.5">
@@ -167,20 +168,14 @@ export default function LoginPage() {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
                 >
-                  {showPassword ? (
-                    <FaEye size={18} />
-                  ) : (
-                    <FaEyeSlash size={18} />
-                  )}
+                  {showPassword ? <FaEye size={18} /> : <FaEyeSlash size={18} />}
                 </button>
               </div>
 
-              {/* Forgot password */}
               <div className="text-right mt-2">
                 <button
                   type="button"
                   className="text-xs text-[#c89f4a] hover:underline"
-                  // forget password logic
                 >
                   Forgot Access Code?
                 </button>
@@ -191,11 +186,10 @@ export default function LoginPage() {
             <button
               onClick={() => router.push("/ChooseRolePage")}
               type="submit"
-              className="w-full bg-[#1a1f2e] hover:bg-[#252c3d] text-white py-3.5 !rounded-full text-sm  cursor-pointer
-               font-medium flex items-center justify-center gap-2 
-               transition-colors mt-2 shadow-xl"
+              className="w-full bg-[#1a1f2e] hover:bg-[#252c3d] text-white
+               py-3.5 !rounded-full text-sm cursor-pointer font-medium flex items-center justify-center gap-2 transition-colors mt-2 shadow-xl"
             >
-              <Image src={checkIcon} width={15} />
+              <Image src={checkIcon} width={15} alt="check" />
               Secure Entrance
             </button>
           </form>
@@ -206,48 +200,22 @@ export default function LoginPage() {
               Secure Biometric Entry
             </p>
             <div className="flex gap-4">
-              {/* Face ID */}
               <button
                 type="button"
                 className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:border-[#c89f4a]/50 hover:text-[#c89f4a] transition"
-                // Face  ID loggic
               >
-                <svg
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
+                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 3.75H6A2.25 2.25 0 003.75 6v1.5M16.5 3.75H18A2.25 2.25 0 0120.25 6v1.5m0 9V18A2.25 2.25 0 0118 20.25h-1.5m-9 0H6A2.25 2.25 0 013.75 18v-1.5M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
                 Face ID
               </button>
 
-              {/* Touch ID */}
               <button
                 type="button"
                 className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:border-[#c89f4a]/50 hover:text-[#c89f4a] transition"
-                // Touch ID loggic
               >
-                <svg
-                  width="18"
-                  height="18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"
-                  />
+                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33" />
                 </svg>
                 Touch ID
               </button>
@@ -255,23 +223,14 @@ export default function LoginPage() {
           </div>
 
           {/* Footer links */}
-          <div className="flex justify-center gap-6 mt-10 text-gray-400 ">
-            <button
-              type="button"
-              className="text-[10px] tracking-widest  uppercase hover:text-gray-500 transition"
-            >
+          <div className="flex justify-center gap-6 mt-10 text-gray-400">
+            <button type="button" className="text-[10px] tracking-widest uppercase hover:text-gray-500 transition">
               Help Center
             </button>
-            <button
-              type="button"
-              className="text-[10px] tracking-widest  uppercase hover:text-gray-500 transition"
-            >
+            <button type="button" className="text-[10px] tracking-widest uppercase hover:text-gray-500 transition">
               Guest Access
             </button>
-            <button
-              type="button"
-              className="text-[10px] tracking-widest  uppercase hover:text-gray-500 transition"
-            >
+            <button type="button" className="text-[10px] tracking-widest uppercase hover:text-gray-500 transition">
               Properties
             </button>
           </div>
