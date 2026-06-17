@@ -3,8 +3,7 @@
 import Image from "next/image";
 import { ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
-import { colors, fonts, radius } from "@/lib/tokens";
-
+import { colors, fonts, radius } from "@/src/lib/tokens";
 function SahelyLogo({ className = "", color = colors.text.inverse }: { className?: string; color?: string }) {
   return (
     <svg

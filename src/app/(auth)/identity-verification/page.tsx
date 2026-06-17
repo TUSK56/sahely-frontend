@@ -7,7 +7,7 @@ import {
   ArrowRight,
   UploadCloud,
 } from "lucide-react";
-import { colors, fonts, radius, shadows } from "@/lib/tokens";
+import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
 
 function SahelyLogo({ className = "" }: { className?: string }) {
   return (

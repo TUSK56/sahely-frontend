@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
-import { colors, fonts, radius, shadows } from "@/lib/tokens";
+import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
 
 function SahelyLogo({ className = "", color = colors.primary }: { className?: string; color?: string }) {
   return (
