@@ -22,7 +22,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-<<<<<<< HEAD
   return (
     <html
       lang="en"
@@ -32,13 +31,3 @@ export default function RootLayout({
     </html>
   );
 }
-=======
-return (
-  <html
-    lang="en"
-    className={`${geistSans.variable} ${geistMono.variable} antialiased h-full`}
-  >
-    <body className="h-full flex flex-col">{children}</body>
-  </html>
-)}
->>>>>>> 9bf4e6f (update)
