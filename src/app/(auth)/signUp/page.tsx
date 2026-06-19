@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import signUpImg from "@/public/images/signUpImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
+
 interface FormData {
   fullName: string;
   phoneNumber: string;
@@ -28,6 +29,8 @@ interface FormErrors {
 }
 
 export default function page() {
+  const router = useRouter();
+
   const [formData, setFormData] = useState<FormData>({
     fullName: "",
     phoneNumber: "",
@@ -73,7 +76,11 @@ export default function page() {
     } else {
       const dob = new Date(formData.dateOfBirth);
       const today = new Date();
-      const age = today.getFullYear() - dob.getFullYear();
+      let age = today.getFullYear() - dob.getFullYear();
+      const monthDiff = today.getMonth() - dob.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+        age--;
+      }
       if (age < 18) {
         newErrors.dateOfBirth = "You must be at least 18 years old";
       }
@@ -107,7 +114,6 @@ export default function page() {
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
-    // Clear error on change
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -123,10 +129,9 @@ export default function page() {
 
     setIsLoading(true);
     try {
-      // Replace with your actual API call
       await new Promise((resolve) => setTimeout(resolve, 1500));
       console.log("Form submitted:", formData);
-      // router.push('/verify-phone') // uncomment and import useRouter
+      router.push("/verification");
     } catch (error) {
       console.error("Submission error:", error);
     } finally {
@@ -135,230 +140,206 @@ export default function page() {
   };
 
   return (
-   <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
+        <Image src={signUpImg} alt="sign up" fill className="object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-  {/* ── Left panel ── */}
-  <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
-    <Image src={signUpImg} alt="sign up" fill className="object-cover" />
-    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-
-    {/* Logo — TOP CENTER */}
-    <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
-      <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
-      <div className="flex flex-col">
-        <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
-          SAHELY
-        </span>
-        <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
-        <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
-          LUXURY NORTH COAST
-        </span>
-      </div>
-    </div>
-
-    {/* Bottom copy */}
-    <div className="relative z-10 p-8">
-      <h2 className="text-white text-3xl xl:text-4xl font-semibold leading-tight mb-3">
-        Elegance in every sunrise.
-      </h2>
-      <p className="text-white/55 text-sm xl:text-base max-w-sm leading-relaxed">
-        Join an exclusive community of property owners and investors in
-        Egypt&apos;s most sought-after coastal destination.
-      </p>
-    </div>
-  </div>
-
-  {/* ── Right panel ── */}
-  <div className="flex-1 lg:w-1/2 xl:w-[50%] overflow-y-auto bg-white">
-    <div className="flex flex-col justify-center min-h-full px-6 py-6 sm:px-8">
-      <div className="w-full max-w-[420px] mx-auto">
-
-        {/* Heading */}
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
-          Create an account
-        </h1>
-        <p className="text-sm text-gray-500 mb-4">
-          Complete your registration to access the most exclusive listings
-          in the North Coast.
-        </p>
-
-        {/* Progress bar */}
-        <div className="mb-5">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-[#C49A3C] uppercase tracking-widest">
-              Registration Progress
+        <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
+          <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
+          <div className="flex flex-col">
+            <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
+              SAHELY
             </span>
-            <span className="text-xs text-gray-400">
-              Step {step} of {totalSteps}
+            <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
+            <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
+              LUXURY NORTH COAST
             </span>
-          </div>
-          <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-[#C49A3C] rounded-full transition-all duration-500"
-              style={{ width: `${(step / totalSteps) * 100}%` }}
-            />
           </div>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <div className="relative z-10 p-8">
+          <h2 className="text-white text-3xl xl:text-4xl font-semibold leading-tight mb-3">
+            Elegance in every sunrise.
+          </h2>
+          <p className="text-white/55 text-sm xl:text-base max-w-sm leading-relaxed">
+            Join an exclusive community of property owners and investors in
+            Egypt&apos;s most sought-after coastal destination.
+          </p>
+        </div>
+      </div>
 
-          {/* Full Name */}
-          <Field label="Full Name" error={errors.fullName}>
-            <input
-              type="text"
-              name="fullName"
-              placeholder="Toka Yasser"
-              value={formData.fullName}
-              onChange={handleChange}
-              className={inputClass(!!errors.fullName)}
-            />
-          </Field>
+      <div className="flex-1 lg:w-1/2 xl:w-[50%] overflow-y-auto bg-white">
+        <div className="flex flex-col justify-center min-h-full px-6 py-6 sm:px-8">
+          <div className="w-full max-w-[420px] mx-auto">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
+              Create an account
+            </h1>
+            <p className="text-sm text-gray-500 mb-4">
+              Complete your registration to access the most exclusive listings
+              in the North Coast.
+            </p>
 
-          {/* Phone */}
-          <Field label="Phone Number" error={errors.phoneNumber}>
-            <input
-              type="tel"
-              name="phoneNumber"
-              placeholder="+20 1XX XXX XXXX"
-              value={formData.phoneNumber}
-              onChange={handleChange}
-              className={inputClass(!!errors.phoneNumber)}
-            />
-          </Field>
-
-          {/* Email */}
-          <Field label="Email Address" error={errors.emailAddress}>
-            <input
-              type="email"
-              name="emailAddress"
-              placeholder="tokayasser345@gmail.com"
-              value={formData.emailAddress}
-              onChange={handleChange}
-              className={inputClass(!!errors.emailAddress)}
-            />
-          </Field>
-
-          {/* Date of Birth */}
-          <Field label="Date of Birth" error={errors.dateOfBirth}>
-            <input
-              type="date"
-              name="dateOfBirth"
-              value={formData.dateOfBirth}
-              onChange={handleChange}
-              className={inputClass(!!errors.dateOfBirth)}
-            />
-          </Field>
-
-          {/* Password row */}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Password" error={errors.password}>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className={inputClass(!!errors.password) + " pr-10"}
-                />
-                <EyeToggle show={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+            <div className="mb-5">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-[#C49A3C] uppercase tracking-widest">
+                  Registration Progress
+                </span>
+                <span className="text-xs text-gray-400">
+                  Step {step} of {totalSteps}
+                </span>
               </div>
-            </Field>
-
-            <Field label="Confirm Password" error={errors.confirmPassword}>
-              <div className="relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  name="confirmPassword"
-                  placeholder="••••••••"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  className={inputClass(!!errors.confirmPassword) + " pr-10"}
+              <div className="h-1 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#C49A3C] rounded-full transition-all duration-500"
+                  style={{ width: `${(step / totalSteps) * 100}%` }}
                 />
-                <EyeToggle show={showConfirmPassword} onToggle={() => setShowConfirmPassword((v) => !v)} />
               </div>
-            </Field>
-          </div>
-
-          {/* Identity Verification notice */}
-          <div className="flex gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-600 leading-relaxed">
-            <span className="mt-0.5 text-[#C49A3C] shrink-0">
-              <ShieldIcon />
-            </span>
-            <div>
-              <p className="font-semibold text-gray-700 mb-0.5">
-                Identity Verification Protocol
-              </p>
-              Our premium network requires a mandatory AI-Driven OCR Scan
-              and Liveness Check in the next step to ensure a secure
-              environment for all members.
             </div>
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-3">
+              <Field label="Full Name" error={errors.fullName}>
+                <input
+                  type="text"
+                  name="fullName"
+                  placeholder="Toka Yasser"
+                  value={formData.fullName}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.fullName)}
+                />
+              </Field>
+
+              <Field label="Phone Number" error={errors.phoneNumber}>
+                <input
+                  type="tel"
+                  name="phoneNumber"
+                  placeholder="+20 1XX XXX XXXX"
+                  value={formData.phoneNumber}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.phoneNumber)}
+                />
+              </Field>
+
+              <Field label="Email Address" error={errors.emailAddress}>
+                <input
+                  type="email"
+                  name="emailAddress"
+                  placeholder="tokayasser345@gmail.com"
+                  value={formData.emailAddress}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.emailAddress)}
+                />
+              </Field>
+
+              <Field label="Date of Birth" error={errors.dateOfBirth}>
+                <input
+                  type="date"
+                  name="dateOfBirth"
+                  value={formData.dateOfBirth}
+                  onChange={handleChange}
+                  className={inputClass(!!errors.dateOfBirth)}
+                />
+              </Field>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Password" error={errors.password}>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="••••••••"
+                      value={formData.password}
+                      onChange={handleChange}
+                      className={inputClass(!!errors.password) + " pr-10"}
+                    />
+                    <EyeToggle show={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+                  </div>
+                </Field>
+
+                <Field label="Confirm Password" error={errors.confirmPassword}>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      name="confirmPassword"
+                      placeholder="••••••••"
+                      value={formData.confirmPassword}
+                      onChange={handleChange}
+                      className={inputClass(!!errors.confirmPassword) + " pr-10"}
+                    />
+                    <EyeToggle show={showConfirmPassword} onToggle={() => setShowConfirmPassword((v) => !v)} />
+                  </div>
+                </Field>
+              </div>
+
+              <div className="flex gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-600 leading-relaxed">
+                <span className="mt-0.5 text-[#C49A3C] shrink-0">
+                  <ShieldIcon />
+                </span>
+                <div>
+                  <p className="font-semibold text-gray-700 mb-0.5">
+                    Identity Verification Protocol
+                  </p>
+                  Our premium network requires a mandatory AI-Driven OCR Scan
+                  and Liveness Check in the next step to ensure a secure
+                  environment for all members.
+                </div>
+              </div>
+
+              <div>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="agreeToTerms"
+                    checked={formData.agreeToTerms}
+                    onChange={handleChange}
+                    className="mt-0.5 w-4 h-4 accent-[#C49A3C] cursor-pointer"
+                  />
+                  <span className="text-xs text-gray-500">
+                    I agree to the{" "}
+                    <Link href="/terms" className="text-[#C49A3C] hover:underline">
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-[#C49A3C] hover:underline">
+                      Privacy Policy
+                    </Link>
+                  </span>
+                </label>
+                {errors.agreeToTerms && (
+                  <p className="mt-1 text-xs text-red-500">{errors.agreeToTerms}</p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
+                  text-black font-semibold text-sm tracking-wide transition-all duration-200
+                  disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
+                    Creating account…
+                  </>
+                ) : (
+                  "Create Account"
+                )}
+              </button>
+            </form>
+
+            <p className="mt-4 text-center text-sm text-gray-500">
+              Already have an account?{" "}
+              <Link href="/login" className="text-[#C49A3C] font-medium hover:underline">
+                Login
+              </Link>
+            </p>
           </div>
-
-          {/* Terms checkbox */}
-          <div>
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                name="agreeToTerms"
-                checked={formData.agreeToTerms}
-                onChange={handleChange}
-                className="mt-0.5 w-4 h-4 accent-[#C49A3C] cursor-pointer"
-              />
-              <span className="text-xs text-gray-500">
-                I agree to the{" "}
-                <Link href="/terms" className="text-[#C49A3C] hover:underline">
-                  Terms of Service
-                </Link>{" "}
-                and{" "}
-                <Link href="/privacy" className="text-[#C49A3C] hover:underline">
-                  Privacy Policy
-                </Link>
-              </span>
-            </label>
-            {errors.agreeToTerms && (
-              <p className="mt-1 text-xs text-red-500">{errors.agreeToTerms}</p>
-            )}
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            onClick={() => router.push("/verification")}
-            className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
-              text-black font-semibold text-sm tracking-wide transition-all duration-200
-              disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
-                Creating account…
-              </>
-            ) : (
-              "Create Account"
-            )}
-          </button>
-        </form>
-
-        {/* Footer link */}
-        <p className="mt-4 text-center text-sm text-gray-500">
-          Already have an account?{" "}
-          <Link href="/login" className="text-[#C49A3C] font-medium hover:underline">
-            Login
-          </Link>
-        </p>
-
+        </div>
       </div>
     </div>
-  </div>
-
-</div>
   );
 }
-
-/* Helpers  */
 
 function inputClass(hasError: boolean) {
   return [
@@ -442,7 +423,6 @@ function EyeToggle({
   );
 }
 
-/* Inline SVG logo — replace with <Image> when you have the asset */
 function SahelyLogo({ dark = false }: { dark?: boolean }) {
   const color = dark ? "#1a1a2e" : "white";
   const gold = "#C49A3C";
@@ -454,10 +434,8 @@ function SahelyLogo({ dark = false }: { dark?: boolean }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Mountain / roof icon */}
       <path d="M12 30 L20 14 L28 30Z" fill={gold} />
       <circle cx="24" cy="12" r="4" fill={gold} />
-      {/* Wave */}
       <path
         d="M10 34 Q16 30 22 34 Q28 38 34 34"
         stroke={gold}
@@ -465,7 +443,6 @@ function SahelyLogo({ dark = false }: { dark?: boolean }) {
         fill="none"
         strokeLinecap="round"
       />
-      {/* SAHELY text */}
       <text
         x="40"
         y="26"
