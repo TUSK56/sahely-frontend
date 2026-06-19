@@ -5,10 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import verImg from "@/public/images/verImg.png"
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
-
-// Replace with your actual imports
-// import heroImg from "@/assets/phone-verification-hero.jpg";
-// import sahelyIcon from "@/assets/sahely-icon.svg";
+import AuthNav from "@/src/components/ui/AuthNav";
 
 const TOTAL_STEPS = 5;
 const CURRENT_STEP = 3;
@@ -93,7 +90,9 @@ export default function verification() {
   const progress = (CURRENT_STEP / TOTAL_STEPS) * 100;
 
   return (
-<div className="h-screen w-full flex overflow-hidden">
+   <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+  {/* mobile navbar */}
+  <AuthNav/>
       {/* ── LEFT HERO ── */}
       <div className="relative hidden lg:flex lg:w-[45%] xl:w-1/2 flex-col overflow-hidden">
         <div className="absolute " />
@@ -127,9 +126,7 @@ export default function verification() {
             maintaining the high standards of exclusivity our guests and owners deserve.
           </p>
 
-          <div className="absolute bottom-8 right-8 opacity-10">
-            <ShieldIcon size={120} />
-          </div>
+     
         </div>
       </div>
 
@@ -137,12 +134,6 @@ export default function verification() {
       <div className="w-full lg:w-[55%] xl:w-1/2 flex flex-col bg-[#fafaf8] overflow-y-auto">
         <div className="flex flex-col justify-center flex-1 px-4 py-8">
           <div className="w-full max-w-[460px] mx-auto">
-
-            {/* Logo + Step indicator */}
-            <div className="flex justify-start mb-1">
-              <Image src={sahelyLogo} width={70} height={70} alt="Sahely logo" />
-            </div>
-
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs text-gray-400 font-medium tracking-widest uppercase">
                 Step {CURRENT_STEP} of {TOTAL_STEPS}
@@ -238,24 +229,3 @@ export default function verification() {
   );
 }
 
-/* ── Inline SVG helpers (replace with Image when assets are ready) ── */
-
-function SahelyIcon({ small = false }: { small?: boolean }) {
-  const size = small ? 28 : 40;
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
-      <circle cx="20" cy="20" r="20" fill="#1a1f2e" />
-      <path d="M20 8 L28 22 H12 Z" fill="#c89f4a" />
-      <path d="M13 26 Q16.5 23 20 26 Q23.5 29 27 26" stroke="#c89f4a" strokeWidth="2" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ShieldIcon({ size = 64 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} fill="none" stroke="white" strokeWidth="1.5" viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 2l7 3v5c0 4.418-3.134 8.548-7 9.9C8.134 18.548 5 14.418 5 10V5l7-3z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4" />
-    </svg>
-  );
-}

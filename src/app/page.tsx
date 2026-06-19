@@ -2,6 +2,7 @@ import Frame from "@/public/images/Frame.png";
 import LogoBranding from "@/public/logos/LogoBranding.png";
 import { FaCheck } from "react-icons/fa";
 import Image from "next/image";
+import LogoHeader from "../components/ui/logoHeader";
 export default function Home() {
   return (
     <div className="relative w-full h-screen">
@@ -30,7 +31,8 @@ export default function Home() {
         >
           {/* central logo branding */}
           <div className="flex justify-center items-center">
-            <Image src={LogoBranding} width={390} alt="logo" />
+        <LogoHeader subtitleColor="text-[#C5A57299]" />
+        
           </div>
           {/* circle of check icon */}
           <div className="bg-white w-20 h-20 rounded-full flex items-center justify-center mx-auto">

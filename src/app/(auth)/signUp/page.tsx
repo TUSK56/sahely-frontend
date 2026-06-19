@@ -2,12 +2,10 @@
 
 import { useState, ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-
 import Image from "next/image";
 import Link from "next/link";
 import signUpImg from "@/public/images/signUpImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
-
 interface FormData {
   fullName: string;
   phoneNumber: string;
@@ -29,7 +27,6 @@ interface FormErrors {
 }
 
 export default function page() {
-  const router = useRouter();
 
   const [formData, setFormData] = useState<FormData>({
     fullName: "",
@@ -47,6 +44,8 @@ export default function page() {
   const [isLoading, setIsLoading] = useState(false);
   const [step] = useState(2);
   const totalSteps = 5;
+  const router = useRouter();
+
 
   const validate = (): FormErrors => {
     const newErrors: FormErrors = {};
@@ -119,19 +118,20 @@ export default function page() {
     }
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const validationErrors = validate();
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
+const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  const validationErrors = validate();
+  if (Object.keys(validationErrors).length > 0) {
+    setErrors(validationErrors);
+    return;
+  }
 
     setIsLoading(true);
     try {
+      // Replace with your actual API call
       await new Promise((resolve) => setTimeout(resolve, 1500));
       console.log("Form submitted:", formData);
-      router.push("/verification");
+      // router.push('/verify-phone') // uncomment and import useRouter
     } catch (error) {
       console.error("Submission error:", error);
     } finally {
@@ -140,23 +140,26 @@ export default function page() {
   };
 
   return (
-    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
-      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
-        <Image src={signUpImg} alt="sign up" fill className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+   <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
 
-        <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
-          <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
-          <div className="flex flex-col">
-            <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
-              SAHELY
-            </span>
-            <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
-            <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
-              LUXURY NORTH COAST
-            </span>
-          </div>
-        </div>
+  {/* ── Left panel ── */}
+  <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
+    <Image src={signUpImg} alt="sign up" fill className="object-cover" />
+    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+    {/* Logo — TOP CENTER */}
+    <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
+      <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
+      <div className="flex flex-col">
+        <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
+          SAHELY
+        </span>
+        <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
+        <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
+          LUXURY NORTH COAST
+        </span>
+      </div>
+    </div>
 
         <div className="relative z-10 p-8">
           <h2 className="text-white text-3xl xl:text-4xl font-semibold leading-tight mb-3">
@@ -310,23 +313,25 @@ export default function page() {
                 )}
               </div>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
-                  text-black font-semibold text-sm tracking-wide transition-all duration-200
-                  disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {isLoading ? (
-                  <>
-                    <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
-                    Creating account…
-                  </>
-                ) : (
-                  "Create Account"
-                )}
-              </button>
-            </form>
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={isLoading}
+            onClick={() => router.push("/verification")}
+            className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
+              text-black font-semibold text-sm tracking-wide transition-all duration-200
+              disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {isLoading ? (
+              <>
+                <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
+                Creating account…
+              </>
+            ) : (
+              "Create Account"
+            )}
+          </button>
+        </form>
 
             <p className="mt-4 text-center text-sm text-gray-500">
               Already have an account?{" "}

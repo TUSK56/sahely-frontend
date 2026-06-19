@@ -12,6 +12,7 @@ import { LuHandshake } from "react-icons/lu";
 import { FaCheck } from "react-icons/fa6";
 import seaEntrance from "@/public/images/seaEntrance.png";
 import LogoBranding from "@/public/logos/LogoBranding.png";
+import AuthNav from "@/src/components/ui/AuthNav";
 type Role = "renter" | "owner" | "broker" | null;
 
 const roles = [
@@ -51,6 +52,9 @@ export default function ChooseRolePage() {
 
   return (
   <div className="relative w-full flex flex-col lg:flex-row min-h-screen bg-white">
+
+    {/* mobile navbar */}
+    <AuthNav/>
   {/* LEFT SIDE — Hero Image */}
   <div className="relative hidden lg:flex lg:w-1/2 flex-col px-8 xl:px-16 py-4 overflow-hidden min-h-screen sticky top-0">
     <Image
