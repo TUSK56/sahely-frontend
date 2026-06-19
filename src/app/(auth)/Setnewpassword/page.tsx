@@ -53,7 +53,7 @@ export default function SetNewPasswordPage() {
      
       <div className="hidden lg:flex lg:w-[48%] relative overflow-hidden min-h-screen">
         <Image
-          src="/villa3.png"
+         src="/images/villa3.png"
           alt="Sahely luxury villa at sunset"
           fill
           className="object-fill object-center"

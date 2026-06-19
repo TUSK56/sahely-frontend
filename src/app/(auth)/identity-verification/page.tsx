@@ -124,7 +124,7 @@ export default function IdentityVerificationPage() {
             >
               <div className="relative w-full aspect-[4/3] sm:aspect-[4/5]">
                 <Image
-                  src="/verification-portrait.png"
+                src="/images/verification-portrait.png"
                   alt="Identity verification scan in progress"
                   fill
                   className="object-cover"

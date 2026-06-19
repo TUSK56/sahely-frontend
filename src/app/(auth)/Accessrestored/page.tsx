@@ -40,7 +40,7 @@ export default function AccessRestoredPage() {
       {/* ═══ Left Panel ═══ */}
       <div className="hidden lg:flex lg:w-[48%] relative overflow-hidden min-h-screen">
         <Image
-          src="/villa4.png"
+          src="/images/villa4.png"
           alt="Mediterranean coastal view at sunset"
           fill
           className="object-fill object-center"

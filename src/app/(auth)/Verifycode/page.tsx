@@ -77,7 +77,7 @@ export default function VerifyCodePage() {
       
       <div className="hidden lg:flex lg:w-[48%] relative overflow-hidden min-h-screen">
         <Image
-          src="/villa2.png"
+          src="/images/villa2.png"
           alt="Luxury Mediterranean villa at sunset"
           fill
           className="object-fill object-center"

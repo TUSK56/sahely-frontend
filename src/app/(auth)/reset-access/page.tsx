@@ -43,7 +43,7 @@ export default function ResetAccessPage() {
    
       <div className="hidden lg:flex lg:w-[48%] relative overflow-hidden min-h-screen">
         <Image
-          src="/villa.png"
+         src="/images/villa.png"
           alt="Luxury villa"
           fill
           className="object-fill object-center"
