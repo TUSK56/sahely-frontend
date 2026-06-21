@@ -1,9 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { colors, fonts, radius } from "@/src/lib/tokens";
+import { resetPasswordWithOtp } from "@/src/lib/api/password-reset";
+import { ApiError } from "@/src/lib/api/client";
+
 function SahelyLogo({ className = "", color = colors.text.inverse }: { className?: string; color?: string }) {
   return (
     <svg
@@ -38,6 +42,18 @@ export default function SetNewPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get("email") ?? "";
+  const code = searchParams.get("code") ?? "";
+
+  useEffect(() => {
+    if (!email || !code) {
+      router.push("/reset-access");
+    }
+  }, [email, code, router]);
 
   const checks = {
     length: newPassword.length >= 8,
@@ -46,6 +62,35 @@ export default function SetNewPasswordPage() {
   };
 
   const allValid = checks.length && checks.number && checks.special;
+
+  const handleSubmit = async () => {
+    if (!allValid) {
+      setError("Please meet all password requirements.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (!email || !code) {
+      setError("Your reset session expired. Please start over.");
+      router.push("/reset-access");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      await resetPasswordWithOtp({ email, code, new_password: newPassword });
+      router.push("/access-restored");
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "An unexpected error occurred. Please try again.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="h-screen flex overflow-hidden" style={{ backgroundColor: colors.background }}>
@@ -84,7 +129,7 @@ export default function SetNewPasswordPage() {
 
             
             <button
-              onClick={() => {}}
+              onClick={() => router.push(`/verify-code?email=${encodeURIComponent(email)}`)}
               className="inline-flex items-center gap-1.5 text-sm mb-8 transition-colors hover:opacity-70 bg-transparent border-none p-0 cursor-pointer"
               style={{ color: colors.text.secondary }}
             >
@@ -126,7 +171,10 @@ export default function SetNewPasswordPage() {
                 <input
                   type={showNew ? "text" : "password"}
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="••••••••"
                   className="w-full py-3.5 pl-11 pr-11 text-sm bg-transparent outline-none"
                   style={{ color: colors.text.primary }}
@@ -165,7 +213,10 @@ export default function SetNewPasswordPage() {
                 <input
                   type={showConfirm ? "text" : "password"}
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="••••••••"
                   className="w-full py-3.5 pl-11 pr-11 text-sm bg-transparent outline-none"
                   style={{ color: colors.text.primary }}
@@ -233,20 +284,37 @@ export default function SetNewPasswordPage() {
               </div>
             </div>
 
+            {error && (
+              <p className="text-xs mb-5" style={{ color: "#D14343" }}>
+                {error}
+              </p>
+            )}
+
            
             <button
+              onClick={handleSubmit}
+              disabled={!allValid || isLoading}
               className="w-full font-bold py-3.5 flex items-center justify-center gap-2.5 text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98]"
               style={{
                 backgroundColor: colors.accent,
                 color: colors.primary,
                 letterSpacing: "0.15em",
                 borderRadius: radius.lg,
-                opacity: allValid ? 1 : 0.6,
-                cursor: allValid ? "pointer" : "not-allowed",
+                opacity: allValid && !isLoading ? 1 : 0.6,
+                cursor: allValid && !isLoading ? "pointer" : "not-allowed",
               }}
             >
-              Update Password & Sign In
-              <i className="fa-solid fa-arrow-right text-sm" />
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                <>
+                  Update Password & Sign In
+                  <i className="fa-solid fa-arrow-right text-sm" />
+                </>
+              )}
             </button>
 
            

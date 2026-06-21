@@ -5,7 +5,7 @@ import Image from "next/image";
 
 import leftSection from "@/public/images/leftSection.png";
 import { useRouter } from "next/navigation";
-import { FaArrowLeftLong } from "react-icons/fa6";
+import { FaArrowLeftLong, FaSpinner } from "react-icons/fa6";
 import { FaRegCompass } from "react-icons/fa";
 import { FaBuilding } from "react-icons/fa6";
 import { LuHandshake } from "react-icons/lu";
@@ -13,6 +13,10 @@ import { FaCheck } from "react-icons/fa6";
 import seaEntrance from "@/public/images/seaEntrance.png";
 import LogoBranding from "@/public/logos/LogoBranding.png";
 import AuthNav from "@/src/components/ui/AuthNav";
+import { chooseRole, RegistrationRole } from "@/src/lib/api/registration";
+import { ApiError } from "@/src/lib/api/client";
+import { saveRegistrationDraft } from "@/src/lib/registration-store";
+
 type Role = "renter" | "owner" | "broker" | null;
 
 const roles = [
@@ -41,13 +45,27 @@ const roles = [
 
 export default function ChooseRolePage() {
   const [selectedRole, setSelectedRole] = useState<Role>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const router = useRouter();
 
-  const handleContinue = () => {
-    if (!selectedRole) return;
-    // API call
-    console.log("Selected role:", selectedRole);
-    router.push(`/signup/${selectedRole}`);
+  const handleContinue = async () => {
+    if (!selectedRole || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+     const response = await chooseRole(selectedRole as RegistrationRole);
+      saveRegistrationDraft({ role: selectedRole, ...response });
+      router.push(`/signup/${selectedRole}`);
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "An unexpected error occurred. Please try again.";
+      setErrorMessage(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -185,18 +203,30 @@ export default function ChooseRolePage() {
         ))}
       </div>
 
+      {/* Error message */}
+      {errorMessage && (
+        <p className="text-center text-sm text-red-500 mb-4">{errorMessage}</p>
+      )}
+
       {/* CTA */}
- <button
-  onClick={handleContinue}
-  disabled={!selectedRole}
-  className={`w-full py-4 rounded-2xl text-sm font-semibold transition-all duration-200 ${
-    selectedRole
-      ? "bg-[#c89f4a] hover:bg-[#b8903a] text-white shadow-lg shadow-[#c89f4a]/20 active:scale-[0.99]"
-      : "bg-gray-100 text-gray-400 cursor-not-allowed"
-  }`}
->
-  Continue to Next Step
-</button>
+      <button
+        onClick={handleContinue}
+        disabled={!selectedRole || isSubmitting}
+        className={`w-full py-4 rounded-2xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
+          selectedRole && !isSubmitting
+            ? "bg-[#c89f4a] hover:bg-[#b8903a] text-white shadow-lg shadow-[#c89f4a]/20 active:scale-[0.99]"
+            : "bg-gray-100 text-gray-400 cursor-not-allowed"
+        }`}
+      >
+        {isSubmitting ? (
+          <>
+            <FaSpinner className="animate-spin" />
+            Loading...
+          </>
+        ) : (
+          "Continue to Next Step"
+        )}
+      </button>
       {/* Already have account */}
       <p className="text-center text-sm text-gray-400 mt-6">
         Already have an account?{" "}

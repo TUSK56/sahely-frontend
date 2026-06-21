@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
 
 function SahelyLogo({ className = "", color = colors.primary }: { className?: string; color?: string }) {
@@ -34,6 +35,8 @@ function SahelyLogo({ className = "", color = colors.primary }: { className?: st
 }
 
 export default function AccessRestoredPage() {
+  const router = useRouter();
+
   return (
     <div className="h-screen flex overflow-hidden" style={{ backgroundColor: colors.background }}>
 
@@ -94,6 +97,7 @@ export default function AccessRestoredPage() {
 
            
             <button
+              onClick={() => router.push("/login")}
               className="w-full font-bold py-3.5 flex items-center justify-center gap-2.5 text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98] mb-4"
               style={{
                 backgroundColor: colors.accent,
@@ -109,6 +113,7 @@ export default function AccessRestoredPage() {
 
            
             <button
+              onClick={() => router.push("/")}
               className="inline-flex items-center gap-1.5 text-sm transition-colors hover:opacity-70 bg-transparent border-none p-0 cursor-pointer"
               style={{ color: colors.text.secondary }}
             >

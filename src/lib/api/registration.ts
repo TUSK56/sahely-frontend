@@ -1,0 +1,70 @@
+import { apiFetch } from "./client";
+
+export type RegistrationRole = "renter" | "owner" | "broker";
+
+export interface ChooseRoleResponse {
+  sessionId?: string; 
+  [key: string]: unknown;
+}
+
+export function chooseRole(role: RegistrationRole): Promise<ChooseRoleResponse> {
+  return apiFetch<ChooseRoleResponse>("/auth/register/step1", {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify({ role }),
+  });
+}
+
+export interface AccountDetailsPayload {
+  full_name: string;
+  email: string;
+  phone: string;
+  date_of_birth: string;
+  password: string;
+  confirm_password: string;
+  terms_accepted: boolean;
+}
+
+export interface AccountDetailsResponse {
+  
+  [key: string]: unknown;
+}
+
+export function registerStep2(
+  sessionId: string,
+  payload: AccountDetailsPayload
+): Promise<AccountDetailsResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<AccountDetailsResponse>(`/auth/register/step2?${query}`, {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(payload),
+  });
+}
+export interface SendPhoneOtpResponse {
+  [key: string]: unknown;
+}
+
+export function sendPhoneOtp(sessionId: string): Promise<SendPhoneOtpResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<SendPhoneOtpResponse>(`/auth/register/step4/send-phone-otp?${query}`, {
+    method: "POST",
+    auth: false,
+  });
+}
+
+export interface VerifyPhoneOtpResponse {
+  [key: string]: unknown;
+}
+
+export function verifyPhoneOtp(
+  sessionId: string,
+  otp: string
+): Promise<VerifyPhoneOtpResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<VerifyPhoneOtpResponse>(`/auth/register/step4/verify-phone?${query}`, {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify({ otp }),
+  });
+}

@@ -3,7 +3,10 @@
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
+import { requestPasswordReset } from "@/src/lib/api/password-reset";
+import { ApiError } from "@/src/lib/api/client";
 
 function SahelyLogo({ className = "", color = colors.text.inverse }: { className?: string; color?: string }) {
   return (
@@ -37,7 +40,18 @@ function SahelyLogo({ className = "", color = colors.text.inverse }: { className
 export default function VerifyCodePage() {
   const [code, setCode] = useState<string[]>(["", "", "", "", "", ""]);
   const [timer, setTimer] = useState(53);
+  const [error, setError] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get("email") ?? "";
+
+  useEffect(() => {
+    if (!email) {
+      router.push("/reset-access");
+    }
+  }, [email, router]);
 
   useEffect(() => {
     if (timer <= 0) return;
@@ -50,6 +64,7 @@ export default function VerifyCodePage() {
 
   const handleChange = (index: number, value: string) => {
     if (!/^\d?$/.test(value)) return;
+    setError(null);
     const newCode = [...code];
     newCode[index] = value;
     setCode(newCode);
@@ -69,6 +84,31 @@ export default function VerifyCodePage() {
     pasted.split("").forEach((char, i) => { newCode[i] = char; });
     setCode(newCode);
     inputRefs.current[Math.min(pasted.length, 5)]?.focus();
+  };
+
+  const handleVerify = () => {
+    const fullCode = code.join("");
+    if (fullCode.length < 6) {
+      setError("Please enter the complete 6-digit code.");
+      return;
+    }
+    router.push(`/set-new-password?email=${encodeURIComponent(email)}&code=${fullCode}`);
+  };
+
+  const handleResend = async () => {
+    if (!email || isResending) return;
+    setIsResending(true);
+    setError(null);
+    try {
+      await requestPasswordReset(email);
+      setTimer(53);
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Failed to resend the code. Please try again.";
+      setError(message);
+    } finally {
+      setIsResending(false);
+    }
   };
 
   return (
@@ -107,7 +147,7 @@ export default function VerifyCodePage() {
 
             {/* Back */}
             <button
-              onClick={() => {}}
+              onClick={() => router.push("/reset-access")}
               className="inline-flex items-center gap-1.5 text-sm mb-8 transition-colors hover:opacity-70 bg-transparent border-none p-0 cursor-pointer"
               style={{ color: colors.text.secondary }}
             >
@@ -147,7 +187,7 @@ export default function VerifyCodePage() {
             </p>
 
             
-            <div className="flex justify-between gap-1.5 sm:gap-2 mb-8" onPaste={handlePaste}>
+            <div className="flex justify-between gap-1.5 sm:gap-2 mb-3" onPaste={handlePaste}>
               {code.map((digit, i) => (
                 <input
                   key={i}
@@ -172,8 +212,15 @@ export default function VerifyCodePage() {
               ))}
             </div>
 
+            {error && (
+              <p className="text-xs mb-5 text-center" style={{ color: "#D14343" }}>
+                {error}
+              </p>
+            )}
+
             
             <button
+              onClick={handleVerify}
               className="w-full font-bold py-3.5 flex items-center justify-center gap-2.5 text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98] mb-6"
               style={{
                 backgroundColor: colors.accent,
@@ -203,11 +250,12 @@ export default function VerifyCodePage() {
                 </span>
               ) : (
                 <button
-                  onClick={() => setTimer(53)}
-                  className="font-semibold bg-transparent border-none cursor-pointer hover:underline"
+                  onClick={handleResend}
+                  disabled={isResending}
+                  className="font-semibold bg-transparent border-none cursor-pointer hover:underline disabled:opacity-50"
                   style={{ color: colors.accent }}
                 >
-                  Resend now
+                  {isResending ? "Sending..." : "Resend now"}
                 </button>
               )}
             </p>

@@ -6,6 +6,10 @@ import Image from "next/image";
 import Link from "next/link";
 import signUpImg from "@/public/images/signUpImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
+import { registerStep2 } from "@/src/lib/api/registration";
+import { ApiError } from "@/src/lib/api/client";
+import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+
 interface FormData {
   fullName: string;
   phoneNumber: string;
@@ -39,6 +43,7 @@ export default function page() {
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -118,22 +123,41 @@ export default function page() {
     }
   };
 
-const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-  const validationErrors = validate();
-  if (Object.keys(validationErrors).length > 0) {
-    setErrors(validationErrors);
-    return;
-  }
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      setSubmitError("Session expired. Please go back to account selection and start again.");
+      router.push("/ChooseRolePage");
+      return;
+    }
 
     setIsLoading(true);
     try {
-      // Replace with your actual API call
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      console.log("Form submitted:", formData);
-      // router.push('/verify-phone') // uncomment and import useRouter
+      const response = await registerStep2(sessionId, {
+        full_name: formData.fullName.trim(),
+        email: formData.emailAddress.trim(),
+        phone: formData.phoneNumber.replace(/\s/g, ""),
+        date_of_birth: formData.dateOfBirth,
+        password: formData.password,
+        confirm_password: formData.confirmPassword,
+        terms_accepted: formData.agreeToTerms,
+      });
+
+      saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
+      router.push("/verification");
     } catch (error) {
-      console.error("Submission error:", error);
+      const message =
+        error instanceof ApiError ? error.message : "An unexpected error occurred. Please try again.";
+      setSubmitError(message);
     } finally {
       setIsLoading(false);
     }
@@ -313,11 +337,14 @@ const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
                 )}
               </div>
 
+              {submitError && (
+                <p className="text-center text-sm text-red-500">{submitError}</p>
+              )}
+
           {/* Submit */}
           <button
             type="submit"
             disabled={isLoading}
-            onClick={() => router.push("/verification")}
             className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
               text-black font-semibold text-sm tracking-wide transition-all duration-200
               disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"

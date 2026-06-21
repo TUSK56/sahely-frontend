@@ -1,9 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowLeft, Lock, User } from "lucide-react";
+import { ArrowLeft, Lock, User, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { colors, fonts, radius } from "@/src/lib/tokens";
+import { requestPasswordReset } from "@/src/lib/api/password-reset";
+import { ApiError } from "@/src/lib/api/client";
 
 function SahelyLogo({ className = "", color = colors.text.inverse }: { className?: string; color?: string }) {
   return (
@@ -36,6 +39,29 @@ function SahelyLogo({ className = "", color = colors.text.inverse }: { className
 
 export default function ResetAccessPage() {
   const [identity, setIdentity] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const handleSendCode = async () => {
+    if (!identity.trim()) {
+     setError("Please enter your registered email or phone number.");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+    try {
+      await requestPasswordReset(identity.trim());
+      router.push(`/verify-code?email=${encodeURIComponent(identity.trim())}`);
+    } catch (err) {
+     const message =
+  err instanceof ApiError ? err.message : "An unexpected error occurred. Please try again.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="h-screen flex overflow-hidden" style={{ backgroundColor: colors.background }}>
@@ -74,7 +100,7 @@ export default function ResetAccessPage() {
 
             
             <button
-              onClick={() => {}}
+              onClick={() => router.push("/login")}
               className="inline-flex items-center gap-1.5 text-sm mb-8 transition-colors hover:opacity-70 bg-transparent border-none p-0 cursor-pointer"
               style={{ color: colors.text.secondary }}
             >
@@ -101,7 +127,7 @@ export default function ResetAccessPage() {
             </p>
 
            
-            <div className="mb-7">
+            <div className="mb-3">
               <label
                 htmlFor="identity-input"
                 className="block text-[10px] font-semibold uppercase mb-2.5"
@@ -125,7 +151,10 @@ export default function ResetAccessPage() {
                   id="identity-input"
                   type="text"
                   value={identity}
-                  onChange={(e) => setIdentity(e.target.value)}
+                  onChange={(e) => {
+                    setIdentity(e.target.value);
+                    if (error) setError(null);
+                  }}
                   placeholder="name@domain.com or +20..."
                   className="w-full py-3.5 pl-11 pr-4 text-sm bg-transparent outline-none"
                   style={{ color: colors.text.primary }}
@@ -133,9 +162,17 @@ export default function ResetAccessPage() {
               </div>
             </div>
 
+            {error && (
+              <p className="text-xs mb-4" style={{ color: "#D14343" }}>
+                {error}
+              </p>
+            )}
+
             
             <button
-              className="w-full font-bold py-3.5 flex items-center justify-center gap-2.5 text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98]"
+              onClick={handleSendCode}
+              disabled={isLoading}
+              className="w-full font-bold py-3.5 flex items-center justify-center gap-2.5 text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 backgroundColor: colors.accent,
                 color: colors.primary,
@@ -143,8 +180,17 @@ export default function ResetAccessPage() {
                 borderRadius: radius.lg,
               }}
             >
-              Send Recovery Code
-              <Lock className="w-3.5 h-3.5" />
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  Send Recovery Code
+                  <Lock className="w-3.5 h-3.5" />
+                </>
+              )}
             </button>
 
           

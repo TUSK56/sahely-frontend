@@ -164,9 +164,13 @@ export default function LoginPage() {
                 </button>
               </div>
               <div className="text-right mt-2">
-                <button type="button" className="text-xs text-[#c89f4a] hover:underline">
-                  Forgot Access Code?
-                </button>
+               <button
+  type="button"
+  onClick={() => router.push("/reset-access")}
+  className="text-xs text-[#c89f4a] hover:underline"
+>
+  Forgot Access Code?
+</button>
               </div>
             </div>
 

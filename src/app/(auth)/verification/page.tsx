@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import verImg from "@/public/images/verImg.png"
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import AuthNav from "@/src/components/ui/AuthNav";
+import { sendPhoneOtp, verifyPhoneOtp } from "@/src/lib/api/registration";
+import { ApiError } from "@/src/lib/api/client";
+import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
 const TOTAL_STEPS = 5;
 const CURRENT_STEP = 3;
@@ -18,8 +21,32 @@ export default function verification() {
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
   const [canResend, setCanResend] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState("");
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const hasSentInitialOtp = useRef(false);
+  const sessionId = useRef<string | null>(null);
+
+  // Send the initial OTP once the page loads
+  useEffect(() => {
+    const id = getSessionId();
+    sessionId.current = id;
+
+    if (!id) {
+      setError("Session expired. Please go back to account selection and start again.");
+      router.push("/ChooseRolePage");
+      return;
+    }
+
+    if (hasSentInitialOtp.current) return;
+    hasSentInitialOtp.current = true;
+
+    sendPhoneOtp(id).catch((err) => {
+      const message =
+        err instanceof ApiError ? err.message : "Couldn't send the verification code. Try Resend.";
+      setError(message);
+    });
+  }, [router]);
 
   // Countdown timer
   useEffect(() => {
@@ -64,27 +91,47 @@ export default function verification() {
       setError("Please enter the complete 6-digit code.");
       return;
     }
+
+    if (!sessionId.current) {
+      setError("Session expired. Please go back to account selection and start again.");
+      router.push("/ChooseRolePage");
+      return;
+    }
+
     setIsLoading(true);
+    setError("");
     try {
-      // Replace with your actual API call
-      await new Promise((res) => setTimeout(res, 1500));
+      const response = await verifyPhoneOtp(sessionId.current, fullCode);
+      saveRegistrationDraft({ ...response, phoneVerified: true });
       router.push("/identity-verification"); // next step
-    } catch {
-      setError("Invalid code. Please try again.");
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Invalid code. Please try again.";
+      setError(message);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResend = async () => {
-    if (!canResend) return;
+    if (!canResend || !sessionId.current) return;
     setCanResend(false);
     setCountdown(RESEND_SECONDS);
     setCode(Array(CODE_LENGTH).fill(""));
     setError("");
     inputRefs.current[0]?.focus();
-    // Replace with your actual resend API call
-    await new Promise((res) => setTimeout(res, 500));
+
+    setIsResending(true);
+    try {
+      await sendPhoneOtp(sessionId.current);
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Couldn't resend the code. Please try again.";
+      setError(message);
+      setCanResend(true); // allow the user to retry immediately if it fails
+    } finally {
+      setIsResending(false);
+    }
   };
 
   const progress = (CURRENT_STEP / TOTAL_STEPS) * 100;
@@ -201,8 +248,12 @@ export default function verification() {
             <p className="text-center text-sm text-gray-400 mt-6">
               Didn&apos;t receive the code?{" "}
               {canResend ? (
-                <button onClick={handleResend} className="text-[#c89f4a] font-semibold hover:underline">
-                  Resend now
+                <button
+                  onClick={handleResend}
+                  disabled={isResending}
+                  className="text-[#c89f4a] font-semibold hover:underline disabled:opacity-50"
+                >
+                  {isResending ? "Sending..." : "Resend now"}
                 </button>
               ) : (
                 <span className="text-gray-500 font-medium">
@@ -228,4 +279,3 @@ export default function verification() {
     </div>
   );
 }
-
