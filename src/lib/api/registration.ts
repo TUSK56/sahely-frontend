@@ -101,3 +101,47 @@ export function skipIdentityStep5(sessionId: string): Promise<SkipIdentityRespon
     auth: false,
   });
 }
+export interface VerifyEmailOtpResponse {
+  [key: string]: unknown;
+}
+
+export function verifyEmailOtp(
+  sessionId: string,
+  otp: string
+): Promise<VerifyEmailOtpResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<VerifyEmailOtpResponse>(`/auth/register/step3/verify?${query}`, {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify({ otp }),
+  });
+}
+export interface SkipCardResponse {
+  [key: string]: unknown;
+}
+
+export function skipCardStep6(sessionId: string): Promise<SkipCardResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<SkipCardResponse>(`/auth/register/step6/skip?${query}`, {
+    method: "POST",
+    auth: false,
+  });
+}
+
+export interface CompleteRegistrationResponse {
+  [key: string]: unknown;
+}
+
+export function completeRegistration(sessionId: string): Promise<CompleteRegistrationResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<CompleteRegistrationResponse>(`/auth/register/complete?${query}`, {
+    method: "POST",
+    auth: false,
+  });
+}
+export async function finishRegistrationWithoutCard(
+  sessionId: string
+): Promise<CompleteRegistrationResponse> {
+  await skipCardStep6(sessionId);
+  return completeRegistration(sessionId);
+}

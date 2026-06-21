@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
 import { uploadFile } from "@/src/lib/api/uploads";
-import { submitIdentityStep5, skipIdentityStep5 } from "@/src/lib/api/registration";
+import { submitIdentityStep5, skipIdentityStep5, skipCardStep6, completeRegistration } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
@@ -102,7 +102,12 @@ export default function IdentityVerificationPage() {
         face_scan_url,
       });
 
-      saveRegistrationDraft({ ...response, identitySubmitted: true });
+     saveRegistrationDraft({ ...response, identitySubmitted: true });
+
+await skipCardStep6(sessionId);
+const completeResponse = await completeRegistration(sessionId);
+saveRegistrationDraft({ ...completeResponse, registrationComplete: true });
+
 setStatus("success");
 router.push("/welcome");
     } catch (err) {
@@ -126,6 +131,11 @@ router.push("/welcome");
     try {
       const response = await skipIdentityStep5(sessionId);
       saveRegistrationDraft({ ...response, identitySkipped: true });
+
+await skipCardStep6(sessionId);
+const completeResponse = await completeRegistration(sessionId);
+saveRegistrationDraft({ ...completeResponse, registrationComplete: true });
+
 router.push("/welcome");
     } catch (err) {
       const message =
@@ -175,13 +185,13 @@ router.push("/welcome");
             className="text-xs font-medium uppercase"
             style={{ color: colors.text.secondary, letterSpacing: "0.15em" }}
           >
-            Step 4 of 5
+             Step 5 of 5
           </span>
           <span
             className="text-xs font-medium uppercase"
             style={{ color: colors.accent, letterSpacing: "0.15em" }}
           >
-            80%
+            95%
           </span>
         </div>
 
@@ -193,7 +203,7 @@ router.push("/welcome");
           <div
             className="h-full rounded-full"
             style={{
-              width: "80%",
+              width: "95%",
               backgroundColor: colors.accent,
               transition: "width 0.7s ease",
             }}

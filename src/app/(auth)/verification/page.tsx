@@ -11,7 +11,7 @@ import { ApiError } from "@/src/lib/api/client";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
 const TOTAL_STEPS = 5;
-const CURRENT_STEP = 3;
+const CURRENT_STEP = 4;
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 57;
 

@@ -153,7 +153,7 @@ try {
   });
 
   saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
-  router.push("/verification");
+  router.push("/email-verification");
 } catch (error) {
   const message =
     error instanceof ApiError
