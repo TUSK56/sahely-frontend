@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import Image from "next/image";
-
-import leftSection from "@/public/images/leftSection.png";
 import { useRouter } from "next/navigation";
 import { FaArrowLeftLong, FaSpinner } from "react-icons/fa6";
 import { FaRegCompass } from "react-icons/fa";

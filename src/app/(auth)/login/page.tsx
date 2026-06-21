@@ -1,6 +1,5 @@
 "use client";
-
-import { useState } from "react";
+import { useState, ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import seaEntrance from "@/public/images/seaEntrance.png";
@@ -13,26 +12,99 @@ import { FaEyeSlash } from "react-icons/fa";
 import { FaEye } from "react-icons/fa";
 import AuthNav from "@/src/components/ui/AuthNav";
 import LogoHeader from "@/src/components/ui/logoHeader";
+import { login } from "@/src/lib/api/login";
+
+interface LoginErrors {
+  email?: string;
+  password?: string;
+}
 
 export default function LoginPage() {
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<LoginErrors>({});
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    router.push("/ChooseRolePage");
+  const validate = (): LoginErrors => {
+    const newErrors: LoginErrors = {};
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      newErrors.email = "Email or username is required";
+    } else {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const isValidEmail = emailRegex.test(trimmedEmail);
+      const isValidUsername = trimmedEmail.length >= 3;
+
+      if (!isValidEmail && !isValidUsername) {
+        newErrors.email = "Enter a valid email or username (min. 3 characters)";
+      }
+    }
+
+    if (!password) {
+      newErrors.password = "Password is required";
+    } else if (password.length < 8) {
+      newErrors.password = "Password must be at least 8 characters";
+    }
+
+    return newErrors;
   };
 
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+
+    if (name === "email") setEmail(value);
+    if (name === "password") setPassword(value);
+
+    if (errors[name as keyof LoginErrors]) {
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const data = await login({ email, password });
+      console.log("Login response:", data);
+      router.push("/ChooseRolePage");
+    } catch (err) {
+      console.error("Login failed:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  // const handleLogin = async () => {
+  //   const data = await login({ email, password });
+  //   console.log("Login response:", data);
+  // };
+
+  const inputClass = (hasError: boolean) =>
+    [
+      "w-full pl-9 pr-4 py-3 border rounded-xl text-sm text-gray-700 placeholder:text-gray-300 focus:outline-none transition",
+      hasError
+        ? "border-red-400 focus:ring-2 focus:ring-red-200"
+        : "border-gray-200 focus:ring-2 focus:ring-[#c89f4a]/30 focus:border-[#c89f4a]",
+    ].join(" ");
+
   return (
-   <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
-  {/* mobile navbar */}
-<AuthNav/>
+
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+      {/* mobile navbar */}
+      <AuthNav />
 
       {/* ── Left panel (desktop only) ── */}
-  <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
         <Image
           src={seaEntrance}
           alt="Luxury North Coast"
@@ -45,7 +117,7 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex flex-col gap-8 w-full px-10 h-full justify-between">
           {/* Logo branding */}
-        <LogoHeader />
+          <LogoHeader />
 
           {/* Copy */}
           <div>
@@ -87,41 +159,40 @@ export default function LoginPage() {
       </div>
 
       {/* ── Right panel ── */}
-     <div className="flex-1 lg:w-1/2 flex flex-col justify-center bg-white overflow-y-auto">
-  <div className="w-full max-w-[450px] mx-auto px-6 py-6 sm:px-10">
+      <div className="flex-1 lg:w-1/2 flex flex-col justify-center bg-white overflow-y-auto">
+        <div className="w-full max-w-[450px] mx-auto px-6 py-6 sm:px-10">
           {/* Tabs */}
           <div className="flex border-b border-gray-200 mb-8">
             <button
               onClick={() => setActiveTab("login")}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${
-                activeTab === "login"
-                  ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-                  : "text-gray-400 hover:text-gray-600"
-              }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${activeTab === "login"
+                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+                : "text-gray-400 hover:text-gray-600"
+                }`}
             >
               Login
             </button>
             <button
-              onClick={() => router.push("/signUp")}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
-                activeTab === "signup"
-                  ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-                  : "text-gray-400 hover:text-gray-600"
-              }`}
+              onClick={() => router.push("/signup ")}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "signup"
+                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+                : "text-gray-400 hover:text-gray-600"
+                }`}
             >
               Signup
+          
             </button>
           </div>
 
           {/* Heading */}
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
             Welcome Back</h1>
           <p className="text-gray-400 text-sm mb-5">
             Access your private portal and saved properties.
           </p>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label className="text-[10px] tracking-widest text-gray-400 uppercase font-medium block mb-1">
                 Identity / Email
@@ -132,12 +203,16 @@ export default function LoginPage() {
                 </span>
                 <input
                   type="text"
+                  name="email"
                   placeholder="Email or Username"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-[#c89f4a]/30 focus:border-[#c89f4a] transition"
+                  onChange={handleChange}
+                  className={inputClass(!!errors.email)}
                 />
               </div>
+              {errors.email && (
+                <p className="mt-1 text-xs text-red-500">{errors.email}</p>
+              )}
             </div>
 
             <div>
@@ -150,10 +225,11 @@ export default function LoginPage() {
                 </span>
                 <input
                   type={showPassword ? "text" : "password"}
+                  name="password"
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-[#c89f4a]/30 focus:border-[#c89f4a] transition"
+                  onChange={handleChange}
+                  className={`${inputClass(!!errors.password)} pr-10`}
                 />
                 <button
                   type="button"
@@ -163,6 +239,9 @@ export default function LoginPage() {
                   {showPassword ? <FaEye size={18} /> : <FaEyeSlash size={18} />}
                 </button>
               </div>
+              {errors.password && (
+                <p className="mt-1 text-xs text-red-500">{errors.password}</p>
+              )}
               <div className="text-right mt-2">
                <button
   type="button"
@@ -176,10 +255,21 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full bg-[#1a1f2e] hover:bg-[#252c3d] text-white py-3.5 rounded-full text-sm cursor-pointer font-medium flex items-center justify-center gap-2 transition-colors mt-2 shadow-xl"
+              disabled={isLoading}
+              // onClick={handleLogin}
+              className="w-full bg-[#1a1f2e] hover:bg-[#252c3d] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-full text-sm cursor-pointer font-medium flex items-center justify-center gap-2 transition-colors mt-2 shadow-xl"
             >
-              <Image src={checkIcon} width={15} alt="check" />
-              Secure Entrance
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  <Image src={checkIcon} width={15} alt="check" />
+                  Secure Entrance
+                </>
+              )}
             </button>
           </form>
 
