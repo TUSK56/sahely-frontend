@@ -56,7 +56,7 @@ export default function ChooseRolePage() {
     try {
      const response = await chooseRole(selectedRole as RegistrationRole);
       saveRegistrationDraft({ role: selectedRole, ...response });
-      router.push(`/signup/${selectedRole}`);
+     router.push("/signup");
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : "An unexpected error occurred. Please try again.";

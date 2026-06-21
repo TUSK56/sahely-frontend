@@ -173,15 +173,15 @@ export default function LoginPage() {
               Login
             </button>
             <button
-              onClick={() => router.push("/signup ")}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "signup"
-                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-                : "text-gray-400 hover:text-gray-600"
-                }`}
-            >
-              Signup
-          
-            </button>
+  onClick={() => router.push("/ChooseRolePage")}
+  className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
+    activeTab === "signup"
+      ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+      : "text-gray-400 hover:text-gray-600"
+  }`}
+>
+  Signup
+</button>
           </div>
 
           {/* Heading */}
