@@ -1,4 +1,8 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   ScanFace,
   FileCheck2,
@@ -6,8 +10,13 @@ import {
   HelpCircle,
   ArrowRight,
   UploadCloud,
+  Loader2,
 } from "lucide-react";
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
+import { uploadFile } from "@/src/lib/api/uploads";
+import { submitIdentityStep5, skipIdentityStep5 } from "@/src/lib/api/registration";
+import { ApiError } from "@/src/lib/api/client";
+import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
 function SahelyLogo({ className = "" }: { className?: string }) {
   return (
@@ -38,7 +47,96 @@ function SahelyLogo({ className = "" }: { className?: string }) {
   );
 }
 
+type UploadSlot = "idFront" | "idBack" | "faceScan";
+
 export default function IdentityVerificationPage() {
+  const router = useRouter();
+  const [files, setFiles] = useState<Record<UploadSlot, File | null>>({
+    idFront: null,
+    idBack: null,
+    faceScan: null,
+  });
+  const [status, setStatus] = useState<"idle" | "submitting" | "skipping" | "success" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!getSessionId()) {
+      router.push("/ChooseRolePage"); 
+    }
+  }, [router]);
+
+  const allFilesSelected = files.idFront && files.idBack && files.faceScan;
+
+  function handleFileChange(slot: UploadSlot, file: File | null) {
+    setFiles((prev) => ({ ...prev, [slot]: file }));
+    setStatus("idle");
+    setErrorMessage(null);
+  }
+
+  async function handleSubmit() {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      router.push("/ChooseRolePage");
+      return;
+    }
+
+    if (!files.idFront || !files.idBack || !files.faceScan) {
+      setErrorMessage("Please upload the ID front, ID back, and a selfie first.");
+      setStatus("error");
+      return;
+    }
+
+    setStatus("submitting");
+    setErrorMessage(null);
+
+    try {
+      const [id_front_url, id_back_url, face_scan_url] = await Promise.all([
+        uploadFile(files.idFront),
+        uploadFile(files.idBack),
+        uploadFile(files.faceScan),
+      ]);
+
+      const response = await submitIdentityStep5(sessionId, {
+        id_front_url,
+        id_back_url,
+        face_scan_url,
+      });
+
+      saveRegistrationDraft({ ...response, identitySubmitted: true });
+setStatus("success");
+router.push("/welcome");
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "An unexpected error occurred. Please try again.";
+      setErrorMessage(message);
+      setStatus("error");
+    }
+  }
+
+  async function handleSkip() {
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      router.push("/ChooseRolePage");
+      return;
+    }
+
+    setStatus("skipping");
+    setErrorMessage(null);
+
+    try {
+      const response = await skipIdentityStep5(sessionId);
+      saveRegistrationDraft({ ...response, identitySkipped: true });
+router.push("/welcome");
+    } catch (err) {
+      const message =
+        err instanceof ApiError ? err.message : "Couldn't skip this step. Please try again.";
+      setErrorMessage(message);
+      setStatus("error");
+    }
+  }
+
+  const isBusy = status === "submitting" || status === "skipping";
+
   return (
     <div className="min-h-screen" style={{ backgroundColor: colors.background }}>
 
@@ -124,7 +222,7 @@ export default function IdentityVerificationPage() {
             >
               <div className="relative w-full aspect-[4/3] sm:aspect-[4/5]">
                 <Image
-                src="/images/verification-portrait.png"
+                  src="/images/verification-portrait.png"
                   alt="Identity verification scan in progress"
                   fill
                   className="object-cover"
@@ -175,7 +273,6 @@ export default function IdentityVerificationPage() {
                         borderRadius: "0 0 2px 0",
                       }}
                     />
-
                     <div
                       className="absolute left-0 right-0 h-0.5"
                       style={{
@@ -225,8 +322,21 @@ export default function IdentityVerificationPage() {
 
             
             <div className="p-4 md:p-5">
+              {errorMessage && (
+                <p className="text-xs mb-2 text-center" style={{ color: "#D14343" }}>
+                  {errorMessage}
+                </p>
+              )}
+              {status === "success" && (
+                <p className="text-xs mb-2 text-center" style={{ color: colors.accent }}>
+                  Submitted successfully ✓
+                </p>
+              )}
+
               <button
-                className="w-full font-semibold py-3.5 flex items-center justify-center gap-2 text-sm transition-all hover:brightness-105 active:scale-[0.98]"
+                onClick={handleSubmit}
+                disabled={!allFilesSelected || isBusy}
+                className="w-full font-semibold py-3.5 flex items-center justify-center gap-2 text-sm transition-all hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   backgroundColor: colors.accent,
                   color: colors.primary,
@@ -234,9 +344,35 @@ export default function IdentityVerificationPage() {
                   boxShadow: shadows.button,
                 }}
               >
-                Continue to Verification
-                <ArrowRight className="w-4 h-4" />
+                {status === "submitting" ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  <>
+                    Continue to Verification
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
+
+              <button
+                onClick={handleSkip}
+                disabled={isBusy}
+                className="w-full mt-2.5 py-2.5 text-xs font-medium transition-all hover:opacity-70 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                style={{ color: colors.text.secondary }}
+              >
+                {status === "skipping" ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Skipping...
+                  </>
+                ) : (
+                  "Skip for now"
+                )}
+              </button>
+
               <p
                 className="text-center mt-3 uppercase"
                 style={{
@@ -256,10 +392,7 @@ export default function IdentityVerificationPage() {
 
             <h1
               className="text-2xl sm:text-3xl md:text-[2.5rem] mb-3 leading-tight font-semibold"
-              style={{
-                color: colors.text.primary,
-                fontFamily: fonts.serif,
-              }}
+              style={{ color: colors.text.primary, fontFamily: fonts.serif }}
             >
               Identity Verification
             </h1>
@@ -273,85 +406,46 @@ export default function IdentityVerificationPage() {
               members.
             </p>
 
-           
             <div className="space-y-6 mb-9">
               <InfoItem
-                icon={
-                  <FileCheck2 className="w-5 h-5" style={{ color: colors.accent }} />
-                }
+                icon={<FileCheck2 className="w-5 h-5" style={{ color: colors.accent }} />}
                 title="National ID Scan"
                 description="Position your Egyptian National ID within the frame. Ensure all four corners are visible and avoid glare from overhead lighting."
               />
 
-              
-              <div className="flex gap-4">
-                <div
-                  className="w-10 h-10 flex items-center justify-center flex-shrink-0"
-                  style={{
-                    backgroundColor: colors.accentTint.soft,
-                    borderRadius: radius.sm,
-                  }}
-                >
-                  <UploadCloud className="w-5 h-5" style={{ color: colors.accent }} />
-                </div>
-                <div className="flex-1">
-                  <h3
-                    className="font-medium mb-1"
-                    style={{ color: colors.text.primary }}
-                  >
-                    Upload ID Document
-                  </h3>
-                  <p
-                    className="text-sm leading-relaxed mb-3"
-                    style={{ color: colors.text.secondary }}
-                  >
-                    Upload a photo of your ID — JPG, PNG, or PDF, max 10MB.
-                  </p>
-                  <label
-                    className="flex items-center justify-center w-full font-semibold py-3 cursor-pointer transition-all hover:brightness-105 active:scale-[0.98]"
-                    style={{
-                      backgroundColor: colors.accent,
-                      color: colors.primary,
-                      borderRadius: radius.lg,
-                      boxShadow: shadows.button,
-                    }}
-                  >
-                    or drag &amp; drop your file here
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
+              <UploadRow
+                label="ID Front"
+                file={files.idFront}
+                onChange={(file) => handleFileChange("idFront", file)}
+              />
+              <UploadRow
+                label="ID Back"
+                file={files.idBack}
+                onChange={(file) => handleFileChange("idBack", file)}
+              />
 
               <InfoItem
-                icon={
-                  <ScanFace className="w-5 h-5" style={{ color: colors.accent }} />
-                }
+                icon={<ScanFace className="w-5 h-5" style={{ color: colors.accent }} />}
                 title="Liveness Check"
                 description="Slowly follow the on-screen gold dot with your eyes while keeping your head still. This confirms a real-time presence."
               />
+              <UploadRow
+                label="Selfie"
+                file={files.faceScan}
+                onChange={(file) => handleFileChange("faceScan", file)}
+              />
             </div>
 
-            
             <div
               className="p-5 flex items-start gap-3"
-              style={{
-                backgroundColor: colors.primary,
-                borderRadius: radius.lg,
-              }}
+              style={{ backgroundColor: colors.primary, borderRadius: radius.lg }}
             >
               <ShieldCheck
                 className="w-5 h-5 flex-shrink-0 mt-0.5"
                 style={{ color: colors.accent }}
               />
               <div>
-                <h3
-                  className="font-medium mb-1"
-                  style={{ color: colors.text.inverse }}
-                >
+                <h3 className="font-medium mb-1" style={{ color: colors.text.inverse }}>
                   Financial Trust Protocol
                 </h3>
                 <p
@@ -408,26 +502,63 @@ function InfoItem({
     <div className="flex gap-4">
       <div
         className="w-10 h-10 flex items-center justify-center flex-shrink-0"
-        style={{
-          backgroundColor: colors.primary,
-          borderRadius: radius.sm,
-        }}
+        style={{ backgroundColor: colors.primary, borderRadius: radius.sm }}
       >
         {icon}
       </div>
       <div>
-        <h3
-          className="font-medium mb-1"
-          style={{ color: colors.text.primary }}
-        >
+        <h3 className="font-medium mb-1" style={{ color: colors.text.primary }}>
           {title}
         </h3>
-        <p
-          className="text-sm leading-relaxed"
-          style={{ color: colors.text.secondary }}
-        >
+        <p className="text-sm leading-relaxed" style={{ color: colors.text.secondary }}>
           {description}
         </p>
+      </div>
+    </div>
+  );
+}
+
+function UploadRow({
+  label,
+  file,
+  onChange,
+}: {
+  label: string;
+  file: File | null;
+  onChange: (file: File | null) => void;
+}) {
+  return (
+    <div className="flex gap-4">
+      <div
+        className="w-10 h-10 flex items-center justify-center flex-shrink-0"
+        style={{ backgroundColor: colors.accentTint.soft, borderRadius: radius.sm }}
+      >
+        <UploadCloud className="w-5 h-5" style={{ color: colors.accent }} />
+      </div>
+      <div className="flex-1">
+        <h3 className="font-medium mb-1" style={{ color: colors.text.primary }}>
+          {label}
+        </h3>
+        <p className="text-sm leading-relaxed mb-3" style={{ color: colors.text.secondary }}>
+          {file ? file.name : "JPG, PNG, or PDF, max 10MB."}
+        </p>
+        <label
+          className="flex items-center justify-center w-full font-semibold py-3 cursor-pointer transition-all hover:brightness-105 active:scale-[0.98]"
+          style={{
+            backgroundColor: file ? colors.primaryTint.soft : colors.accent,
+            color: colors.primary,
+            borderRadius: radius.lg,
+            boxShadow: shadows.button,
+          }}
+        >
+          {file ? "Change file" : `Upload ${label}`}
+          <input
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            className="hidden"
+            onChange={(e) => onChange(e.target.files?.[0] ?? null)}
+          />
+        </label>
       </div>
     </div>
   );

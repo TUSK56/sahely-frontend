@@ -68,3 +68,36 @@ export function verifyPhoneOtp(
     body: JSON.stringify({ otp }),
   });
 }
+export interface SubmitIdentityStep5Payload {
+  id_front_url: string;
+  id_back_url: string;
+  face_scan_url: string;
+}
+
+export interface SubmitIdentityStep5Response {
+  [key: string]: unknown;
+}
+
+export function submitIdentityStep5(
+  sessionId: string,
+  payload: SubmitIdentityStep5Payload
+): Promise<SubmitIdentityStep5Response> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<SubmitIdentityStep5Response>(`/auth/register/step5/identity?${query}`, {
+    method: "POST",
+    auth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface SkipIdentityResponse {
+  [key: string]: unknown;
+}
+
+export function skipIdentityStep5(sessionId: string): Promise<SkipIdentityResponse> {
+  const query = new URLSearchParams({ sessionId }).toString();
+  return apiFetch<SkipIdentityResponse>(`/auth/register/step5/skip?${query}`, {
+    method: "POST",
+    auth: false,
+  });
+}

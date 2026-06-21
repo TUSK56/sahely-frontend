@@ -162,7 +162,8 @@ try {
   setSubmitError(message);
 } finally {
   setIsLoading(false);
-}sig
+}
+};
 
   return (
    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
@@ -377,12 +378,13 @@ try {
 function inputClass(hasError: boolean) {
   return [
     "w-full px-4 py-3 rounded-xl border text-sm outline-none transition-all duration-150",
-    "placeholder:text-gray-300 bg-white",
+    "placeholder:text-gray-300 bg-white text-gray-900",
+    "autofill:bg-white autofill:shadow-[0_0_0_1000px_white_inset] autofill:[-webkit-text-fill-color:#1a1f2e]",
     hasError
       ? "border-red-400 focus:ring-2 focus:ring-red-200"
       : "border-gray-200 focus:border-[#C49A3C] focus:ring-2 focus:ring-[#C49A3C]/20",
   ].join(" ");
-}
+} 
 
 function Field({
   label,
@@ -484,5 +486,6 @@ function ShieldIcon() {
         strokeLinejoin="round"
         d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
       />
-    </svg>
-  );}}
+   </svg>
+  );
+}
