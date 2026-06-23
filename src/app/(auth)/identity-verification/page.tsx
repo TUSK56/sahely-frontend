@@ -17,6 +17,7 @@ import { uploadFile } from "@/src/lib/api/uploads";
 import { submitIdentityStep5, skipIdentityStep5, skipCardStep6, completeRegistration } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+import sahelyLogoPng from "@/public/images/Sahely-Logo-Png 6.png";
 
 function SahelyLogo({ className = "" }: { className?: string }) {
   return (
@@ -159,7 +160,7 @@ router.push("/welcome");
         }}
       >
         <div className="flex items-center gap-2.5">
-          <SahelyLogo className="w-8 h-7" />
+         <Image src={sahelyLogoPng} width={36} height={36} alt="Sahely logo" />له
           <span
             className="text-lg font-semibold tracking-tight"
             style={{ color: colors.primary, fontFamily: fonts.serif }}
@@ -398,7 +399,7 @@ router.push("/welcome");
 
         
           <div>
-            <SahelyLogo className="w-10 h-8 mb-5" />
+           <Image src={sahelyLogoPng} width={80} height={80} alt="Sahely logo" className="mb-5" />
 
             <h1
               className="text-2xl sm:text-3xl md:text-[2.5rem] mb-3 leading-tight font-semibold"
