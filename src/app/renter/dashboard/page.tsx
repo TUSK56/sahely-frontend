@@ -21,6 +21,7 @@ import {
   LogOut,
   Users,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
@@ -53,13 +54,13 @@ function SahelyLogo({ className = "", color = colors.primary }: { className?: st
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Home", icon: <Home className="w-4 h-4" />, href: "#" },
-  { label: "Wishlist", icon: <Heart className="w-4 h-4" />, href: "#" },
-  { label: "My Bookings", icon: <CalendarDays className="w-4 h-4" />, href: "#" },
-  { label: "Services", icon: <Briefcase className="w-4 h-4" />, href: "#" },
-  { label: "Wallet", icon: <Wallet className="w-4 h-4" />, href: "#" },
-  { label: "Support", icon: <HeadphonesIcon className="w-4 h-4" />, href: "#" },
-  { label: "Profile", icon: <User className="w-4 h-4" />, href: "#" },
+  { label: "Home", icon: <Home className="w-4 h-4" />, href: "/" },
+  { label: "Wishlist", icon: <Heart className="w-4 h-4" />, href: "/renter/wishlist" },
+  { label: "My Bookings", icon: <CalendarDays className="w-4 h-4" />, href: "/renter/booking" },
+  { label: "Services", icon: <Briefcase className="w-4 h-4" />, href: "/renter/services" },
+  { label: "Wallet", icon: <Wallet className="w-4 h-4" />, href: "/renter/wallet" },
+  { label: "Support", icon: <HeadphonesIcon className="w-4 h-4" />, href: "/renter/support" },
+  { label: "Profile", icon: <User className="w-4 h-4" />, href: "/renter/profile" },
 ];
 
 const PROPERTIES: Property[] = [
@@ -204,6 +205,8 @@ export default function DashboardPage() {
   const [location, setLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
+  const router = useRouter();
+
 
   const toggleWishlist = (id: number) =>
     setWishlist((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
@@ -247,8 +250,13 @@ export default function DashboardPage() {
             return (
               <button
                 key={item.label}
-                onClick={() => setActiveNav(item.label)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 mb-0.5 text-left transition-all"
+                onClick={() => {setActiveNav(item.label)
+                          router.push(item.href);
+
+                }}
+
+
+                className="w-full flex items-center gap-3 px-3 py-2.5 mb-0.5 text-left transition-all cursor-pointer "
                 style={{
                   borderRadius: radius.lg,
                   backgroundColor: active ? colors.accentTint.light : "transparent",

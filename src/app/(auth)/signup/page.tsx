@@ -2,8 +2,7 @@
 
 import { useState, ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FaEyeSlash } from "react-icons/fa";
-import { FaEye } from "react-icons/fa";
+import { FaEyeSlash, FaEye } from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
 import signupImg from "@/public/images/signupImg.png";
@@ -32,8 +31,7 @@ interface FormErrors {
   agreeToTerms?: string;
 }
 
-export default function page() {
-
+export default function Page() {
   const [formData, setFormData] = useState<FormData>({
     fullName: "",
     phoneNumber: "",
@@ -51,7 +49,7 @@ export default function page() {
   const [step] = useState(2);
   const totalSteps = 5;
   const router = useRouter();
-  
+
   const validate = (): FormErrors => {
     const newErrors: FormErrors = {};
 
@@ -140,52 +138,53 @@ export default function page() {
       return;
     }
 
-setIsLoading(true);
-try {
-  const response = await registerStep2(sessionId, {
-    full_name: formData.fullName.trim(),
-    email: formData.emailAddress.trim(),
-    phone: formData.phoneNumber.replace(/\s/g, ""),
-    date_of_birth: formData.dateOfBirth,
-    password: formData.password,
-    confirm_password: formData.confirmPassword,
-    terms_accepted: formData.agreeToTerms,
-  });
+    setIsLoading(true);
+    try {
+      const response = await registerStep2(sessionId, {
+        full_name: formData.fullName.trim(),
+        email: formData.emailAddress.trim(),
+        phone: formData.phoneNumber.replace(/\s/g, ""),
+        date_of_birth: formData.dateOfBirth,
+        password: formData.password,
+        confirm_password: formData.confirmPassword,
+        terms_accepted: formData.agreeToTerms,
+      });
 
-  saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
-  router.push("/email-verification");
-} catch (error) {
-  const message =
-    error instanceof ApiError
-      ? error.message
-      : "An unexpected error occurred. Please try again.";
-  setSubmitError(message);
-} finally {
-  setIsLoading(false);
-}
-};
+
+      saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
+      router.push("/verification");
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : "An unexpected error occurred. Please try again.";
+      setSubmitError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-   <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
 
-  {/* ── Left panel ── */}
-  <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
-    <Image src={signupImg} alt="sign up" fill className="object-cover" />
-    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+      {/* ── Left panel ── */}
+      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
+        <Image src={signupImg} alt="sign up" fill className="object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-    {/* Logo — TOP CENTER */}
-    <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
-      <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
-      <div className="flex flex-col">
-        <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
-          SAHELY
-        </span>
-        <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
-        <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
-          LUXURY NORTH COAST
-        </span>
-      </div>
-    </div>
+        {/* Logo */}
+        <div className="relative z-10 flex items-center justify-center gap-4 pt-12">
+          <Image src={sahelyLogo} width={170} height={170} alt="Sahely logo" />
+          <div className="flex flex-col">
+            <span className="font-medium text-[48px] leading-none tracking-[9.6px] uppercase text-[#C5A572]">
+              SAHELY
+            </span>
+            <div className="my-2 h-px w-25 mx-auto bg-[#C5A572]/30" />
+            <span className="font-semibold text-[12px] leading-[12px] tracking-[4.8px] uppercase text-[#1A1A1A]">
+              LUXURY NORTH COAST
+            </span>
+          </div>
+        </div>
 
         <div className="relative z-10 p-8">
           <h2 className="text-white text-3xl xl:text-4xl font-semibold leading-tight mb-3">
@@ -198,6 +197,7 @@ try {
         </div>
       </div>
 
+      {/* ── Right panel ── */}
       <div className="flex-1 lg:w-1/2 xl:w-[50%] overflow-y-auto bg-white">
         <div className="flex flex-col justify-center min-h-full px-6 py-6 sm:px-8">
           <div className="w-full max-w-[420px] mx-auto">
@@ -209,6 +209,7 @@ try {
               in the North Coast.
             </p>
 
+            {/* Progress bar */}
             <div className="mb-5">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-[#C49A3C] uppercase tracking-widest">
@@ -281,7 +282,10 @@ try {
                       onChange={handleChange}
                       className={inputClass(!!errors.password) + " pr-10"}
                     />
-                    <EyeToggle show={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+                    <EyeToggle
+                      show={showPassword}
+                      onToggle={() => setShowPassword((v) => !v)}
+                    />
                   </div>
                 </Field>
 
@@ -295,11 +299,15 @@ try {
                       onChange={handleChange}
                       className={inputClass(!!errors.confirmPassword) + " pr-10"}
                     />
-                    <EyeToggle show={showConfirmPassword} onToggle={() => setShowConfirmPassword((v) => !v)} />
+                    <EyeToggle
+                      show={showConfirmPassword}
+                      onToggle={() => setShowConfirmPassword((v) => !v)}
+                    />
                   </div>
                 </Field>
               </div>
 
+              {/* Shield notice */}
               <div className="flex gap-3 p-3 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-600 leading-relaxed">
                 <span className="mt-0.5 text-[#C49A3C] shrink-0">
                   <ShieldIcon />
@@ -314,6 +322,7 @@ try {
                 </div>
               </div>
 
+              {/* Terms checkbox */}
               <div>
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input
@@ -343,24 +352,24 @@ try {
                 <p className="text-center text-sm text-red-500">{submitError}</p>
               )}
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
-              text-black font-semibold text-sm tracking-wide transition-all duration-200
-              disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
-                Creating account…
-              </>
-            ) : (
-              "Create Account"
-            )}
-          </button>
-        </form>
+              {/* Submit button */}
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 !rounded-full bg-[#C49A3C] hover:bg-[#b08830] active:scale-[0.98]
+                  text-black font-semibold text-sm tracking-wide transition-all duration-200
+                  disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-black/40 border-t-white rounded-full animate-spin" />
+                    Creating account…
+                  </>
+                ) : (
+                  "Create Account"
+                )}
+              </button>
+            </form>
 
             <p className="mt-4 text-center text-sm text-gray-500">
               Already have an account?{" "}
@@ -374,6 +383,8 @@ try {
     </div>
   );
 }
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function inputClass(hasError: boolean) {
   return [
@@ -420,54 +431,8 @@ function EyeToggle({
       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
       aria-label={show ? "Hide password" : "Show password"}
     >
-         {show ? <FaEye size={18} /> : <FaEyeSlash size={18} />}
-     
+      {show ? <FaEye size={18} /> : <FaEyeSlash size={18} />}
     </button>
-  );
-}
-
-function SahelyLogo({ dark = false }: { dark?: boolean }) {
-  const color = dark ? "#1a1a2e" : "white";
-  const gold = "#C49A3C";
-  return (
-    <svg
-      width="140"
-      height="48"
-      viewBox="0 0 140 48"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path d="M12 30 L20 14 L28 30Z" fill={gold} />
-      <circle cx="24" cy="12" r="4" fill={gold} />
-      <path
-        d="M10 34 Q16 30 22 34 Q28 38 34 34"
-        stroke={gold}
-        strokeWidth="2"
-        fill="none"
-        strokeLinecap="round"
-      />
-      <text
-        x="40"
-        y="26"
-        fontFamily="Georgia, serif"
-        fontSize="18"
-        fontWeight="700"
-        fill={color}
-        letterSpacing="2"
-      >
-        SAHELY
-      </text>
-      <text
-        x="40"
-        y="38"
-        fontFamily="Georgia, serif"
-        fontSize="7"
-        fill={gold}
-        letterSpacing="3"
-      >
-        LUXURY NORTH COAST
-      </text>
-    </svg>
   );
 }
 

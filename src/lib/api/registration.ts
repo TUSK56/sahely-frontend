@@ -26,7 +26,6 @@ export interface AccountDetailsPayload {
 }
 
 export interface AccountDetailsResponse {
-  
   [key: string]: unknown;
 }
 

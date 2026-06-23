@@ -20,7 +20,7 @@ interface LoginErrors {
 }
 
 export default function LoginPage() {
-  const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
+  const [activeTab, setActiveTab] = useState<"login" | "Signup">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -173,15 +173,16 @@ export default function LoginPage() {
               Login
             </button>
             <button
-  onClick={() => router.push("/ChooseRolePage")}
-  className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
-    activeTab === "signup"
-      ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-      : "text-gray-400 hover:text-gray-600"
-  }`}
->
-  Signup
-</button>
+
+              onClick={() => router.push("/Signup ")}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "Signup"
+                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+                : "text-gray-400 hover:text-gray-600"
+                }`}
+            >
+              Signup
+          
+            </button>
           </div>
 
           {/* Heading */}
