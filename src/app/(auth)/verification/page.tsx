@@ -141,7 +141,7 @@ export default function verification() {
   {/* mobile navbar */}
   <AuthNav/>
       {/* ── LEFT HERO ── */}
-      <div className="relative hidden lg:flex lg:w-[45%] xl:w-1/2 flex-col overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-1/2 flex-col overflow-hidden">
         <div className="absolute " />
         <Image src={verImg} fill priority className="object-cover"/>
         <div className="absolute inset-0 bg-[linear-gradient(0deg,_#0F1E2D_5%,_rgba(15,30,45,0.4)_80%,_rgba(15,30,45,0)_100%)]" />
@@ -178,7 +178,7 @@ export default function verification() {
       </div>
 
       {/* ── RIGHT FORM ── */}
-      <div className="w-full lg:w-[55%] xl:w-1/2 flex flex-col bg-[#fafaf8] overflow-y-auto">
+      <div className="w-full lg:w-1/2 flex flex-col bg-[#fafaf8] overflow-y-auto">
         <div className="flex flex-col justify-center flex-1 px-4 py-8">
           <div className="w-full max-w-[460px] mx-auto">
             <div className="flex items-center justify-between mb-3">

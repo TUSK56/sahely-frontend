@@ -17,6 +17,7 @@ import { login } from "@/src/lib/api/login";
 interface LoginErrors {
   email?: string;
   password?: string;
+  general?: string;
 }
 
 export default function LoginPage() {
@@ -38,7 +39,6 @@ export default function LoginPage() {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       const isValidEmail = emailRegex.test(trimmedEmail);
       const isValidUsername = trimmedEmail.length >= 3;
-
       if (!isValidEmail && !isValidUsername) {
         newErrors.email = "Enter a valid email or username (min. 3 characters)";
       }
@@ -55,10 +55,8 @@ export default function LoginPage() {
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-
     if (name === "email") setEmail(value);
     if (name === "password") setPassword(value);
-
     if (errors[name as keyof LoginErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -74,20 +72,19 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
+    setErrors({});
     try {
       const data = await login({ email, password });
       console.log("Login response:", data);
-      router.push("/ChooseRolePage");
-    } catch (err) {
-      console.error("Login failed:", err);
+      router.push("/welcome");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Invalid credentials. Please try again.";
+      setErrors({ general: message });
     } finally {
       setIsLoading(false);
     }
   };
-  // const handleLogin = async () => {
-  //   const data = await login({ email, password });
-  //   console.log("Login response:", data);
-  // };
 
   const inputClass = (hasError: boolean) =>
     [
@@ -98,13 +95,11 @@ export default function LoginPage() {
     ].join(" ");
 
   return (
-
     <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
-      {/* mobile navbar */}
       <AuthNav />
 
-      {/* ── Left panel (desktop only) ── */}
-      <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
+      {/* ── Left panel 50% ── */}
+      <div className="relative hidden lg:flex lg:w-1/2 flex-col justify-between overflow-hidden">
         <Image
           src={seaEntrance}
           alt="Luxury North Coast"
@@ -112,14 +107,11 @@ export default function LoginPage() {
           priority
           className="object-cover"
         />
-
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent" />
 
         <div className="relative z-10 flex flex-col gap-8 w-full px-10 h-full justify-between">
-          {/* Logo branding */}
           <LogoHeader />
 
-          {/* Copy */}
           <div>
             <p className="text-[#c89f4a] text-xs tracking-[0.25em] uppercase mb-3">
               Established Excellence
@@ -133,7 +125,6 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Trust badges */}
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full border border-[#c89f4a] flex items-center justify-center bg-[#c89f4a]/10">
@@ -149,7 +140,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Footer */}
           <div className="text-center mb-12">
             <span className="text-xs text-white/70">
               © 2024 Sahely. Luxury Living on the North Coast.
@@ -158,41 +148,39 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* ── Right panel ── */}
-      <div className="flex-1 lg:w-1/2 flex flex-col justify-center bg-white overflow-y-auto">
+      {/* ── Right panel 50% ── */}
+      <div className="w-full lg:w-1/2 flex flex-col justify-center bg-white overflow-y-auto">
         <div className="w-full max-w-[450px] mx-auto px-6 py-6 sm:px-10">
-          {/* Tabs */}
           <div className="flex border-b border-gray-200 mb-8">
             <button
               onClick={() => setActiveTab("login")}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${activeTab === "login"
-                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-                : "text-gray-400 hover:text-gray-600"
-                }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors ${
+                activeTab === "login"
+                  ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+                  : "text-gray-400 hover:text-gray-600"
+              }`}
             >
               Login
             </button>
-            <button
-
-              onClick={() => router.push("/Signup ")}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${activeTab === "Signup"
-                ? "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-                : "text-gray-400 hover:text-gray-600"
-                }`}
-            >
-              Signup
-          
-            </button>
+           <button
+  onClick={() => router.push("/ChooseRolePage")}
+  className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
+    activeTab === "login"
+      ? "text-gray-400 hover:text-gray-600"
+      : "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+  }`}
+>
+  Signup
+</button>
           </div>
 
-          {/* Heading */}
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
-            Welcome Back</h1>
+            Welcome Back
+          </h1>
           <p className="text-gray-400 text-sm mb-5">
             Access your private portal and saved properties.
           </p>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label className="text-[10px] tracking-widest text-gray-400 uppercase font-medium block mb-1">
@@ -244,20 +232,23 @@ export default function LoginPage() {
                 <p className="mt-1 text-xs text-red-500">{errors.password}</p>
               )}
               <div className="text-right mt-2">
-               <button
-  type="button"
-  onClick={() => router.push("/reset-access")}
-  className="text-xs text-[#c89f4a] hover:underline"
->
-  Forgot Access Code?
-</button>
+                <button
+                  type="button"
+                  onClick={() => router.push("/reset-access")}
+                  className="text-xs text-[#c89f4a] hover:underline"
+                >
+                  Forgot Access Code?
+                </button>
               </div>
             </div>
+
+            {errors.general && (
+              <p className="text-center text-sm text-red-500">{errors.general}</p>
+            )}
 
             <button
               type="submit"
               disabled={isLoading}
-              // onClick={handleLogin}
               className="w-full bg-[#1a1f2e] hover:bg-[#252c3d] disabled:opacity-60 disabled:cursor-not-allowed text-white py-3.5 rounded-full text-sm cursor-pointer font-medium flex items-center justify-center gap-2 transition-colors mt-2 shadow-xl"
             >
               {isLoading ? (
@@ -274,7 +265,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Biometric */}
           <div className="mt-7">
             <p className="text-center text-[10px] tracking-widest text-gray-500 uppercase mb-4">
               Secure Biometric Entry
@@ -301,7 +291,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Footer links */}
           <div className="flex justify-center gap-6 mt-8 text-gray-400">
             <button type="button" className="text-[10px] tracking-widest uppercase hover:text-gray-500 transition">
               Help Center
@@ -313,7 +302,6 @@ export default function LoginPage() {
               Properties
             </button>
           </div>
-
         </div>
       </div>
     </div>

@@ -150,20 +150,27 @@ export default function Page() {
         terms_accepted: formData.agreeToTerms,
       });
 
+saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
+  router.push("/email-verification");
+} catch (error) {
+  if (error instanceof ApiError) {
+    const data = error.data as { error?: { field?: string } };
+    const field = data?.error?.field;
 
-      saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
-      router.push("/verification");
-    } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : "An unexpected error occurred. Please try again.";
-      setSubmitError(message);
-    } finally {
-      setIsLoading(false);
+    if (field === "email") {
+      setErrors((prev) => ({ ...prev, emailAddress: error.message }));
+    } else if (field === "phone") {
+      setErrors((prev) => ({ ...prev, phoneNumber: error.message }));
+    } else {
+      setSubmitError(error.message);
     }
-  };
-
+  } else {
+    setSubmitError("An unexpected error occurred. Please try again.");
+  }
+} finally {
+  setIsLoading(false);
+}
+};
   return (
     <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
 
@@ -197,8 +204,7 @@ export default function Page() {
         </div>
       </div>
 
-      {/* ── Right panel ── */}
-      <div className="flex-1 lg:w-1/2 xl:w-[50%] overflow-y-auto bg-white">
+<div className="w-full lg:w-1/2 overflow-y-auto bg-white">
         <div className="flex flex-col justify-center min-h-full px-6 py-6 sm:px-8">
           <div className="w-full max-w-[420px] mx-auto">
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">

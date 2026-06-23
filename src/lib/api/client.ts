@@ -53,7 +53,9 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (!response.ok) {
     const message =
-      (data as { message?: string })?.message ?? `Request failed (${response.status})`;
+  (data as { message?: string })?.message ??
+  (data as { error?: { message?: string } })?.error?.message ??
+  `Request failed (${response.status})`;
     throw new ApiError(message, response.status, data);
   }
 
