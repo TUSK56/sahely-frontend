@@ -1,197 +1,83 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
+import Image from "next/image";
+import sahelyLogo from "@/public/logos/sahelyLogo.png";
+import Navbar from "@/src/components/shared/Navbar";
 import {
-  Home,
-  Heart,
-  CalendarDays,
-  Briefcase,
-  Wallet,
-  HeadphonesIcon,
-  User,
-  Search,
-  Bell,
-  MapPin,
-  Bed,
-  Bath,
-  Waves,
-  Mountain,
-  ChevronRight,
-  LogOut,
-  Users,
+  Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
+  Search, MapPin, Calendar, Users, Star, ChevronRight, Bed,
+  Gift, Settings,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 
-import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
-
-type NavItem = { label: string; icon: React.ReactNode; href: string };
-type Property = {
-  id: number;
-  name: string;
-  location: string;
-  area: string;
-  price: number;
-  beds: number;
-  baths: number;
-  amenity: string;
-  amenityIcon: React.ReactNode;
-  badge?: "VERIFIED" | "PREMIUM";
-  badgeColor?: string;
-  image: string;
-  tag: string;
+const colors = {
+  primary: "#1B2A41",
+  accent: "#C5A572",
+  bg: "#FAFAF8",
+  surface: "#FFFFFF",
+  text: "#1A1A1A",
+  secondary: "#5E6470",
 };
 
-function SahelyLogo({ className = "", color = colors.primary }: { className?: string; color?: string }) {
-  return (
-    <svg viewBox="0 0 48 40" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="38" cy="6" r="4" fill={colors.accent} />
-      <path d="M2 20 L16 4 L30 20" stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M2 30 C7 26, 12 34, 17 30 C22 26, 27 34, 32 30 C37 26, 42 34, 46 30" stroke={color} strokeWidth="3" strokeLinecap="round" fill="none" />
-    </svg>
-  );
+interface Property {
+  id: number; title: string; location: string; price: number;
+  rating: number; beds: number; image: string; badge?: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { label: "Home", icon: <Home className="w-4 h-4" />, href: "/" },
-  { label: "Wishlist", icon: <Heart className="w-4 h-4" />, href: "/renter/wishlist" },
-  { label: "My Bookings", icon: <CalendarDays className="w-4 h-4" />, href: "/renter/booking" },
-  { label: "Services", icon: <Briefcase className="w-4 h-4" />, href: "/renter/services" },
-  { label: "Wallet", icon: <Wallet className="w-4 h-4" />, href: "/renter/wallet" },
-  { label: "Support", icon: <HeadphonesIcon className="w-4 h-4" />, href: "/renter/support" },
-  { label: "Profile", icon: <User className="w-4 h-4" />, href: "/renter/profile" },
+const properties: Property[] = [
+  { id: 1, title: "Villa Azur", location: "North Coast, Alexandria", price: 12500, rating: 4.9, beds: 4, image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80", badge: "PREMIUM SELECTION" },
+  { id: 2, title: "CyanVilla", location: "Marassi, Sidi Abdel Rahman", price: 15500, rating: 4.8, beds: 5, image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80" },
+  { id: 3, title: "The Marassi Loft", location: "Marassi, Sidi Abdel Rahman", price: 9200, rating: 5.0, beds: 2, image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80" },
 ];
 
-const PROPERTIES: Property[] = [
-  {
-    id: 1,
-    name: "Cyan Villa",
-    location: "Marassi, Sidi Abdel Rahman",
-    area: "NORTH COAST",
-    price: 15500,
-    beds: 4,
-    baths: 2,
-    amenity: "Pool",
-    amenityIcon: <Waves className="w-3 h-3" />,
-    badge: "VERIFIED",
-    badgeColor: colors.success,
-    image: "/images/villa2.jpg",
-    tag: "NORTH COAST",
-  },
-  {
-    id: 2,
-    name: "Fouka Haven",
-    location: "Fouka Bay, Ras ElHekma",
-    area: "NORTH COAST",
-    price: 12200,
-    beds: 3,
-    baths: 2,
-    amenity: "Seaview",
-    amenityIcon: <Waves className="w-3 h-3" />,
-    badge: "VERIFIED",
-    badgeColor: colors.success,
-    image: "/images/villa3.jpg",
-    tag: "NORTH COAST",
-  },
-  {
-    id: 3,
-    name: "The Hacienda Palace",
-    location: "HaciendaBay, SidKrier",
-    area: "NORTH COAST",
-    price: 28000,
-    beds: 6,
-    baths: 4,
-    amenity: "Terrace",
-    amenityIcon: <Mountain className="w-3 h-3" />,
-    badge: "PREMIUM",
-    badgeColor: colors.accent,
-    image: "/images/villa4.jpg",
-    tag: "NORTH COAST",
-  },
+const navItems = [
+  { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard", active: true },
+  { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
+  { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
+  { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
+  { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
+  { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
+  { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
 ];
 
-function PropertyCard({ property, wishlist, onWishlist }: { property: Property; wishlist: number[]; onWishlist: (id: number) => void }) {
-  const isWished = wishlist.includes(property.id);
+function PropertyCard({ property }: { property: Property }) {
+  const [wishlisted, setWishlisted] = useState(false);
   return (
-    <div
-      className="overflow-hidden bg-white"
-      style={{
-        borderRadius: radius.lg,
-        border: `1px solid ${colors.border.light}`,
-        boxShadow: shadows.card,
-        backgroundColor: colors.surface,
-      }}
-    >
-      <div className="relative h-40">
-        <Image src={property.image} alt={property.name} fill className="object-cover" />
-        {/* Badge */}
+    <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
+      <div className="relative h-40 overflow-hidden">
+        <img src={property.image} alt={property.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         {property.badge && (
-          <div
-            className="absolute top-3 left-3 px-2 py-0.5 text-[9px] font-bold tracking-wider"
-            style={{
-              borderRadius: radius.sm,
-              backgroundColor: property.badgeColor,
-              color: colors.text.inverse,
-            }}
-          >
+          <span className="absolute bottom-3 left-3 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-1 rounded tracking-wider uppercase">
             {property.badge}
-          </div>
+          </span>
         )}
-       
-       
-        <div
-          className="absolute top-3 right-10 px-2 py-0.5 text-[9px] font-semibold tracking-wider"
-          style={{
-            borderRadius: radius.sm,
-            backgroundColor: colors.overlay.medium,
-            color: colors.text.inverse,
-          }}
-        >
-          {property.tag}
-        </div>
-        
-        <button
-          onClick={() => onWishlist(property.id)}
-          className="absolute top-2.5 right-2.5 w-7 h-7 flex items-center justify-center transition-all"
-          style={{ borderRadius: radius.full, backgroundColor: "rgba(255,255,255,0.9)" }}
-        >
-          <Heart
-            className="w-3.5 h-3.5"
-            fill={isWished ? colors.error : "none"}
-            stroke={isWished ? colors.error : colors.text.secondary}
-          />
+        <button onClick={() => setWishlisted(!wishlisted)}
+          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform">
+          <Heart className={`w-4 h-4 ${wishlisted ? "fill-red-500 text-red-500" : "text-gray-400"}`} />
         </button>
       </div>
-
       <div className="p-3.5">
         <div className="flex items-start justify-between mb-1">
-          <h3 className="text-[14px] font-semibold" style={{ color: colors.text.primary, fontFamily: fonts.serif }}>
-            {property.name}
-          </h3>
-          <div className="text-right">
-            <p className="text-[13px] font-bold" style={{ color: colors.accent }}>
-              EGP {property.price.toLocaleString()}
-            </p>
-            <p className="text-[9px]" style={{ color: colors.text.muted }}>per night</p>
+          <h3 className="font-semibold text-[#1A1A1A] text-sm">{property.title}</h3>
+          <div className="flex items-center gap-1">
+            <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+            <span className="text-xs font-semibold text-[#1A1A1A]">{property.rating.toFixed(1)}</span>
           </div>
         </div>
-        <div className="flex items-center gap-1 mb-3">
-          <MapPin className="w-3 h-3" style={{ color: colors.text.muted }} />
-          <p className="text-[11px]" style={{ color: colors.text.muted }}>{property.location}</p>
-        </div>
-        <div className="flex items-center gap-3 pt-2.5" style={{ borderTop: `1px solid ${colors.border.light}` }}>
-          <div className="flex items-center gap-1">
-            <Bed className="w-3 h-3" style={{ color: colors.text.secondary }} />
-            <span className="text-[11px]" style={{ color: colors.text.secondary }}>{property.beds} Beds</span>
+        <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3">
+          <MapPin className="w-3.5 h-3.5" />{property.location}
+        </p>
+        <div className="flex items-center justify-between pt-2 border-t border-gray-50">
+          <div>
+            <span className="text-[#1A1A1A] font-bold text-sm">EGP {property.price.toLocaleString()}</span>
+            <span className="text-[#5E6470] text-xs"> / night</span>
           </div>
-          <div className="flex items-center gap-1">
-            <Bath className="w-3 h-3" style={{ color: colors.text.secondary }} />
-            <span className="text-[11px]" style={{ color: colors.text.secondary }}>{property.baths} Baths</span>
-          </div>
-          <div className="flex items-center gap-1" style={{ color: colors.text.secondary }}>
-            {property.amenityIcon}
-            <span className="text-[11px]" style={{ color: colors.text.secondary }}>{property.amenity}</span>
+          <div className="flex items-center gap-1.5 text-[#5E6470]">
+            <Bed className="w-4 h-4" />
+            <span className="text-xs font-medium">{property.beds} Beds</span>
           </div>
         </div>
       </div>
@@ -199,406 +85,292 @@ function PropertyCard({ property, wishlist, onWishlist }: { property: Property; 
   );
 }
 
-export default function DashboardPage() {
-  const [activeNav, setActiveNav] = useState("Home");
-  const [wishlist, setWishlist] = useState<number[]>([]);
-  const [location, setLocation] = useState("");
+export default function HomePage() {
+  const [searchLocation, setSearchLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
-  const router = useRouter();
-
-
-  const toggleWishlist = (id: number) =>
-    setWishlist((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ backgroundColor: colors.background }}>
+    <div className="min-h-screen flex" style={{ background: colors.bg }}>
 
-      <aside
-        className="hidden lg:flex flex-col w-56 flex-shrink-0 h-screen"
-        style={{ backgroundColor: colors.surface, borderRight: `1px solid ${colors.border.light}` }}
-      >
-      
-        <div
-          className="flex items-center gap-2.5 px-5 py-5"
-          style={{ borderBottom: `1px solid ${colors.border.light}` }}
-        >
-          <SahelyLogo className="w-7 h-6" />
-          <span className="text-base font-semibold" style={{ color: colors.primary, fontFamily: fonts.serif }}>
-            Sahely
-          </span>
+      {/* ── Sidebar ── */}
+      <aside className="fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col z-40 border-r border-gray-100">
+        {/* Logo */}
+        <div className="px-6 pt-6 pb-5 flex items-center gap-3">
+          <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
+          <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
         </div>
 
-       
-        <div
-          className="mx-3 mt-4 mb-2 p-3.5"
-          style={{ backgroundColor: colors.primary, borderRadius: radius.lg }}
-        >
-          <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: colors.accent }}>Today</p>
-          <p className="text-[13px] font-semibold mb-1.5" style={{ color: colors.text.inverse, fontFamily: fonts.serif }}>
-            Welcome back, Toka
+        {/* Welcome card - navy بالظبط زي الـ Figma */}
+        <div className="mx-4 mb-6 bg-[#1B2A41] rounded-2xl p-5">
+          <p className="text-[#C5A572] text-[10px] font-bold mb-2 tracking-widest uppercase">TODAY</p>
+          <p className="text-white text-lg font-bold leading-snug mb-3">
+            Welcome back,<br />toka
           </p>
-          <p className="text-[10px] leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
-            Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.
+          <p className="text-white/60 text-[11px] leading-relaxed">
+            &quot;Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.&quot;
           </p>
         </div>
 
-       
-        <nav className="flex-1 px-3 py-2 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const active = activeNav === item.label;
-            return (
-              <button
-                key={item.label}
-                onClick={() => {setActiveNav(item.label)
-                          router.push(item.href);
-
-                }}
-
-
-                className="w-full flex items-center gap-3 px-3 py-2.5 mb-0.5 text-left transition-all cursor-pointer "
-                style={{
-                  borderRadius: radius.lg,
-                  backgroundColor: active ? colors.accentTint.light : "transparent",
-                  color: active ? colors.accent : colors.text.secondary,
-                }}
-              >
+        {/* Nav items */}
+        <nav className="flex-1 flex flex-col gap-1 px-4 overflow-y-auto">
+          {navItems.map((item) => (
+            <Link key={item.label} href={item.href}
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                item.active
+                  ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
+                  : "text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 font-medium"
+              }`}>
+              <div className={item.active ? "text-[#1B2A41]" : "text-[#5E6470]"}>
                 {item.icon}
-                <span className="text-[13px] font-medium">{item.label}</span>
-                {active && (
-                  <div
-                    className="ml-auto w-1 h-4"
-                    style={{ borderRadius: radius.full, backgroundColor: colors.accent }}
-                  />
-                )}
-              </button>
-            );
-          })}
+              </div>
+              <span className="text-sm">{item.label}</span>
+            </Link>
+          ))}
         </nav>
 
-       
-        <div className="px-3 pb-5" style={{ borderTop: `1px solid ${colors.border.light}` }}>
-          <button
-            className="w-full flex items-center gap-3 px-3 py-2.5 mt-3 transition-all hover:opacity-80"
-            style={{ borderRadius: radius.lg, backgroundColor: "rgba(239,68,68,0.08)", color: colors.error }}
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="text-[13px] font-medium">Logout</span>
+        {/* Logout button - أزرق زي الـ Figma */}
+        <div className="px-4 pb-6 pt-2">
+          <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium">
+            <LogOut className="w-5 h-5" />
+            <span className="text-sm">Logout</span>
           </button>
         </div>
       </aside>
 
-      
-      <div className="flex-1 flex flex-col overflow-hidden">
-
-       
-        <header
-          className="flex items-center gap-4 px-4 sm:px-6 py-3.5 flex-shrink-0"
-          style={{ backgroundColor: colors.surface, borderBottom: `1px solid ${colors.border.default}` }}
-        >
-          <div
-            className="flex-1 flex items-center gap-2.5 px-4 py-2.5"
-            style={{
-              borderRadius: radius.lg,
-              backgroundColor: colors.background,
-              border: `1px solid ${colors.border.default}`,
-            }}
-          >
-            <Search className="w-4 h-4 flex-shrink-0" style={{ color: colors.text.muted }} />
-            <input
-              type="text"
-              placeholder="Search destinations, resorts, or villas"
-              className="flex-1 bg-transparent outline-none text-[13px]"
-              style={{ color: colors.text.primary }}
-            />
-          </div>
-          <button
-            className="relative w-9 h-9 flex items-center justify-center transition-all hover:opacity-80"
-            style={{ borderRadius: radius.full, backgroundColor: colors.background }}
-          >
-            <Bell className="w-4 h-4" style={{ color: colors.text.secondary }} />
-            <span
-              className="absolute top-1.5 right-1.5 w-2 h-2"
-              style={{ borderRadius: radius.full, backgroundColor: colors.accent }}
-            />
-          </button>
-          <div className="flex items-center gap-2.5">
-            <div className="text-right hidden sm:block">
-              <p className="text-[12px] font-semibold" style={{ color: colors.text.primary }}>Tokayosser</p>
-              <p className="text-[10px]" style={{ color: colors.text.muted }}>Premium Guest</p>
-            </div>
-            <div
-              className="w-9 h-9 overflow-hidden flex-shrink-0 flex items-center justify-center"
-              style={{ borderRadius: radius.full, backgroundColor: colors.accent }}
-            >
-              <span className="text-[13px] font-bold" style={{ color: colors.primary }}>T</span>
-            </div>
-          </div>
-        </header>
-
-       
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 pb-24 lg:pb-6">
-
+      {/* ── Main ── */}
+      <main className="ml-[260px] flex-1 flex flex-col bg-[#FAFAF8]">
         
-          <div className="relative overflow-hidden mb-7" style={{ borderRadius: radius.xl, minHeight: "220px" }}>
-            <Image src="/images/villa1.jpg" alt="Find Your Coast" fill className="object-cover" />
-            <div
-              className="absolute inset-0"
-              style={{ background: `linear-gradient(to bottom, ${colors.overlay.light} 0%, ${colors.overlay.medium} 100%)` }}
-            />
-            <div className="relative z-10 flex flex-col items-center justify-center text-center px-4 sm:px-6 pt-8 sm:pt-10 pb-6">
-              <h1 className="text-[24px] sm:text-[32px] md:text-[40px] font-bold mb-2" style={{ color: colors.text.inverse, fontFamily: fonts.serif }}>
-                Find Your Coast
-              </h1>
-              <p className="text-[12px] sm:text-[13px] mb-5 sm:mb-7 max-w-md" style={{ color: "rgba(255,255,255,0.75)" }}>
-                Experience the Mediterranean like never before. Exclusive villas, curated stays, and seamless luxury.
-              </p>
+        {/* Top Navbar */}
+        <Navbar />
 
-             
-              <div
-                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-0 overflow-hidden w-full max-w-2xl min-w-0"
-                style={{ borderRadius: radius.xl, backgroundColor: colors.surface, boxShadow: shadows.modal }}
-              >
-               
-                <div
-                  className="flex items-center gap-2 px-4 py-3 flex-1 border-b sm:border-b-0 sm:border-r"
-                  style={{ borderColor: colors.border.default }}
-                >
-                  <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: colors.text.muted }}>
-                      Location
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="w-3 h-3" style={{ color: colors.accent }} />
-                      <input
-                        type="text"
-                        placeholder="Where to?"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                        className="text-[12px] bg-transparent outline-none w-full"
-                        style={{ color: colors.text.primary }}
-                      />
-                    </div>
-                  </div>
-                </div>
-               
-                <div
-                  className="flex items-center gap-2 px-4 py-3 flex-1 border-b sm:border-b-0 sm:border-r"
-                  style={{ borderColor: colors.border.default }}
-                >
-                  <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: colors.text.muted }}>
-                      Dates
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <CalendarDays className="w-3 h-3" style={{ color: colors.accent }} />
-                      <input
-                        type="text"
-                        placeholder="Add dates"
-                        value={dates}
-                        onChange={(e) => setDates(e.target.value)}
-                        className="text-[12px] bg-transparent outline-none w-full"
-                        style={{ color: colors.text.primary }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              
-                <div className="flex items-center gap-2 px-4 py-3 flex-1">
-                  <div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: colors.text.muted }}>
-                      Guests
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3 h-3" style={{ color: colors.accent }} />
-                      <input
-                        type="text"
-                        placeholder="Add guests"
-                        value={guests}
-                        onChange={(e) => setGuests(e.target.value)}
-                        className="text-[12px] bg-transparent outline-none w-full"
-                        style={{ color: colors.text.primary }}
-                      />
-                    </div>
-                  </div>
-                </div>
-               
-                <button
-                  className="flex items-center gap-2 px-5 py-3 font-bold text-[12px] uppercase transition-all hover:brightness-105 active:scale-[0.98] m-1.5 flex-shrink-0"
-                  style={{
-                    borderRadius: radius.lg,
-                    backgroundColor: colors.primary,
-                    color: colors.text.inverse,
-                    letterSpacing: "0.1em",
-                    boxShadow: shadows.button,
-                  }}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  Search
+      {/* Hero Section */}
+<div className="relative w-full h-[340px] overflow-hidden">
+  <img src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
+    alt="Mediterranean Coast" className="w-full h-full object-cover" />
+  <div className="absolute inset-0 bg-[#1B2A41]/40" />
+
+  {/* Text */}
+  <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
+    <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide">Find Your Coast</h1>
+    <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed">
+      Experience the Mediterranean like never before. Exclusive villas, curated stays, and seamless luxury.
+    </p>
+
+    {/* Search Bar داخل الـ hero */}
+   <div className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
+      <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+        <div className="flex items-center gap-1.5">
+          <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
+          <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">Location</span>
+        </div>
+        <input type="text" placeholder="Where to?" value={searchLocation}
+          onChange={(e) => setSearchLocation(e.target.value)}
+          className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full" />
+      </div>
+      <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+        <div className="flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5 text-[#C5A572]" />
+          <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">Dates</span>
+        </div>
+        <input type="text" placeholder="Add dates" value={dates}
+          onChange={(e) => setDates(e.target.value)}
+          className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full" />
+      </div>
+      <div className="flex flex-col gap-0.5 flex-1 px-5">
+        <div className="flex items-center gap-1.5">
+          <Users className="w-3.5 h-3.5 text-[#C5A572]" />
+          <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">Guests</span>
+        </div>
+        <input type="text" placeholder="Add guests" value={guests}
+          onChange={(e) => setGuests(e.target.value)}
+          className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full" />
+      </div>
+      <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+        <Search className="w-4 h-4" /> Search
+      </button>
+    </div>
+  </div>
+</div>
+
+        {/* Content Wrapper */}
+        <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
+
+          {/* Wave Rider */}
+          <div className="bg-[#1B2A41] rounded-2xl px-6 py-9 flex items-center gap-4 mb-5">
+            <div className="w-[44px] h-[44px] rounded-xl bg-[#2E7BB4] flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
+                <path d="M4 12c2 0 3-2 5-2s3 2 5 2 3-2 5-2M4 16c2 0 3-2 5-2s3 2 5 2 3-2 5-2M4 8c2 0 3-2 5-2s3 2 5 2 3-2 5-2"
+                  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 mb-2">
+                <p className="text-white font-bold text-sm">Wave Rider</p>
+                <span className="text-[#4A9FD4] text-[11px] font-medium bg-[#2E7BB4]/20 px-2.5 py-0.5 rounded-full">
+                  47 ★ this season
+                </span>
+              </div>
+              <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mb-2 w-full">
+                <div className="h-full w-[58%] bg-[#C5A572] rounded-full" />
+              </div>
+              <p className="text-white/40 text-xs">33 ★ to Coastal Regular</p>
+            </div>
+            <button className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center shrink-0 hover:bg-white/5 transition-colors">
+              <ChevronRight className="w-4 h-4 text-white/40" />
+            </button>
+          </div>
+
+          {/* Book with Confidence */}
+         <div className="relative rounded-2xl overflow-hidden mb-6 h-30 flex items-center px-6 shadow-sm"
+  style={{ background: "linear-gradient(135deg, #C5A572 0%, #B8935A 50%, #A07840 100%)" }}>
+  <div className="absolute right-8 top-1/2 -translate-y-1/2 w-40 h-40 rounded-full bg-black/8" />
+  <div className="absolute right-24 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-black/5" />
+            <div className="relative z-10">
+              <h2 className="text-[#1B2A41] text-xl font-bold leading-tight">Book with<br />Confidence</h2>
+              <p className="text-[#1B2A41]/70 text-[13px] mt-1 font-medium">Secure payments, verified properties.</p>
+            </div>
+          </div>
+
+          {/* Featured Properties */}
+          <div className="mb-5">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[#1A1A1A] font-bold text-lg">Featured Properties</h2>
+              <Link href="/renter/properties" className="text-[#C5A572] text-sm font-semibold hover:underline">See All</Link>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              {properties.map((p) => <PropertyCard key={p.id} property={p} />)}
+            </div>
+          </div>
+
+          {/* Exclusive Partnership + Cyan Retreat */}
+          <div className="flex gap-4 mb-5">
+            <div className="relative rounded-2xl overflow-hidden flex-[1.5] h-56 shadow-sm group">
+              <img src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80"
+                alt="Marassi Marina" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/95 via-[#1B2A41]/55 to-transparent" />
+              <div className="absolute inset-0 p-6 flex flex-col justify-end">
+                <p className="text-[#C5A572] text-[10px] font-bold tracking-[0.2em] mb-2 uppercase">Exclusive Partnership</p>
+                <h3 className="text-white font-bold text-xl leading-tight mb-2">Marassi Marina<br />Residences</h3>
+                <p className="text-white/60 text-xs leading-relaxed mb-4 max-w-sm">
+                  Access the most prestigious yachts and penthouse suites with our concierge-level property management services.
+                </p>
+                <button className="self-start border border-[#C5A572] text-[#C5A572] text-xs font-semibold px-5 py-2.5 rounded-full hover:bg-[#C5A572] hover:text-[#1B2A41] transition-colors">
+                  Explore Luxury Collection
                 </button>
               </div>
             </div>
+
+            <div className="bg-white rounded-2xl overflow-hidden flex-1 flex flex-col shadow-sm group">
+              <div className="relative overflow-hidden" style={{ height: "160px" }}>
+                <img src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80"
+                  alt="Cyan Retreat" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                <button className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md">
+                  <Heart className="w-4 h-4 text-gray-400" />
+                </button>
+              </div>
+              <div className="p-4 flex-1">
+                <div className="flex items-start justify-between mb-1">
+                  <h3 className="font-semibold text-[#1A1A1A] text-sm">Cyan Retreat</h3>
+                  <div className="flex items-center gap-1">
+                    <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+                    <span className="text-xs font-semibold">4.8</span>
+                  </div>
+                </div>
+                <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-3">
+                  <MapPin className="w-3 h-3" />Almaza Bay, Marina Matrouh
+                </p>
+                <div className="flex items-center justify-between pt-2 border-t border-gray-50">
+                  <div>
+                    <span className="font-bold text-sm text-[#1A1A1A]">EGP 18,000</span>
+                    <span className="text-[#5E6470] text-xs"> / night</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[#5E6470]">
+                    <Bed className="w-3.5 h-3.5" />
+                    <span className="text-xs">6 Beds</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-         
+          {/* Top Services */}
           <div className="mb-6">
-            <div className="flex items-baseline justify-between mb-4">
-              <div>
-                <h2 className="text-[20px] font-semibold" style={{ color: colors.text.primary, fontFamily: fonts.serif }}>
-                  Luxury Rentals
-                </h2>
-                <p className="text-[12px] mt-0.5" style={{ color: colors.text.muted }}>
-                  248 Premium properties available in Marassi, Hacienda, and Fouka Bay.
-                </p>
-              </div>
-              <button
-                className="text-[12px] font-semibold flex items-center gap-1 hover:opacity-70 transition-opacity"
-                style={{ color: colors.accent }}
-              >
-                View all <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-[#1A1A1A] font-bold text-lg">Top Services</h2>
+              <Link href="/renter/services" className="text-[#C5A572] text-sm font-semibold hover:underline">See All</Link>
             </div>
+            <div className="grid grid-cols-2 gap-4 h-[200px]">
+              <div className="bg-[#1B2A41] rounded-2xl px-6 py-5 flex flex-col justify-between h-full cursor-pointer hover:bg-[#243652] transition-colors">
+                <span className="text-white/50 text-[10px] font-bold uppercase tracking-[0.2em]">Private Chef</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-white font-bold text-4xl">1,200</span>
+                  <span className="text-white/50 text-sm">From EGP</span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-3 h-full">
+                <div className="bg-[#EFEFEF] rounded-2xl px-5 py-4 flex flex-col justify-between flex-1 cursor-pointer hover:bg-gray-200 transition-colors">
+                  <span className="text-[#5E6470] text-[10px] font-bold uppercase tracking-[0.2em]">Airport Transfer</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[#1B2A41] font-bold text-3xl">800</span>
+                    <span className="text-[#5E6470] text-sm">From EGP</span>
+                  </div>
+                </div>
+                <div className="bg-[#6B9ECA] rounded-2xl px-5 py-4 flex flex-col justify-between flex-1 cursor-pointer hover:opacity-90 transition-opacity">
+                  <span className="text-white/70 text-[10px] font-bold uppercase tracking-[0.2em]">Beach Setup</span>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-white font-bold text-3xl">400</span>
+                    <span className="text-white/70 text-sm">From EGP</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-           
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
-              {PROPERTIES.map((p) => (
-                <PropertyCard key={p.id} property={p} wishlist={wishlist} onWishlist={toggleWishlist} />
+          {/* Explore North Coast */}
+          <div className="mb-6">
+            <h2 className="text-[#1A1A1A] font-bold text-lg mb-4">Explore North Coast</h2>
+            <div className="grid grid-cols-3 gap-4">
+              {[
+                { name: "Marassi", img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&q=80" },
+                { name: "Hacienda Bay", img: "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=400&q=80" },
+                { name: "Azure Coast", img: "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=400&q=80" },
+              ].map((loc) => (
+                <div key={loc.name} className="relative rounded-2xl overflow-hidden h-28 cursor-pointer group shadow-sm">
+                  <img src={loc.img} alt={loc.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                  <div className="absolute inset-0 bg-[#1B2A41]/35 group-hover:bg-[#1B2A41]/15 transition-colors" />
+                  <div className="absolute bottom-3 left-0 w-full text-center">
+                    <span className="text-white font-bold text-sm drop-shadow-md">{loc.name}</span>
+                  </div>
+                </div>
               ))}
             </div>
-
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-              
-              <div className="relative overflow-hidden" style={{ borderRadius: radius.xl, minHeight: "180px" }}>
-                <Image src="/images/villa5.jpg" alt="Marassi Marina Residences" fill className="object-cover" />
-                <div
-                  className="absolute inset-0"
-                  style={{ background: `linear-gradient(to right, ${colors.overlay.dark} 50%, ${colors.overlay.light} 100%)` }}
-                />
-                <div className="relative z-10 p-5 flex flex-col justify-between h-full">
-                  <div>
-                    <p className="text-[9px] font-bold tracking-widest uppercase mb-2" style={{ color: colors.accent }}>
-                      Exclusive Partnership
-                    </p>
-                    <h3 className="text-[18px] font-bold mb-2" style={{ color: colors.text.inverse, fontFamily: fonts.serif }}>
-                      Marassi Marina Residences
-                    </h3>
-                    <p className="text-[12px] leading-relaxed mb-4" style={{ color: "rgba(255,255,255,0.65)" }}>
-                      Access the most prestigious yachts and penthouse suites with our concierge-level property management services.
-                    </p>
-                  </div>
-                  <button
-                    className="self-start px-4 py-2 font-bold text-[11px] uppercase transition-all hover:brightness-105 active:scale-[0.98]"
-                    style={{
-                      borderRadius: radius.lg,
-                      backgroundColor: colors.accent,
-                      color: colors.primary,
-                      letterSpacing: "0.1em",
-                    }}
-                  >
-                    Explore Luxury Collection
-                  </button>
-                </div>
-              </div>
-
-             
-              <div
-                className="overflow-hidden"
-                style={{
-                  borderRadius: radius.xl,
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border.light}`,
-                  boxShadow: shadows.card,
-                }}
-              >
-                <div className="relative h-28">
-                  <Image src="/images/villa6.jpg" alt="The Shell Villa" fill className="object-cover" />
-                  <div
-                    className="absolute top-3 left-3 px-2 py-0.5 text-[9px] font-bold tracking-wider"
-                    style={{ borderRadius: radius.sm, backgroundColor: colors.success, color: colors.text.inverse }}
-                  >
-                    VERIFIED
-                  </div>
-                  <div
-                    className="absolute top-3 right-3 px-2 py-0.5 text-[9px] font-semibold"
-                    style={{ borderRadius: radius.sm, backgroundColor: colors.overlay.medium, color: colors.text.inverse }}
-                  >
-                    BAY DISTRICT 4
-                  </div>
-                </div>
-                <div className="p-3.5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-[14px] font-semibold mb-0.5" style={{ color: colors.text.primary, fontFamily: fonts.serif }}>
-                        The Shell Villa
-                      </h3>
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-3 h-3" style={{ color: colors.text.muted }} />
-                        <p className="text-[11px]" style={{ color: colors.text.muted }}>Almaza Bay</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-[13px] font-bold" style={{ color: colors.accent }}>EGP 19,800</p>
-                      <p className="text-[9px]" style={{ color: colors.text.muted }}>/ night</p>
-                    </div>
-                  </div>
-                  <button
-                    className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 font-bold text-[11px] uppercase transition-all hover:brightness-105"
-                    style={{
-                      borderRadius: radius.lg,
-                      backgroundColor: colors.accent,
-                      color: colors.primary,
-                      letterSpacing: "0.1em",
-                      boxShadow: shadows.button,
-                    }}
-                  >
-                    View Details <ChevronRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-
-            </div>
           </div>
-        </main>
-      </div>
 
-      
-      <nav
-        className="fixed bottom-0 left-0 right-0 z-50 flex lg:hidden items-center justify-around px-2 py-2"
-        style={{
-          backgroundColor: colors.surface,
-          borderTop: `1px solid ${colors.border.default}`,
-          boxShadow: '0 -2px 10px rgba(0,0,0,0.05)',
-        }}
-      >
-        {[
-          { label: 'Home', icon: <Home className="w-5 h-5" /> },
-          { label: 'Wishlist', icon: <Heart className="w-5 h-5" /> },
-          { label: 'My Bookings', icon: <CalendarDays className="w-5 h-5" /> },
-          { label: 'Wallet', icon: <Wallet className="w-5 h-5" /> },
-          { label: 'Profile', icon: <User className="w-5 h-5" /> },
-        ].map((item) => {
-          const active = activeNav === item.label;
-          return (
-            <button
-              key={item.label}
-              onClick={() => setActiveNav(item.label)}
-              className="flex flex-col items-center gap-0.5 py-1 px-2 transition-colors"
-              style={{ color: active ? colors.accent : colors.text.muted }}
-            >
-              {item.icon}
-              <span className="text-[10px] font-medium leading-tight">{item.label}</span>
-              {active && (
-                <span
-                  className="w-1 h-1 mt-0.5"
-                  style={{ borderRadius: radius.full, backgroundColor: colors.accent }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </nav>
+          {/* Invite Friends */}
+          <div className="mb-8 bg-[#1B2A41] rounded-2xl px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-[#243652] transition-colors">
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 rounded-full bg-[#C5A572]/20 flex items-center justify-center shrink-0">
+                <Gift className="w-5 h-5 text-[#C5A572]" />
+              </div>
+              <div>
+                <p className="text-white text-sm font-semibold mb-0.5">Invite friends, earn 15 ★</p>
+                <p className="text-white/40 text-xs">When they book & complete a stay</p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-white/40 shrink-0" />
+          </div>
+
+          {/* Footer */}
+          <div className="text-center py-6">
+            <p className="text-[#1A1A1A] font-bold text-lg tracking-[0.3em] mb-3">S A H E L Y</p>
+
+            <p className="text-[#C5A572] text-xs font-semibold mb-3">Verified Chalets. Zero Chaos.</p>
+            <p className="text-[#5E6470] text-xs">You&apos;ve reached the end • North Coast, Egypt</p>
+          </div>
+
+          </div>
+      </main>
     </div>
   );
 }
