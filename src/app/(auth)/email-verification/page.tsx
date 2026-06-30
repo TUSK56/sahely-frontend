@@ -1,4 +1,4 @@
-"use client";
+ "use client";
 
 import { useState, useRef, useEffect, KeyboardEvent, ClipboardEvent } from "react";
 import Image from "next/image";
