@@ -1019,7 +1019,7 @@ function SearchPageContent() {
         style={{
           minHeight: "100vh",
           display: "flex",
-          background: "#F7F6F3",
+          background: "#FAFAF8",
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
@@ -1168,6 +1168,7 @@ function SearchPageContent() {
             display: "flex",
             flexDirection: "column",
             minWidth: 0,
+            background: "#F4EBE1",
             transition: "margin-left 0.28s cubic-bezier(0.22,1,0.36,1)",
           }}
         >
@@ -1444,7 +1445,7 @@ function SearchPageContent() {
                 </button>
               </div>
             ) : (
-              /* ── Responsive results grid (reflows automatically when the filters panel takes up space) ── */
+            
               <div
                 style={{
                   display: "grid",
@@ -1464,7 +1465,7 @@ function SearchPageContent() {
   );
 }
 
-/* ─────────────── Default export: wraps content in Suspense (required by Next.js for useSearchParams) ─────────────── */
+
 export default function SearchPage() {
   return (
     <Suspense fallback={null}>

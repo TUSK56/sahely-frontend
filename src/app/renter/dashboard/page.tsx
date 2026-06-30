@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Heart,
@@ -16,87 +17,102 @@ import {
 import Link from "next/link";
 
 import Sidebar from "@/src/components/layout/sidebar/sidebar";
-import { addToWishlist, removeFromWishlist, isInWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
+import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem } from "@/src/lib/wishlistStore";
 
 const colors = {
   primary: "#1B2A41",
   accent: "#C5A572",
-  bg: "#FAFAF8",
+  bg: "#F4EBE1",
   surface: "#FFFFFF",
   text: "#1A1A1A",
   secondary: "#5E6470",
 };
 
-interface Property {
-  id: number;
-  title: string;
-  location: string;
-  price: number;
-  rating: number;
-  beds: number;
-  image: string;
-  badge?: string;
-}
-
-const properties: Property[] = [
+const properties: WishlistItem[] = [
   {
-    id: 1,
+    id: "figma-s6",
     title: "Villa Azur",
     location: "North Coast, Alexandria",
     price: 12500,
     rating: 4.9,
     beds: 4,
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    baths: 3,
+    pool: true,
+    image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
     badge: "PREMIUM SELECTION",
+    availability: "Aug 1 - Aug 8",
+    availabilityStatus: "normal",
+    comment: "Farida: \"Lovely architecture\"",
+    category: "Summer '24 Retreats",
   },
   {
-    id: 2,
+    id: "figma-s4",
     title: "CyanVilla",
     location: "Marassi, Sidi Abdel Rahman",
     price: 15500,
     rating: 4.8,
     beds: 5,
-    image:
-      "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+    baths: 4,
+    pool: true,
+    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+    availability: "Aug 20 - Aug 27",
+    availabilityStatus: "normal",
+    comment: "Habiba: \"Beautiful beachfront property\"",
+    category: "Summer '24 Retreats",
   },
   {
-    id: 3,
+    id: "figma-s5",
     title: "The Marassi Loft",
     location: "Marassi, Sidi Abdel Rahman",
     price: 9200,
     rating: 5.0,
     beds: 2,
-    image:
-      "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
+    baths: 2,
+    pool: true,
+    image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
+    availability: "Available Anytime",
+    availabilityStatus: "anytime",
+    comment: "Youssef: \"Highly recommended!\"",
+    category: "Summer '24 Retreats",
   },
 ];
 
-function PropertyCard({ property }: { property: Property }) {
+const cyanRetreatItem: WishlistItem = {
+  id: "figma-s4-cyan",
+  title: "Cyan Retreat",
+  location: "Almaza Bay, Marina Matrouh",
+  price: 18000,
+  rating: 4.8,
+  beds: 6,
+  baths: 4,
+  pool: true,
+  image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
+  availability: "Available Anytime",
+  availabilityStatus: "anytime",
+  comment: "Youssef: \"Highly recommended!\"",
+  category: "Summer '24 Retreats",
+};
+
+function PropertyCard({ property }: { property: WishlistItem }) {
+  const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
 
   useEffect(() => {
     setWishlisted(isInWishlist(property.id));
+    const handleUpdate = () => {
+      setWishlisted(isInWishlist(property.id));
+    };
+    window.addEventListener("wishlist-updated", handleUpdate);
+    return () => window.removeEventListener("wishlist-updated", handleUpdate);
   }, [property.id]);
 
-  const handleWishlistClick = () => {
+  const handleWishlistClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (wishlisted) {
       removeFromWishlist(property.id);
-      setWishlisted(false);
     } else {
-      const item: StoreWishlistItem = {
-        id: property.id,
-        title: property.title,
-        location: property.location,
-        price: property.price,
-        rating: property.rating,
-        image: property.image,
-        beds: property.beds,
-        badge: property.badge,
-        category: "Summer '24 Retreats",
-      };
-      addToWishlist(item);
-      setWishlisted(true);
+      addToWishlist(property);
+      router.push("/renter/wishlist");
     }
   };
 
@@ -115,10 +131,10 @@ function PropertyCard({ property }: { property: Property }) {
         )}
         <button
           onClick={handleWishlistClick}
-          className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
+          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer"
         >
           <Heart
-            className={`w-4 h-4 ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-[#C5A572]"}`}
+            className={`w-4 h-4 transition-colors ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-gray-400"}`}
           />
         </button>
       </div>
@@ -135,7 +151,7 @@ function PropertyCard({ property }: { property: Property }) {
           </div>
         </div>
         <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3">
-          <MapPin className="w-3.5 h-3.5" />
+          <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
           {property.location}
         </p>
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
@@ -159,33 +175,16 @@ export default function HomePage() {
   const [searchLocation, setSearchLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
-  const [cyanWishlisted, setCyanWishlisted] = useState(false);
-
-  useEffect(() => {
-    setCyanWishlisted(isInWishlist("cyan-1"));
-  }, []);
-
-  const handleCyanWishlistClick = () => {
-    if (cyanWishlisted) {
-      removeFromWishlist("cyan-1");
-      setCyanWishlisted(false);
-    } else {
-      addToWishlist({
-        id: "cyan-1",
-        title: "Cyan Retreat",
-        location: "North Coast",
-        price: 9000,
-        rating: 4.8,
-        image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-        beds: 3,
-        category: "Summer '24 Retreats",
-      });
-      setCyanWishlisted(true);
-    }
-  };
 
   return (
-    <div className="min-h-screen flex" style={{ background: colors.bg }}>
+    <div className="min-h-screen flex premium-dashboard" style={{ background: colors.bg }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        
+        .premium-dashboard {
+          font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+      `}</style>
       {/* Sidebar */}
       <Sidebar />
       {/* ── Main ── */}
@@ -204,10 +203,10 @@ export default function HomePage() {
 
           {/* Text */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
-            <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide">
+            <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide font-sans">
               Find Your Coast
             </h1>
-            <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed">
+            <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed font-sans">
               Experience the Mediterranean like never before. Exclusive villas,
               curated stays, and seamless luxury.
             </p>
@@ -226,7 +225,7 @@ export default function HomePage() {
                   placeholder="Where to?"
                   value={searchLocation}
                   onChange={(e) => setSearchLocation(e.target.value)}
-                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
                 />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
@@ -241,7 +240,7 @@ export default function HomePage() {
                   placeholder="Add dates"
                   value={dates}
                   onChange={(e) => setDates(e.target.value)}
-                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
                 />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 px-5">
@@ -256,10 +255,10 @@ export default function HomePage() {
                   placeholder="Add guests"
                   value={guests}
                   onChange={(e) => setGuests(e.target.value)}
-                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
                 />
               </div>
-              <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+              <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans">
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>
@@ -269,56 +268,70 @@ export default function HomePage() {
         {/* Content Wrapper */}
         <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
           {/* Wave Rider */}
-          <div className="bg-[#1B2A41] rounded-2xl px-6 py-9 flex items-center gap-4 mb-5">
-            <div className="w-[44px] h-[44px] rounded-xl bg-[#2E7BB4] flex items-center justify-center shrink-0">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                className="w-6 h-6 text-white"
-              >
-                <path
-                  d="M4 12c2 0 3-2 5-2s3 2 5 2 3-2 5-2M4 16c2 0 3-2 5-2s3 2 5 2 3-2 5-2M4 8c2 0 3-2 5-2s3 2 5 2 3-2 5-2"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-3 mb-2">
-                <p className="text-white font-bold text-sm">Wave Rider</p>
-                <span className="text-[#4A9FD4] text-[11px] font-medium bg-[#2E7BB4]/20 px-2.5 py-0.5 rounded-full">
-                  47 ★ this season
-                </span>
+          <div className="bg-[#10223E] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+            {/* Top section: Icon, Title & Chevron */}
+            <div className="flex justify-between items-center w-full">
+              <div className="flex items-center gap-4">
+                <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br from-[#0EA5E9] to-[#22D3EE] flex items-center justify-center shrink-0 shadow-md">
+                  <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
+                    <path
+                      d="M2 12c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 16c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 8c3-2 5 2 8 0s5-2 8 0 4-1 6-2"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Wave Rider</h3>
+                  <p className="text-[#38BDF8] text-[13px] font-semibold flex items-center gap-1 font-sans">
+                    47 ★ this season
+                  </p>
+                </div>
               </div>
-              <div className="h-1.5 bg-white/10 rounded-full overflow-hidden mb-2 w-full">
-                <div className="h-full w-[58%] bg-[#C5A572] rounded-full" />
-              </div>
-              <p className="text-white/40 text-xs">33 ★ to Coastal Regular</p>
+              <button className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors">
+                <ChevronRight className="w-6 h-6" />
+              </button>
             </div>
-            <button className="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center shrink-0 hover:bg-white/5 transition-colors">
-              <ChevronRight className="w-4 h-4 text-white/40" />
-            </button>
+
+            {/* Progress bar */}
+            <div className="w-full">
+              <div className="h-[7px] bg-[#1E304C] rounded-full overflow-hidden w-full">
+                <div className="h-full w-[70%] bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full" />
+              </div>
+            </div>
+
+            {/* Bottom section */}
+            <div className="flex justify-between items-center w-full">
+              <p className="text-white/60 text-[12.5px] font-medium font-sans">
+                33 ★ to Coastal Regular
+              </p>
+            </div>
           </div>
 
           {/* Book with Confidence */}
           <div
-            className="relative rounded-2xl overflow-hidden mb-6 h-30 flex items-center px-6 shadow-sm"
+            className="relative rounded-[24px] overflow-hidden mb-6 h-[150px] flex items-center px-8 shadow-md border border-[#C5A572]/20"
             style={{
               background:
-                "linear-gradient(135deg, #C5A572 0%, #B8935A 50%, #A07840 100%)",
+                "linear-gradient(135deg, #816639 0%, #A28755 50%, #C3A978 100%)",
             }}
           >
-            <div className="absolute right-8 top-1/2 -translate-y-1/2 w-40 h-40 rounded-full bg-black/8" />
-            <div className="absolute right-24 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-black/5" />
+            {/* Elegant overlapping circles matching Figma */}
+            <div className="absolute right-0 top-0 bottom-0 w-1/2 overflow-hidden pointer-events-none">
+              <div className="absolute -right-8 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-white/5 border border-white/10" />
+              <div className="absolute -right-24 top-1/2 -translate-y-1/2 w-72 h-72 rounded-full bg-white/5 border border-white/5" />
+              <div className="absolute -right-44 top-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-[#12233E]/3 border border-[#12233E]/5" />
+            </div>
+
             <div className="relative z-10">
-              <h2 className="text-[#1B2A41] text-xl font-bold leading-tight">
+              <h2 className="text-[#12233E] text-[24px] font-bold leading-tight tracking-tight font-sans">
                 Book with
                 <br />
                 Confidence
               </h2>
-              <p className="text-[#1B2A41]/70 text-[13px] mt-1 font-medium">
+              <p className="text-[#12233E]/85 text-[14.5px] mt-1.5 font-medium max-w-sm font-sans">
                 Secure payments, verified properties.
               </p>
             </div>
@@ -372,52 +385,8 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl overflow-hidden flex-1 flex flex-col shadow-sm group">
-              <div
-                className="relative overflow-hidden"
-                style={{ height: "160px" }}
-              >
-                <img
-                  src="https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80"
-                  alt="Cyan Retreat"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                />
-                <button
-                  onClick={handleCyanWishlistClick}
-                  className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
-                >
-                  <Heart
-                    className={`w-4 h-4 ${cyanWishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-[#C5A572]"}`}
-                  />
-                </button>
-              </div>
-              <div className="p-4 flex-1">
-                <div className="flex items-start justify-between mb-1">
-                  <h3 className="font-semibold text-[#1A1A1A] text-sm">
-                    Cyan Retreat
-                  </h3>
-                  <div className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
-                    <span className="text-xs font-semibold">4.8</span>
-                  </div>
-                </div>
-                <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-3">
-                  <MapPin className="w-3 h-3" />
-                  Almaza Bay, Marina Matrouh
-                </p>
-                <div className="flex items-center justify-between pt-2 border-t border-gray-50">
-                  <div>
-                    <span className="font-bold text-sm text-[#1A1A1A]">
-                      EGP 18,000
-                    </span>
-                    <span className="text-[#5E6470] text-xs"> / night</span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[#5E6470]">
-                    <Bed className="w-3.5 h-3.5" />
-                    <span className="text-xs">6 Beds</span>
-                  </div>
-                </div>
-              </div>
+            <div className="flex-1 flex flex-col">
+              <PropertyCard property={cyanRetreatItem} />
             </div>
           </div>
 

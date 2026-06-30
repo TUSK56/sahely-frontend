@@ -13,7 +13,7 @@ export default function page() {
   return (
     <div className="min-h-screen flex" style={{ background: colors.bg }}>
         <Sidebar />
-              <main className="ml-[260px] flex-1 flex flex-col bg-[#FAFAF8]">
+              <main className="ml-[260px] flex-1 flex flex-col bg-[#F4EBE1]">
 
       <Navbar/>
       </main>
