@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
-  Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
+  Search, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
 } from "lucide-react";
+import { IoStar } from "react-icons/io5";
 
 /* ─────────────── Sidebar nav items ─────────────── */
 const navItems = [
@@ -277,7 +278,7 @@ function PropertyCard({ property }: { property: Property }) {
             {property.title}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
-            <Star style={{ width: 12, height: 12, fill: "#F5A623", color: "#F5A623" }} />
+            <IoStar size={12} color="#C9A04A" />
             <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A" }}>
               {property.rating.toFixed(1)}
             </span>

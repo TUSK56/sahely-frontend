@@ -1,0 +1,221 @@
+import type { Property, Review } from "@/src/types/property";
+
+export const REVIEWS_PER_PAGE = 5;
+
+export const MOCK_REVIEWS: Review[] = [
+  {
+    id: "r1",
+    author: { name: "Sara K.", avatarUrl: "", joinedYear: 2021 },
+    rating: 5,
+    date: "June 2025",
+    comment:
+      "Absolutely stunning villa! The views were incredible and the private pool was perfect. The host was very responsive and helpful. Will definitely come back!",
+  },
+  {
+    id: "r2",
+    author: { name: "Omar T.", avatarUrl: "", joinedYear: 2020 },
+    rating: 5,
+    date: "May 2025",
+    comment:
+      "Everything exceeded our expectations. The beach access was just steps away and the kitchen was fully stocked. A truly luxurious experience for our family vacation.",
+  },
+  {
+    id: "r3",
+    author: { name: "Nadia S.", avatarUrl: "", joinedYear: 2022 },
+    rating: 4,
+    date: "April 2025",
+    comment:
+      "Beautiful property with amazing amenities. The spa was a lovely bonus. Only minor issue was the parking area could be larger, but overall a wonderful stay.",
+  },
+];
+
+export const MOCK_PROPERTIES: Property[] = [
+  {
+    id: "1",
+    title: "Azure Beach Villa",
+    type: "Villa",
+    unit: "B-214",
+    floorInfo: "Floor 2 of 2",
+    rating: 4.9,
+    reviewCount: 128,
+    images: ["https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1400&q=80"],
+    highlights: [
+      { id: "smartlock", icon: "lock", title: "Smart Lock Enabled", subtitle: "Self check-in anytime after 3 PM" },
+      { id: "pool", icon: "waves", title: "Private Pool" },
+      { id: "wifi", icon: "wifi", title: "Fast WiFi" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "pool", label: "Pool", icon: "pool" },
+      { id: "bedrooms", label: "2 Bedrooms", icon: "bed" },
+      { id: "baths", label: "2 Baths", icon: "bath" },
+      { id: "guests", label: "4 Guests", icon: "users" },
+      { id: "villa", label: "Villa", icon: "home" },
+    ],
+    description:
+      "Experience the ultimate luxury at Azure Beach Villa. Nestled along the pristine shores of Hurghada, this stunning villa offers breathtaking panoramic views of the Red Sea. Enjoy your private infinity pool, world-class amenities, and exclusive beach access. Perfect for families and groups seeking a premium Red Sea escape with all the comforts of home.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "12:00 PM – 11:00 PM", type: "info" },
+      { id: "quiet", label: "Quiet Hours", value: "10:00 PM – 8:00 AM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Not allowed", type: "not-allowed" },
+      { id: "pets", label: "Pets", value: "Allowed", type: "allowed" },
+    ],
+    reviews: MOCK_REVIEWS,
+    location: { lat: 27.2579, lng: 33.8116, address: "North Coast, Red Sea", city: "Hurghada", country: "Egypt" },
+    pricePerNight: 4900,
+    currency: "EGP",
+    maxGuests: 4,
+    serviceFee: 250,
+  },
+  {
+    id: "2",
+    title: "Marassi Marina Penthouse",
+    type: "Penthouse",
+    unit: "P-301",
+    floorInfo: "Floor 3 of 3",
+    rating: 4.8,
+    reviewCount: 94,
+    images: ["https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=1400&q=80"],
+    highlights: [
+      { id: "smartlock", icon: "lock", title: "Smart Lock Enabled", subtitle: "Self check-in anytime after 2 PM" },
+      { id: "gym", icon: "gym", title: "Private Gym Access" },
+      { id: "ac", icon: "ac", title: "Central A/C" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "gym", label: "Gym", icon: "gym" },
+      { id: "bedrooms", label: "3 Bedrooms", icon: "bed" },
+      { id: "baths", label: "3 Baths", icon: "bath" },
+      { id: "guests", label: "6 Guests", icon: "users" },
+      { id: "penthouse", label: "Penthouse", icon: "home" },
+    ],
+    description:
+      "Perched at the top of Marassi Marina, this breathtaking penthouse delivers unobstructed sea views from every room. Featuring a wrap-around terrace, three en-suite bedrooms, and direct yacht marina access, this is the pinnacle of North Coast luxury. The fully equipped kitchen and high-speed WiFi make it ideal for extended stays.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "2:00 PM – 10:00 PM", type: "info" },
+      { id: "checkout", label: "Check-out", value: "By 12:00 PM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Not allowed", type: "not-allowed" },
+      { id: "parties", label: "Parties", value: "Not allowed", type: "not-allowed" },
+    ],
+    reviews: MOCK_REVIEWS.slice(0, 2),
+    location: { lat: 30.8406, lng: 28.7089, address: "Marassi Marina", city: "Sidi Abdel Rahman", country: "Egypt" },
+    pricePerNight: 15500,
+    currency: "EGP",
+    maxGuests: 6,
+    serviceFee: 500,
+  },
+  {
+    id: "3",
+    title: "The Sahel Loft",
+    type: "Loft",
+    unit: "L-104",
+    floorInfo: "Floor 1 of 4",
+    rating: 5.0,
+    reviewCount: 47,
+    images: ["https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=1400&q=80"],
+    highlights: [
+      { id: "star", icon: "star", title: "Top Rated", subtitle: "One of the highest rated in the area" },
+      { id: "food", icon: "food", title: "Chef's Kitchen" },
+      { id: "car", icon: "car", title: "Private Parking" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "parking", label: "Parking", icon: "car" },
+      { id: "bedrooms", label: "2 Bedrooms", icon: "bed" },
+      { id: "baths", label: "1 Bath", icon: "bath" },
+      { id: "guests", label: "4 Guests", icon: "users" },
+      { id: "loft", label: "Loft", icon: "home" },
+    ],
+    description:
+      "A cosy yet stylish loft situated in the heart of Marassi. Ideal for couples or small families who want the best of the North Coast without the sprawling villa price tag. The open-plan living area flows onto a private terrace overlooking lush greenery. A fully equipped chef's kitchen makes home-cooked meals a pleasure.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "3:00 PM onwards", type: "info" },
+      { id: "quiet", label: "Quiet Hours", value: "11:00 PM – 9:00 AM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Not allowed", type: "not-allowed" },
+      { id: "pets", label: "Pets", value: "Allowed", type: "allowed" },
+    ],
+    reviews: MOCK_REVIEWS,
+    location: { lat: 30.8310, lng: 28.7020, address: "Marassi Village", city: "Sidi Abdel Rahman", country: "Egypt" },
+    pricePerNight: 9200,
+    currency: "EGP",
+    maxGuests: 4,
+    serviceFee: 350,
+  },
+  {
+    id: "4",
+    title: "Cyan Retreat",
+    type: "Chalet",
+    unit: "C-07",
+    floorInfo: "Ground Floor",
+    rating: 4.7,
+    reviewCount: 63,
+    images: ["https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=1400&q=80"],
+    highlights: [
+      { id: "pool", icon: "waves", title: "Shared Pool Access" },
+      { id: "wifi", icon: "wifi", title: "High-Speed WiFi" },
+      { id: "ac", icon: "ac", title: "Full A/C" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "pool", label: "Pool", icon: "pool" },
+      { id: "bedrooms", label: "3 Bedrooms", icon: "bed" },
+      { id: "baths", label: "2 Baths", icon: "bath" },
+      { id: "guests", label: "6 Guests", icon: "users" },
+      { id: "chalet", label: "Chalet", icon: "home" },
+    ],
+    description:
+      "Cyan Retreat is a beautifully decorated beachfront chalet in Almaza Bay. The ground-floor layout offers step-out access to the compound's sandy beach and crystal-clear pool. With three bedrooms and a spacious living area, it comfortably sleeps a family of six. Wake up to the sound of waves every morning.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "1:00 PM – 9:00 PM", type: "info" },
+      { id: "checkout", label: "Check-out", value: "By 11:00 AM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Outdoor only", type: "allowed" },
+      { id: "pets", label: "Pets", value: "Not allowed", type: "not-allowed" },
+    ],
+    reviews: MOCK_REVIEWS.slice(1),
+    location: { lat: 31.1200, lng: 27.6700, address: "Almaza Bay", city: "Marina Matrouh", country: "Egypt" },
+    pricePerNight: 18000,
+    currency: "EGP",
+    maxGuests: 6,
+    serviceFee: 600,
+  },
+  {
+    id: "5",
+    title: "Palm Hills Chalet",
+    type: "Chalet",
+    unit: "A-22",
+    floorInfo: "Floor 1 of 2",
+    rating: 4.6,
+    reviewCount: 81,
+    images: ["https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=1400&q=80"],
+    highlights: [
+      { id: "smartlock", icon: "lock", title: "Smart Lock Enabled", subtitle: "Self check-in anytime after 3 PM" },
+      { id: "car", icon: "car", title: "Covered Parking" },
+      { id: "gym", icon: "gym", title: "Compound Gym" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "gym", label: "Gym", icon: "gym" },
+      { id: "bedrooms", label: "4 Bedrooms", icon: "bed" },
+      { id: "baths", label: "3 Baths", icon: "bath" },
+      { id: "guests", label: "8 Guests", icon: "users" },
+      { id: "chalet", label: "Chalet", icon: "home" },
+    ],
+    description:
+      "Spacious and modern, Palm Hills Chalet is the perfect escape for large families or groups. Located in one of the North Coast's most sought-after compounds, the chalet features four bedrooms, three bathrooms, a covered parking spot, and access to the compound's private beach, gym, and multiple pools.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "3:00 PM – 11:00 PM", type: "info" },
+      { id: "quiet", label: "Quiet Hours", value: "10:00 PM – 8:00 AM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Not allowed", type: "not-allowed" },
+      { id: "parties", label: "Parties / Events", value: "Not allowed", type: "not-allowed" },
+    ],
+    reviews: MOCK_REVIEWS,
+    location: { lat: 30.9500, lng: 28.8500, address: "Palm Hills, km 125", city: "North Coast", country: "Egypt" },
+    pricePerNight: 12500,
+    currency: "EGP",
+    maxGuests: 8,
+    serviceFee: 450,
+  },
+];
+
+// Keep the single export for any legacy references
+export const MOCK_PROPERTY = MOCK_PROPERTIES[0];

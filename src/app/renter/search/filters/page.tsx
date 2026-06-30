@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
-  Star, MapPin, SlidersHorizontal, Plus, Minus, ArrowLeft,
+  MapPin, SlidersHorizontal, Plus, Minus, ArrowLeft,
 } from "lucide-react";
+import { IoStar } from "react-icons/io5";
 
-/* ─────────────── Sidebar nav items ─────────────── */
+/*  Sidebar nav items  */
 const navItems = [
   { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
   { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
@@ -23,7 +24,7 @@ const navItems = [
 
 const AMENITIES = ["Pool", "Wifi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Outdoor"];
 
-/* ─────────────── Preview property cards ─────────────── */
+/*  Preview property cards  */
 const previewProperties = [
   {
     id: 1,
@@ -137,7 +138,7 @@ export default function FiltersPage() {
           fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
         }}
       >
-        {/* ══════════════ SIDEBAR ══════════════ */}
+        {/*  SIDEBAR  */}
         <aside
           style={{
             position: "fixed",
@@ -572,7 +573,7 @@ export default function FiltersPage() {
                     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                       <span style={{ fontWeight: 700, fontSize: 14, color: "#1A1A1A" }}>{p.title}</span>
                       <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
-                        <Star style={{ width: 11, height: 11, fill: "#F5A623", color: "#F5A623" }} />
+                        <IoStar size={11} color="#C9A04A" />
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: "#1A1A1A" }}>{p.rating.toFixed(1)}</span>
                         <span style={{ fontSize: 11, color: "#9CA3AF" }}>({p.reviews})</span>
                       </div>

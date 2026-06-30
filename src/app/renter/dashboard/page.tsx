@@ -1,5 +1,4 @@
 "use client";
-
 import { useState } from "react";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -8,23 +7,15 @@ import {
   MapPin,
   Calendar,
   Users,
-  Star,
   ChevronRight,
   Bed,
   Gift,
 } from "lucide-react";
+import { IoStar } from "react-icons/io5";
 import Link from "next/link";
 
 import Sidebar from "@/src/components/layout/sidebar/Sidebar";
 
-const colors = {
-  primary: "#1B2A41",
-  accent: "#C5A572",
-  bg: "#FAFAF8",
-  surface: "#FFFFFF",
-  text: "#1A1A1A",
-  secondary: "#5E6470",
-};
 
 interface Property {
   id: number;
@@ -101,7 +92,7 @@ function PropertyCard({ property }: { property: Property }) {
             {property.title}
           </h3>
           <div className="flex items-center gap-1">
-            <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+            <IoStar size={14} color="#C9A04A" />
             <span className="text-xs font-semibold text-[#1A1A1A]">
               {property.rating.toFixed(1)}
             </span>
@@ -134,11 +125,11 @@ export default function HomePage() {
   const [guests, setGuests] = useState("");
 
   return (
-    <div className="min-h-screen flex" style={{ background: colors.bg }}>
+    <div className="min-h-screen flex bg-[#FAFAF8]">
       {/* Sidebar */}
       <Sidebar />
       {/* ── Main ── */}
-      <main className="ml-[260px] flex-1 flex flex-col bg-[#FAFAF8]">
+      <main className="flex-1 flex flex-col bg-[#FAFAF8] min-w-0">
         {/* Top Navbar */}
         <Navbar />
 
@@ -153,7 +144,7 @@ export default function HomePage() {
 
           {/* Text */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
-            <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide">
+            <h1 className="text-white text-2xl sm:text-[40px] font-bold drop-shadow-lg tracking-wide">
               Find Your Coast
             </h1>
             <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed">
@@ -162,8 +153,8 @@ export default function HomePage() {
             </p>
 
             {/* Search Bar داخل الـ hero */}
-            <div className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
-              <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+            <div className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl p-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-1 sm:gap-0 mt-3">
+              <div className="flex flex-col gap-0.5 flex-1 px-4 sm:px-5 py-2 sm:py-0 border-b sm:border-b-0 sm:border-r border-gray-100">
                 <div className="flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
                   <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
@@ -178,7 +169,7 @@ export default function HomePage() {
                   className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
                 />
               </div>
-              <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+              <div className="flex flex-col gap-0.5 flex-1 px-4 sm:px-5 py-2 sm:py-0 border-b sm:border-b-0 sm:border-r border-gray-100">
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-[#C5A572]" />
                   <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
@@ -193,7 +184,7 @@ export default function HomePage() {
                   className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
                 />
               </div>
-              <div className="flex flex-col gap-0.5 flex-1 px-5">
+              <div className="flex flex-col gap-0.5 flex-1 px-4 sm:px-5 py-2 sm:py-0">
                 <div className="flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-[#C5A572]" />
                   <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
@@ -208,7 +199,7 @@ export default function HomePage() {
                   className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
                 />
               </div>
-              <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+              <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>
@@ -216,9 +207,9 @@ export default function HomePage() {
         </div>
 
         {/* Content Wrapper */}
-        <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
+        <div className="max-w-[1280px] mx-auto w-full px-4 sm:px-6 pb-8 pt-4">
           {/* Wave Rider */}
-          <div className="bg-[#1B2A41] rounded-2xl px-6 py-9 flex items-center gap-4 mb-5">
+          <div className="bg-[#1B2A41] rounded-2xl px-4 sm:px-6 py-6 sm:py-9 flex items-center gap-4 mb-5">
             <div className="w-[44px] h-[44px] rounded-xl bg-[#2E7BB4] flex items-center justify-center shrink-0">
               <svg
                 viewBox="0 0 24 24"
@@ -286,7 +277,7 @@ export default function HomePage() {
                 See All
               </Link>
             </div>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {properties.map((p) => (
                 <PropertyCard key={p.id} property={p} />
               ))}
@@ -294,8 +285,8 @@ export default function HomePage() {
           </div>
 
           {/* Exclusive Partnership + Cyan Retreat */}
-          <div className="flex gap-4 mb-5">
-            <div className="relative rounded-2xl overflow-hidden flex-[1.5] h-56 shadow-sm group">
+          <div className="flex flex-col md:flex-row gap-4 mb-5">
+            <div className="relative rounded-2xl overflow-hidden md:flex-[1.5] h-56 shadow-sm group">
               <img
                 src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80"
                 alt="Marassi Marina"
@@ -321,7 +312,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl overflow-hidden flex-1 flex flex-col shadow-sm group">
+            <div className="bg-white rounded-2xl overflow-hidden md:flex-1 flex flex-col shadow-sm group">
               <div
                 className="relative overflow-hidden"
                 style={{ height: "160px" }}
@@ -341,7 +332,7 @@ export default function HomePage() {
                     Cyan Retreat
                   </h3>
                   <div className="flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+                    <IoStar size={14} color="#C9A04A" />
                     <span className="text-xs font-semibold">4.8</span>
                   </div>
                 </div>
@@ -376,7 +367,7 @@ export default function HomePage() {
                 See All
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-4 h-[200px]">
+            <div className="grid grid-cols-2 gap-4 min-h-[160px] sm:h-[200px]">
               <div className="bg-[#1B2A41] rounded-2xl px-6 py-5 flex flex-col justify-between h-full cursor-pointer hover:bg-[#243652] transition-colors">
                 <span className="text-white/50 text-[10px] font-bold uppercase tracking-[0.2em]">
                   Private Chef
@@ -416,7 +407,7 @@ export default function HomePage() {
             <h2 className="text-[#1A1A1A] font-bold text-lg mb-4">
               Explore North Coast
             </h2>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {[
                 {
                   name: "Marassi",
