@@ -1,27 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
   Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
+  BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles,
 } from "lucide-react";
-
-/* ─────────────── Sidebar nav items ─────────────── */
-const navItems = [
-  { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
-  { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
-  { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
-  { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
-  { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-  { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
-  { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
-];
-
-const filters = ["Top rated", "Price", "Newest", "Beachfront"];
+import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -30,7 +19,7 @@ interface Badge {
 }
 
 interface Property {
-  id: number;
+  id: string | number;
   title: string;
   area: string;
   distTo: string;
@@ -42,12 +31,13 @@ interface Property {
   rating: number;
   reviews: number;
   image: string;
+  guestFavourite?: boolean;
 }
 
 /* ─────────────── Property data matching Figma ─────────────── */
 const properties: Property[] = [
   {
-    id: 1,
+    id: "figma-s7",
     title: "Lagoon Retreat",
     area: "Marassi",
     distTo: "3 min to beach",
@@ -62,9 +52,10 @@ const properties: Property[] = [
     rating: 4.9,
     reviews: 68,
     image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
+    guestFavourite: true,
   },
   {
-    id: 2,
+    id: "figma-s8",
     title: "Golden Dunes",
     area: "Hacienda Bay",
     distTo: "7 min to beach",
@@ -81,7 +72,7 @@ const properties: Property[] = [
     image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
   },
   {
-    id: 3,
+    id: "figma-s9",
     title: "Azure Oasis",
     area: "Almaza Bay",
     distTo: "Front Row",
@@ -95,9 +86,10 @@ const properties: Property[] = [
     rating: 5.0,
     reviews: 120,
     image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    guestFavourite: true,
   },
   {
-    id: 4,
+    id: "figma-s10",
     title: "Sunset Loft",
     area: "Telal",
     distTo: "5 min walk",
@@ -113,7 +105,7 @@ const properties: Property[] = [
     image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
   },
   {
-    id: 5,
+    id: "figma-s11",
     title: "Royal Palms Villa",
     area: "Sidi Heneish",
     distTo: "2 min walk",
@@ -128,9 +120,10 @@ const properties: Property[] = [
     rating: 4.9,
     reviews: 72,
     image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
+    guestFavourite: true,
   },
   {
-    id: 6,
+    id: "figma-s12",
     title: "Coral Cove Chalet",
     area: "Fouka Bay",
     distTo: "4 min to beach",
@@ -147,7 +140,7 @@ const properties: Property[] = [
     image: "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80",
   },
   {
-    id: 7,
+    id: "figma-f2",
     title: "The White House",
     area: "Cesar",
     distTo: "Front Row",
@@ -156,7 +149,6 @@ const properties: Property[] = [
     guests: 12,
     badges: [
       { label: "Infinity Pool", variant: "default" },
-      { label: "Private Chef", variant: "default" },
     ],
     price: 15200,
     rating: 4.8,
@@ -164,7 +156,7 @@ const properties: Property[] = [
     image: "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
   },
   {
-    id: 8,
+    id: "figma-b1-silver",
     title: "Silver Sands Penthouse",
     area: "Almaza Bay",
     distTo: "1 min walk",
@@ -179,81 +171,153 @@ const properties: Property[] = [
     rating: 5.0,
     reviews: 84,
     image: "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=800&q=80",
+    guestFavourite: true,
   },
 ];
 
 /* ─────────────── Badge color map ─────────────── */
 const badgeStyles: Record<string, React.CSSProperties> = {
-  default: {
-    background: "#F3F2F0",
-    color: "#5E6470",
-    border: "none",
-  },
-  green: {
-    background: "#EDFAF0",
-    color: "#2E7D32",
-    border: "none",
-  },
-  pink: {
-    background: "#FFF0F0",
-    color: "#C0392B",
-    border: "none",
-  },
+  default: { background: "#F3F2F0", color: "#5E6470" },
+  green:   { background: "#EDFAF0", color: "#2E7D32" },
+  pink:    { background: "#FFF0F0", color: "#C0392B" },
 };
 
 /* ─────────────── Property Card ─────────────── */
 function PropertyCard({ property }: { property: Property }) {
+  const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    setWishlisted(isInWishlist(property.id));
+    const handleUpdate = () => {
+      setWishlisted(isInWishlist(property.id));
+    };
+    window.addEventListener("wishlist-updated", handleUpdate);
+    return () => window.removeEventListener("wishlist-updated", handleUpdate);
+  }, [property.id]);
+
+  const handleWishlistClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (wishlisted) {
+      removeFromWishlist(property.id);
+    } else {
+      const wishlistItem: StoreWishlistItem = {
+        id: property.id,
+        title: property.title,
+        location: `${property.area}, North Coast`,
+        price: property.price,
+        rating: property.rating,
+        image: property.image,
+        beds: property.beds,
+        baths: property.beds > 1 ? property.beds - 1 : 1,
+        pool: property.badges.some((b) => b.label.toLowerCase().includes("pool")),
+        badge: property.guestFavourite ? "GUEST FAVOURITE" : undefined,
+        availability: property.distTo || "Available Anytime",
+        availabilityStatus: "anytime",
+        comment: "Tokayasser: \"Excellent location and view!\"",
+        category: property.title.includes("White House") ? "Family Reunions" : "Summer '24 Retreats",
+      };
+      addToWishlist(wishlistItem);
+      router.push("/renter/wishlist");
+    }
+  };
 
   return (
     <div
-      className="prop-card"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{
         background: "#FFFFFF",
-        borderRadius: 14,
+        borderRadius: 16,
         overflow: "hidden",
-        boxShadow: "0 1px 6px rgba(0,0,0,0.07)",
+        boxShadow: hovered
+          ? "0 10px 30px rgba(0,0,0,0.13)"
+          : "0 1px 6px rgba(0,0,0,0.07)",
         border: "1px solid #EDEBE6",
         display: "flex",
         flexDirection: "column",
-        transition: "box-shadow 0.2s, transform 0.2s",
+        transition: "box-shadow 0.25s ease, transform 0.25s ease",
+        transform: hovered ? "translateY(-3px)" : "translateY(0)",
+        cursor: "pointer",
       }}
     >
       {/* ── Image ── */}
-      <div style={{ position: "relative", height: 182, overflow: "hidden", flexShrink: 0 }}>
+      <div style={{ position: "relative", height: 185, overflow: "hidden", flexShrink: 0 }}>
         <img
           src={property.image}
           alt={property.title}
-          className="prop-card-img"
           style={{
             width: "100%",
             height: "100%",
             objectFit: "cover",
             transition: "transform 0.5s ease",
+            transform: hovered ? "scale(1.06)" : "scale(1)",
             display: "block",
           }}
         />
-        {/* Heart */}
+
+        {/* Gradient overlay */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(to bottom, rgba(0,0,0,0.12) 0%, transparent 40%, rgba(0,0,0,0.18) 100%)",
+            pointerEvents: "none",
+          }}
+        />
+
+        {/* Guest Favourite badge */}
+        {property.guestFavourite && (
+          <div
+            style={{
+              position: "absolute",
+              top: 10,
+              left: 10,
+              background: "rgba(255,255,255,0.96)",
+              borderRadius: 20,
+              padding: "4px 10px",
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+            }}
+          >
+            <Star style={{ width: 9, height: 9, fill: "#F5A623", color: "#F5A623" }} />
+            <span style={{ fontSize: 10, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.04em" }}>
+              GUEST FAVOURITE
+            </span>
+          </div>
+        )}
+
+        {/* Heart button */}
         <button
-          onClick={() => setWishlisted(!wishlisted)}
+          onClick={handleWishlistClick}
           style={{
             position: "absolute",
             top: 10,
             right: 10,
-            background: "transparent",
+            background: "rgba(255,255,255,0.92)",
             border: "none",
             cursor: "pointer",
             padding: 0,
             lineHeight: 0,
-            filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.4))",
+            width: 30,
+            height: 30,
+            borderRadius: "50%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+            transition: "transform 0.15s",
           }}
         >
           <Heart
             style={{
-              width: 20,
-              height: 20,
-              fill: wishlisted ? "#E05252" : "rgba(255,255,255,0.9)",
-              color: wishlisted ? "#E05252" : "rgba(255,255,255,0.9)",
+              width: 15,
+              height: 15,
+              fill: wishlisted ? "#C5A572" : "transparent",
+              color: wishlisted ? "#C5A572" : "#1A1A1A",
               transition: "all 0.2s",
             }}
           />
@@ -261,19 +325,11 @@ function PropertyCard({ property }: { property: Property }) {
       </div>
 
       {/* ── Body ── */}
-      <div style={{ padding: "13px 14px 14px", display: "flex", flexDirection: "column", gap: 7, flex: 1 }}>
+      <div style={{ padding: "13px 14px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
 
         {/* Title + Rating */}
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 }}>
-          <span
-            style={{
-              fontWeight: 700,
-              fontSize: 14,
-              color: "#1A1A1A",
-              lineHeight: 1.3,
-              flex: 1,
-            }}
-          >
+          <span style={{ fontWeight: 700, fontSize: 13.5, color: "#1A1A1A", lineHeight: 1.3, flex: 1 }}>
             {property.title}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
@@ -295,7 +351,7 @@ function PropertyCard({ property }: { property: Property }) {
           </span>
         </div>
 
-        {/* Combined type · beds · guests pill */}
+        {/* Type · beds · guests pill */}
         <div>
           <span
             style={{
@@ -337,31 +393,41 @@ function PropertyCard({ property }: { property: Property }) {
         <div style={{ flex: 1 }} />
 
         {/* Price + Book Now */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            marginTop: 4,
+            paddingTop: 10,
+            borderTop: "1px solid #F3F2F0",
+          }}
+        >
           <div style={{ lineHeight: 1.2 }}>
             <span style={{ fontWeight: 800, fontSize: 14, color: "#1A1A1A" }}>
               EGP {property.price.toLocaleString()}
             </span>
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>
-          <button
-            className="book-now-btn"
+          <Link
+            href={`/renter/property/${property.id}`}
             style={{
-              background: "none",
+              background: "#1B2A41",
+              color: "white",
               border: "none",
               cursor: "pointer",
-              fontSize: 13,
+              fontSize: 11.5,
               fontWeight: 700,
-              color: "#1A1A1A",
-              textDecoration: "underline",
-              textUnderlineOffset: 2,
-              padding: 0,
-              fontFamily: "inherit",
-              transition: "color 0.15s",
+              padding: "6px 14px",
+              borderRadius: 20,
+              textDecoration: "none",
+              transition: "background 0.15s",
+              display: "inline-block",
             }}
+            className="book-now-btn"
           >
             Book Now
-          </button>
+          </Link>
         </div>
       </div>
     </div>
@@ -408,48 +474,105 @@ function FiltersPanel({
     setSelectedAmenities([]);
   };
 
-  const fmt = (n: number) =>
-    n >= 1000 ? `EGP ${(n / 1000).toFixed(0)}K` : `EGP ${n}`;
+  const minPct = ((minPrice - 1000) / (20000 - 1000)) * 100;
+  const maxPct = ((maxPrice - 1000) / (20000 - 1000)) * 100;
 
   if (!open) return null;
 
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0,0,0,0.25)",
-          zIndex: 100,
-        }}
-      />
-
-      {/* Panel */}
+  /* ── Section header ── */
+  const SectionHeader = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
       <div
         style={{
-          position: "fixed",
-          top: 0,
-          left: 260,
-          height: "100vh",
-          width: 360,
-          background: "white",
-          zIndex: 101,
-          overflowY: "auto",
-          boxShadow: "4px 0 24px rgba(0,0,0,0.12)",
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          background: "#F3F2F0",
           display: "flex",
-          flexDirection: "column",
-          animation: "slideInPanel 0.25s ease",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "#6B7280",
+          flexShrink: 0,
         }}
       >
-        {/* Header */}
+        {icon}
+      </div>
+      <span
+        style={{
+          fontSize: 11,
+          fontWeight: 800,
+          color: "#374151",
+          letterSpacing: "0.09em",
+          textTransform: "uppercase",
+        }}
+      >
+        {label}
+      </span>
+    </div>
+  );
+
+  /* ── Toggle ── */
+  const Toggle = ({ value, onChange }: { value: boolean; onChange: () => void }) => (
+    <button
+      onClick={onChange}
+      role="switch"
+      aria-checked={value}
+      style={{
+        width: 50,
+        height: 28,
+        borderRadius: 14,
+        border: "none",
+        background: value ? "#22C55E" : "#D1D5DB",
+        cursor: "pointer",
+        position: "relative",
+        transition: "background 0.22s ease",
+        flexShrink: 0,
+        padding: 0,
+      }}
+    >
+      <span
+        style={{
+          position: "absolute",
+          top: 3,
+          left: value ? 25 : 3,
+          width: 22,
+          height: 22,
+          borderRadius: "50%",
+          background: "white",
+          boxShadow: "0 2px 6px rgba(0,0,0,0.22)",
+          transition: "left 0.22s ease",
+          display: "block",
+        }}
+      />
+    </button>
+  );
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        left: 260,
+        top: 0,
+        height: "100vh",
+        width: 380,
+        background: "#FFFFFF",
+        zIndex: 20,
+        overflowY: "auto",
+        borderRight: "1px solid #EDEBE6",
+        boxShadow: "1px 0 0 rgba(0,0,0,0.02)",
+        display: "flex",
+        flexDirection: "column",
+        animation: "slideInPanel 0.28s cubic-bezier(0.22,1,0.36,1)",
+        flexShrink: 0,
+      }}
+    >
+        {/* ── Header ── */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "20px 22px 16px",
+            padding: "22px 24px 18px",
             borderBottom: "1px solid #F0EDE8",
             position: "sticky",
             top: 0,
@@ -457,18 +580,17 @@ function FiltersPanel({
             zIndex: 2,
           }}
         >
-          <span style={{ fontWeight: 700, fontSize: 16, color: "#1A1A1A" }}>Filters</span>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <span style={{ fontWeight: 800, fontSize: 18, color: "#1A1A1A" }}>Filters</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <button
               onClick={clearAll}
               style={{
                 background: "none",
                 border: "none",
                 cursor: "pointer",
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: 600,
                 color: "#C5A572",
-                textDecoration: "underline",
                 padding: 0,
                 fontFamily: "inherit",
               }}
@@ -478,112 +600,109 @@ function FiltersPanel({
             <button
               onClick={onClose}
               style={{
-                background: "none",
+                background: "#F3F2F0",
                 border: "none",
                 cursor: "pointer",
-                color: "#9CA3AF",
+                color: "#6B7280",
                 display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 30,
+                height: 30,
+                borderRadius: "50%",
                 padding: 0,
+                transition: "background 0.15s",
               }}
             >
-              <X style={{ width: 18, height: 18 }} />
+              <X style={{ width: 16, height: 16 }} />
             </button>
           </div>
         </div>
 
-        {/* Scrollable body */}
-        <div style={{ flex: 1, padding: "20px 22px", display: "flex", flexDirection: "column", gap: 28 }}>
+        {/* ── Body ── */}
+        <div style={{ flex: 1, padding: "24px 24px 0", display: "flex", flexDirection: "column" }}>
 
           {/* BEDROOMS */}
-          <section>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-              <span style={{ fontSize: 10, color: "#9CA3AF" }}>🛏</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.06em", textTransform: "uppercase" }}>Bedrooms</span>
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {["Any", "1", "2", "3", "4+"].map((b) => (
+          <div style={{ paddingBottom: 24, borderBottom: "1px solid #F0EDE8", marginBottom: 24 }}>
+            <SectionHeader icon={<BedDouble size={13} />} label="Bedrooms" />
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <button
+                onClick={() => setBedrooms("Any")}
+                style={{
+                  height: 40, padding: "0 18px", borderRadius: 20,
+                  border: "1.5px solid",
+                  borderColor: bedrooms === "Any" ? "#1B2A41" : "#E5E1DA",
+                  background: bedrooms === "Any" ? "#1B2A41" : "white",
+                  color: bedrooms === "Any" ? "white" : "#4B5563",
+                  fontSize: 13, fontWeight: 600, cursor: "pointer",
+                  fontFamily: "inherit", transition: "all 0.15s", flexShrink: 0,
+                }}
+              >
+                Any
+              </button>
+              {["1", "2", "3", "4+"].map((b) => (
                 <button
                   key={b}
                   onClick={() => setBedrooms(b)}
                   style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: "50%",
+                    width: 40, height: 40, borderRadius: "50%",
                     border: "1.5px solid",
                     borderColor: bedrooms === b ? "#1B2A41" : "#E5E1DA",
                     background: bedrooms === b ? "#1B2A41" : "white",
-                    color: bedrooms === b ? "white" : "#374151",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                    transition: "all 0.15s",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
+                    color: bedrooms === b ? "white" : "#4B5563",
+                    fontSize: 13, fontWeight: 600, cursor: "pointer",
+                    fontFamily: "inherit", transition: "all 0.15s",
+                    display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
                   }}
                 >
                   {b}
                 </button>
               ))}
             </div>
-          </section>
+          </div>
 
           {/* GUESTS */}
-          <section>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-              <span style={{ fontSize: 10, color: "#9CA3AF" }}>👤</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.06em", textTransform: "uppercase" }}>Guests</span>
-            </div>
-            {[{ label: "Adults", sub: "Aged 5+", val: adults, set: setAdults }, { label: "Children", sub: "", val: children, set: setChildren }].map((g) => (
+          <div style={{ paddingBottom: 24, borderBottom: "1px solid #F0EDE8", marginBottom: 24 }}>
+            <SectionHeader icon={<Users size={13} />} label="Guests" />
+            {[
+              { label: "Adults", sub: "Aged 5+", val: adults, set: setAdults },
+              { label: "Children", sub: "", val: children, set: setChildren },
+            ].map((g, idx, arr) => (
               <div
                 key={g.label}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingBottom: 14,
-                  marginBottom: 14,
-                  borderBottom: g.sub ? "1px solid #F0EDE8" : "none",
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  paddingBottom: idx < arr.length - 1 ? 18 : 0,
+                  marginBottom: idx < arr.length - 1 ? 18 : 0,
+                  borderBottom: idx < arr.length - 1 ? "1px solid #F7F6F3" : "none",
                 }}
               >
                 <div>
-                  <p style={{ fontSize: 13.5, fontWeight: 600, color: "#1A1A1A", margin: 0 }}>{g.label}</p>
-                  {g.sub && <p style={{ fontSize: 11, color: "#9CA3AF", margin: 0 }}>{g.sub}</p>}
+                  <p style={{ fontSize: 14, fontWeight: 600, color: "#1A1A1A", margin: 0, lineHeight: 1.4 }}>{g.label}</p>
+                  {g.sub && <p style={{ fontSize: 11.5, color: "#9CA3AF", margin: 0 }}>{g.sub}</p>}
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
                   <button
                     onClick={() => g.set(Math.max(0, g.val - 1))}
                     style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: "50%",
-                      border: "1.5px solid #E5E1DA",
-                      background: "white",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "#374151",
+                      width: 34, height: 34, borderRadius: "50%",
+                      border: "1.5px solid #E5E1DA", background: "white",
+                      cursor: "pointer", display: "flex", alignItems: "center",
+                      justifyContent: "center", color: "#374151", transition: "border-color 0.15s",
                     }}
                   >
                     <Minus style={{ width: 14, height: 14 }} />
                   </button>
-                  <span style={{ fontSize: 15, fontWeight: 700, color: "#1A1A1A", minWidth: 20, textAlign: "center" }}>{g.val}</span>
+                  <span style={{ fontSize: 16, fontWeight: 700, color: "#1A1A1A", minWidth: 22, textAlign: "center" }}>
+                    {g.val}
+                  </span>
                   <button
                     onClick={() => g.set(g.val + 1)}
                     style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: "50%",
-                      border: "none",
-                      background: "#1B2A41",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "white",
+                      width: 34, height: 34, borderRadius: "50%",
+                      border: "none", background: "#1B2A41",
+                      cursor: "pointer", display: "flex", alignItems: "center",
+                      justifyContent: "center", color: "white", transition: "background 0.15s",
                     }}
                   >
                     <Plus style={{ width: 14, height: 14 }} />
@@ -591,108 +710,110 @@ function FiltersPanel({
                 </div>
               </div>
             ))}
-          </section>
+          </div>
 
           {/* PRICE RANGE */}
-          <section>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
+          <div style={{ paddingBottom: 24, borderBottom: "1px solid #F0EDE8", marginBottom: 24 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 10, color: "#9CA3AF" }}>◎</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.06em", textTransform: "uppercase" }}>Price Range</span>
+                <div style={{ width: 22, height: 22, borderRadius: 6, background: "#F3F2F0", display: "flex", alignItems: "center", justifyContent: "center", color: "#6B7280" }}>
+                  <CircleDollarSign size={13} />
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 800, color: "#374151", letterSpacing: "0.09em", textTransform: "uppercase" }}>
+                  Price Range
+                </span>
               </div>
-              <span style={{ fontSize: 12, fontWeight: 600, color: "#C5A572" }}>
-                {fmt(minPrice)} — {fmt(maxPrice)}
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: "#C5A572" }}>
+                EGP {Math.round(minPrice / 1000)}K — EGP {Math.round(maxPrice / 1000)}K
               </span>
             </div>
-            <input
-              type="range"
-              min={1000}
-              max={20000}
-              step={100}
-              value={minPrice}
-              onChange={(e) => setMinPrice(Math.min(Number(e.target.value), maxPrice - 500))}
-              style={{ width: "100%", accentColor: "#1B2A41", marginBottom: 8 }}
-            />
-            <input
-              type="range"
-              min={1000}
-              max={20000}
-              step={100}
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(Math.max(Number(e.target.value), minPrice + 500))}
-              style={{ width: "100%", accentColor: "#C5A572" }}
-            />
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
-              <div style={{ textAlign: "left" }}>
-                <p style={{ fontSize: 10, color: "#9CA3AF", margin: 0, textTransform: "uppercase", letterSpacing: "0.05em" }}>Min EGP</p>
-                <p style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>{minPrice.toLocaleString()}</p>
+
+            {/* Dual-track slider */}
+            <div style={{ position: "relative", marginBottom: 8 }}>
+              <div style={{ height: 5, borderRadius: 3, background: "#E5E1DA", position: "relative", margin: "12px 0" }}>
+                <div
+                  style={{
+                    position: "absolute",
+                    left: `${minPct}%`,
+                    right: `${100 - maxPct}%`,
+                    top: 0, bottom: 0,
+                    background: "linear-gradient(90deg, #1B2A41 0%, #C5A572 100%)",
+                    borderRadius: 3,
+                  }}
+                />
+              </div>
+              <input
+                type="range" min={1000} max={20000} step={100} value={minPrice}
+                onChange={(e) => setMinPrice(Math.min(Number(e.target.value), maxPrice - 500))}
+                className="price-slider-min"
+                style={{
+                  position: "absolute", top: 2, left: 0, width: "100%",
+                  appearance: "none", WebkitAppearance: "none",
+                  background: "transparent", cursor: "pointer",
+                  zIndex: 2, height: 18, margin: 0, accentColor: "#1B2A41",
+                }}
+              />
+              <input
+                type="range" min={1000} max={20000} step={100} value={maxPrice}
+                onChange={(e) => setMaxPrice(Math.max(Number(e.target.value), minPrice + 500))}
+                className="price-slider-max"
+                style={{
+                  position: "absolute", top: 2, left: 0, width: "100%",
+                  appearance: "none", WebkitAppearance: "none",
+                  background: "transparent", cursor: "pointer",
+                  zIndex: 3, height: 18, margin: 0, accentColor: "#C5A572",
+                }}
+              />
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14 }}>
+              <div>
+                <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
+                  MIN EGP
+                </p>
+                <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
+                  {minPrice.toLocaleString()}
+                </p>
               </div>
               <div style={{ textAlign: "right" }}>
-                <p style={{ fontSize: 10, color: "#9CA3AF", margin: 0, textTransform: "uppercase", letterSpacing: "0.05em" }}>Max EGP</p>
-                <p style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>{maxPrice.toLocaleString()}</p>
+                <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
+                  MAX EGP
+                </p>
+                <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
+                  {maxPrice.toLocaleString()}
+                </p>
               </div>
             </div>
-          </section>
+          </div>
 
           {/* HOUSE RULES */}
-          <section>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-              <span style={{ fontSize: 10, color: "#9CA3AF" }}>📋</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.06em", textTransform: "uppercase" }}>House Rules</span>
-            </div>
+          <div style={{ paddingBottom: 24, borderBottom: "1px solid #F0EDE8", marginBottom: 24 }}>
+            <SectionHeader icon={<ClipboardList size={13} />} label="House Rules" />
             {[
               { label: "Party allowed", val: partyAllowed, set: setPartyAllowed },
               { label: "Pets allowed", val: petsAllowed, set: setPetsAllowed },
               { label: "Mixed groups OK", val: mixedGroups, set: setMixedGroups },
-            ].map((rule) => (
+            ].map((rule, idx, arr) => (
               <div
                 key={rule.label}
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  marginBottom: 14,
+                  paddingBottom: idx < arr.length - 1 ? 16 : 0,
+                  marginBottom: idx < arr.length - 1 ? 16 : 0,
+                  borderBottom: idx < arr.length - 1 ? "1px solid #F7F6F3" : "none",
                 }}
               >
-                <span style={{ fontSize: 13.5, color: "#374151", fontWeight: 500 }}>{rule.label}</span>
-                <button
-                  onClick={() => rule.set(!rule.val)}
-                  style={{
-                    width: 44,
-                    height: 24,
-                    borderRadius: 12,
-                    border: "none",
-                    background: rule.val ? "#22C55E" : "#E5E7EB",
-                    cursor: "pointer",
-                    position: "relative",
-                    transition: "background 0.2s",
-                    flexShrink: 0,
-                  }}
-                >
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: 3,
-                      left: rule.val ? 22 : 2,
-                      width: 18,
-                      height: 18,
-                      borderRadius: "50%",
-                      background: "white",
-                      boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-                      transition: "left 0.2s",
-                    }}
-                  />
-                </button>
+                <span style={{ fontSize: 14, color: "#1A1A1A", fontWeight: 500 }}>{rule.label}</span>
+                <Toggle value={rule.val} onChange={() => rule.set(!rule.val)} />
               </div>
             ))}
-          </section>
+          </div>
 
           {/* AMENITIES */}
-          <section>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-              <span style={{ fontSize: 10, color: "#9CA3AF" }}>✦</span>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "#1A1A1A", letterSpacing: "0.06em", textTransform: "uppercase" }}>Amenities</span>
-            </div>
+          <div style={{ paddingBottom: 24 }}>
+            <SectionHeader icon={<Sparkles size={13} />} label="Amenities" />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               {AMENITIES.map((a) => {
                 const active = selectedAmenities.includes(a);
@@ -701,12 +822,12 @@ function FiltersPanel({
                     key={a}
                     onClick={() => toggleAmenity(a)}
                     style={{
-                      padding: "7px 16px",
+                      padding: "7px 15px",
                       borderRadius: 20,
                       border: "1.5px solid",
                       borderColor: active ? "#1B2A41" : "#E5E1DA",
                       background: active ? "#1B2A41" : "white",
-                      color: active ? "white" : "#374151",
+                      color: active ? "white" : "#4B5563",
                       fontSize: 12.5,
                       fontWeight: active ? 700 : 500,
                       cursor: "pointer",
@@ -719,13 +840,13 @@ function FiltersPanel({
                 );
               })}
             </div>
-          </section>
+          </div>
         </div>
 
-        {/* Show Results button */}
+        {/* ── Footer: Show Results ── */}
         <div
           style={{
-            padding: "16px 22px 24px",
+            padding: "20px 24px 28px",
             borderTop: "1px solid #F0EDE8",
             position: "sticky",
             bottom: 0,
@@ -733,40 +854,59 @@ function FiltersPanel({
           }}
         >
           <button
-            onClick={() => {
-              onApply(24);
-              onClose();
-            }}
+            onClick={() => { onApply(24); onClose(); }}
+            className="show-results-btn"
             style={{
               width: "100%",
-              padding: "14px",
-              borderRadius: 12,
-              background: "#1B2A41",
+              padding: "15px",
+              borderRadius: 14,
+              background: "linear-gradient(135deg, #1B2A41 0%, #243652 100%)",
               color: "white",
               border: "none",
               cursor: "pointer",
-              fontSize: 14,
+              fontSize: 14.5,
               fontWeight: 700,
               fontFamily: "inherit",
-              transition: "background 0.15s",
+              transition: "opacity 0.15s, transform 0.15s",
+              letterSpacing: "0.02em",
+              boxShadow: "0 4px 16px rgba(27,42,65,0.28)",
             }}
-            className="show-results-btn"
           >
             Show 24 Results
           </button>
         </div>
-      </div>
-    </>
+    </div>
   );
 }
 
-/* ─────────────── Main Page ─────────────── */
-export default function SearchPage() {
+/* ─────────────── Sidebar nav items ─────────────── */
+const navItems = [
+  { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
+  { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
+  { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
+  { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
+  { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
+  { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
+  { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
+];
+
+const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
+
+/* ─────────────── Search page content (uses useSearchParams, must be wrapped in Suspense) ─────────────── */
+function SearchPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get("q") ?? "";
+
   const [activeFilter, setActiveFilter] = useState("Top rated");
-  const [searchQuery, setSearchQuery] = useState("Beachfront villas");
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [activeNav, setActiveNav] = useState("Home");
- const router = useRouter();
-const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  /* ── Keep the input in sync if the URL's ?q= changes (e.g. searching again from the Navbar) ── */
+  useEffect(() => {
+    setSearchQuery(searchParams.get("q") ?? "");
+  }, [searchParams]);
 
   /* ── Filter properties by search query ── */
   const filteredProperties = searchQuery.trim() === ""
@@ -782,58 +922,105 @@ const [filtersOpen, setFiltersOpen] = useState(false);
         );
       });
 
+  /* ── "Clear Filters" now navigates to the dedicated filters page instead of clearing the query ── */
   const clearFilters = () => {
-    setSearchQuery("");
-    setActiveFilter("Top rated");
+    router.push("/renter/search/filters");
   };
 
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
-        * { box-sizing: border-box; }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-        .prop-card:hover {
-          box-shadow: 0 8px 24px rgba(0,0,0,0.11) !important;
-          transform: translateY(-2px);
+        body {
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          -webkit-font-smoothing: antialiased;
+          -moz-osx-font-smoothing: grayscale;
         }
-        .prop-card:hover .prop-card-img {
-          transform: scale(1.05);
+
+        .book-now-btn:hover {
+          background: #243652 !important;
+          transform: translateY(-1px);
         }
-        .book-now-btn:hover { color: #C5A572 !important; }
-        .clear-filters-btn:hover { background: #243652 !important; }
         .show-results-btn:hover { background: #243652 !important; }
+        .clear-btn:hover { background: #243652 !important; }
+
         @keyframes slideInPanel {
-          from { transform: translateX(-100%); opacity: 0; }
-          to   { transform: translateX(0);    opacity: 1; }
+          from { transform: translateX(-20px); opacity: 0; }
+          to   { transform: translateX(0);     opacity: 1; }
         }
-        .filter-pill:hover {
+
+        .filter-pill-btn:hover {
           border-color: #1B2A41 !important;
           color: #1B2A41 !important;
         }
+
         .sidebar-link:hover {
-          background: #F5F3EF !important;
+          background: rgba(197,165,114,0.1) !important;
           color: #1A1A1A !important;
         }
-        .search-input:focus { border-color: #C5A572 !important; }
+
+        .search-input:focus {
+          border-color: #C5A572 !important;
+          box-shadow: 0 0 0 3px rgba(197,165,114,0.12) !important;
+          outline: none;
+        }
+
+        .filters-trigger:hover {
+          border-color: #1B2A41 !important;
+          color: #1B2A41 !important;
+        }
 
         ::-webkit-scrollbar { width: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #E0D9CF; border-radius: 4px; }
+
+        /* ── Price range slider thumbs ── */
+        .price-slider-min::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          background: #1B2A41;
+          border: 2.5px solid white;
+          box-shadow: 0 2px 8px rgba(27,42,65,0.35);
+          cursor: pointer;
+        }
+        .price-slider-max::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          background: #C5A572;
+          border: 2.5px solid white;
+          box-shadow: 0 2px 8px rgba(197,165,114,0.45);
+          cursor: pointer;
+        }
+        .price-slider-min::-moz-range-thumb {
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          background: #1B2A41;
+          border: 2.5px solid white;
+          box-shadow: 0 2px 8px rgba(27,42,65,0.35);
+          cursor: pointer;
+        }
+        .price-slider-max::-moz-range-thumb {
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          background: #C5A572;
+          border: 2.5px solid white;
+          box-shadow: 0 2px 8px rgba(197,165,114,0.45);
+          cursor: pointer;
+        }
+        .show-results-btn:hover { opacity: 0.88 !important; }
       `}</style>
 
-       <FiltersPanel
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        onApply={(count) => console.log(`${count} results`)}
-      />
       <div
         style={{
           minHeight: "100vh",
           display: "flex",
-          background: "#FAFAF8",
-          fontFamily: "'Inter', 'Segoe UI', system-ui, sans-serif",
+          background: "#F7F6F3",
+          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
         {/* ══════════════ SIDEBAR ══════════════ */}
@@ -856,8 +1043,8 @@ const [filtersOpen, setFiltersOpen] = useState(false);
             <Image src={sahelyLogo} alt="Sahely" width={32} height={32} style={{ objectFit: "contain" }} />
             <span
               style={{
-                fontSize: 16,
-                fontWeight: 700,
+                fontSize: 15,
+                fontWeight: 800,
                 letterSpacing: "0.22em",
                 textTransform: "uppercase",
                 color: "#C5A572",
@@ -871,7 +1058,7 @@ const [filtersOpen, setFiltersOpen] = useState(false);
           <div
             style={{
               margin: "0 14px 18px",
-              background: "#1B2A41",
+              background: "linear-gradient(135deg, #1B2A41 0%, #243652 100%)",
               borderRadius: 16,
               padding: "18px 18px 16px",
             }}
@@ -926,12 +1113,12 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                     textDecoration: "none",
                     fontWeight: isActive ? 700 : 500,
                     fontSize: 13.5,
-                    color: isActive ? "#1B2A41" : "#5E6470",
-                    background: isActive ? "#C5A572" : "transparent",
+                    color: isActive ? "white" : "#5E6470",
+                    background: isActive ? "#1B2A41" : "transparent",
                     transition: "all 0.15s",
                   }}
                 >
-                  <span style={{ color: isActive ? "#1B2A41" : "#5E6470", display: "flex" }}>
+                  <span style={{ color: isActive ? "#C5A572" : "#5E6470", display: "flex" }}>
                     {item.icon}
                   </span>
                   {item.label}
@@ -950,40 +1137,58 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                 gap: 10,
                 padding: "11px 16px",
                 borderRadius: 12,
-                background: "#1B2A41",
-                color: "white",
+                background: "#F5F3EF",
+                color: "#374151",
                 border: "none",
                 cursor: "pointer",
                 fontSize: 13.5,
                 fontWeight: 600,
                 fontFamily: "inherit",
+                transition: "background 0.15s",
               }}
             >
-              <LogOut style={{ width: 18, height: 18 }} />
+              <LogOut style={{ width: 18, height: 18, color: "#6B7280" }} />
               Logout
             </button>
           </div>
         </aside>
 
-        {/* ══════════════ MAIN ══════════════ */}
-        <main style={{ marginLeft: 260, flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+        {/* ══════════════ FILTERS (inline, not an overlay) ══════════════ */}
+        <FiltersPanel
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onApply={(count) => console.log(`${count} results`)}
+        />
 
-          {/* ── Navbar ── */}
+        {/* ══════════════ MAIN ══════════════ */}
+        <main
+          style={{
+            marginLeft: 260 + (filtersOpen ? 380 : 0),
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            minWidth: 0,
+            transition: "margin-left 0.28s cubic-bezier(0.22,1,0.36,1)",
+          }}
+        >
+
+          {/* ── Navbar / Header ── */}
           <header
             style={{
               position: "sticky",
               top: 0,
               zIndex: 30,
-              background: "rgba(250,250,248,0.97)",
-              backdropFilter: "blur(8px)",
-              borderBottom: "1px solid #F0EDE8",
-              padding: "11px 28px",
+              background: "rgba(247,246,243,0.97)",
+              backdropFilter: "blur(10px)",
+              borderBottom: "1px solid #EDEBE6",
+              padding: "12px 28px",
               display: "flex",
               alignItems: "center",
               gap: 16,
             }}
           >
-            <div style={{ flex: 1, maxWidth: 460, position: "relative" }}>
+            {/* Search bar */}
+            <div style={{ flex: 1, maxWidth: 480, position: "relative" }}>
               <Search
                 style={{
                   position: "absolute",
@@ -1000,25 +1205,26 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Reach front villas"
+                placeholder="Beachfront villas"
                 className="search-input"
                 style={{
                   width: "100%",
-                  paddingLeft: 38,
+                  paddingLeft: 40,
                   paddingRight: 44,
-                  paddingTop: 9,
-                  paddingBottom: 9,
+                  paddingTop: 10,
+                  paddingBottom: 10,
                   background: "white",
-                  border: "1px solid #EDEBE6",
-                  borderRadius: 24,
+                  border: "1.5px solid #EDEBE6",
+                  borderRadius: 28,
                   fontSize: 13,
                   color: "#1A1A1A",
                   outline: "none",
                   boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
                   fontFamily: "inherit",
-                  transition: "border-color 0.15s",
+                  transition: "border-color 0.15s, box-shadow 0.15s",
                 }}
               />
+              {/* Small sliders icon inside search */}
               <button
                 style={{
                   position: "absolute",
@@ -1030,19 +1236,20 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                   cursor: "pointer",
                   color: "#9CA3AF",
                   display: "flex",
-                  padding: 0,
+                  padding: 4,
                 }}
               >
-                <SlidersHorizontal style={{ width: 15, height: 15 }} />
+                <SlidersHorizontal style={{ width: 14, height: 14 }} />
               </button>
             </div>
 
+            {/* User info */}
             <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ textAlign: "right" }}>
-                <p style={{ fontSize: 13, fontWeight: 700, color: "#1A1A1A", lineHeight: 1.2, margin: 0 }}>
+                <p style={{ fontSize: 13, fontWeight: 700, color: "#1A1A1A", lineHeight: 1.2 }}>
                   Tokayasser
                 </p>
-                <p style={{ fontSize: 11, color: "#9CA3AF", margin: 0 }}>Personal account</p>
+                <p style={{ fontSize: 11, color: "#9CA3AF" }}>Personal account</p>
               </div>
               <div
                 style={{
@@ -1051,7 +1258,7 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                   borderRadius: "50%",
                   overflow: "hidden",
                   flexShrink: 0,
-                  border: "2px solid #F0EDE8",
+                  border: "2px solid #EDEBE6",
                 }}
               >
                 <img
@@ -1066,51 +1273,70 @@ const [filtersOpen, setFiltersOpen] = useState(false);
           {/* ── Page content ── */}
           <div style={{ padding: "20px 28px 48px" }}>
 
-            {/* Filter pills row */}
+            {/* ── Single unified filter bar: tabs + divider + Filters button ── */}
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
+                background: "white",
+                borderRadius: 32,
+                padding: "4px 5px",
+                border: "1px solid #EDEBE6",
+                boxShadow: "0 1px 6px rgba(0,0,0,0.07)",
                 marginBottom: 20,
+                gap: 2,
+               width: "100%",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {filters.map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => setActiveFilter(f)}
-                    className="filter-pill"
-                    style={{
-                      padding: "7px 18px",
-                      borderRadius: 20,
-                      border: "1.5px solid",
-                      borderColor: activeFilter === f ? "#1B2A41" : "#E5E1DA",
-                      background: activeFilter === f ? "#1B2A41" : "white",
-                      color: activeFilter === f ? "white" : "#5E6470",
-                      fontSize: 12.5,
-                      fontWeight: activeFilter === f ? 700 : 500,
-                      cursor: "pointer",
-                      transition: "all 0.15s",
-                      fontFamily: "inherit",
-                    }}
-                  >
-                    {f}
-                  </button>
-                ))}
-              </div>
+              {/* Filter tab pills */}
+              {filterTabs.map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setActiveFilter(f)}
+                  className="filter-pill-btn"
+                  style={{
+                    padding: "7px 18px",
+                    borderRadius: 24,
+                    border: "none",
+                    background: activeFilter === f ? "#1B2A41" : "transparent",
+                    color: activeFilter === f ? "white" : "#5E6470",
+                    fontSize: 12.5,
+                    fontWeight: activeFilter === f ? 700 : 500,
+                    cursor: "pointer",
+                    transition: "all 0.15s",
+                    fontFamily: "inherit",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {f}
+                </button>
+              ))}
 
+              {/* Vertical divider */}
+              <div
+                style={{
+                  width: 1,
+                  height: 20,
+                  background: "#EDEBE6",
+                   marginLeft: "auto",
+                  marginRight: 6,
+                  flexShrink: 0,
+                }}
+              />
+
+              {/* Filters button — inside same bar, toggles the inline panel */}
               <button
-  onClick={() => setFiltersOpen(true)}
+                onClick={() => setFiltersOpen((o) => !o)}
+                className="filters-trigger"
                 style={{
                   display: "flex",
                   alignItems: "center",
                   gap: 6,
-                  padding: "7px 18px",
-                  borderRadius: 20,
-                  border: "1.5px solid #E5E1DA",
-                  background: "white",
-                  color: "#374151",
+                  padding: "7px 16px",
+                  borderRadius: 24,
+                  border: "none",
+                  background: filtersOpen ? "#1B2A41" : "transparent",
+                  color: filtersOpen ? "white" : "#374151",
                   fontSize: 12.5,
                   fontWeight: 600,
                   cursor: "pointer",
@@ -1118,12 +1344,12 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                   transition: "all 0.15s",
                 }}
               >
-                <SlidersHorizontal  />
-  Filters
-</button>
+                <SlidersHorizontal style={{ width: 14, height: 14, color: filtersOpen ? "#C5A572" : "#C5A572" }} />
+                Filters
+              </button>
             </div>
 
-            {/* Results count + sort — only show when there are results */}
+            {/* ── Results count + Sort ── */}
             {filteredProperties.length > 0 && (
               <div
                 style={{
@@ -1133,7 +1359,7 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                   marginBottom: 20,
                 }}
               >
-                <h1 style={{ fontSize: 21, fontWeight: 800, color: "#1A1A1A", margin: 0 }}>
+                <h1 style={{ fontSize: 26, fontWeight: 800, color: "#1A1A1A", lineHeight: 1.2 }}>
                   <span style={{ color: "#C5A572" }}>{filteredProperties.length}</span>
                   {" "}stays in North Coast
                 </h1>
@@ -1178,7 +1404,6 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                   textAlign: "center",
                 }}
               >
-                {/* Icon */}
                 <div
                   style={{
                     width: 72,
@@ -1193,40 +1418,20 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                 >
                   <SearchX style={{ width: 32, height: 32, color: "#9CA3AF", strokeWidth: 1.5 }} />
                 </div>
-
-                {/* Heading */}
-                <h2
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: "#1A1A1A",
-                    margin: "0 0 10px",
-                    lineHeight: 1.3,
-                  }}
-                >
+                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#1A1A1A", margin: "0 0 10px", lineHeight: 1.3 }}>
                   No properties match your search
                 </h2>
-
-                {/* Subtitle */}
-                <p
-                  style={{
-                    fontSize: 13.5,
-                    color: "#6B7280",
-                    margin: "0 0 28px",
-                    lineHeight: 1.5,
-                  }}
-                >
+                <p style={{ fontSize: 13.5, color: "#6B7280", margin: "0 0 28px", lineHeight: 1.5 }}>
                   Try adjusting your filters or search terms.
                 </p>
-
-                {/* Clear Filters button */}
                 <button
                   onClick={clearFilters}
+                  className="clear-btn"
                   style={{
                     background: "#1B2A41",
                     color: "white",
                     border: "none",
-                    borderRadius: 10,
+                    borderRadius: 12,
                     padding: "11px 28px",
                     fontSize: 13.5,
                     fontWeight: 700,
@@ -1234,17 +1439,16 @@ const [filtersOpen, setFiltersOpen] = useState(false);
                     fontFamily: "inherit",
                     transition: "background 0.15s",
                   }}
-                  className="clear-filters-btn"
                 >
                   Clear Filters
                 </button>
               </div>
             ) : (
-              /* ── 4-column grid ── */
+              /* ── Responsive results grid (reflows automatically when the filters panel takes up space) ── */
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
                   gap: 18,
                 }}
               >
@@ -1257,5 +1461,14 @@ const [filtersOpen, setFiltersOpen] = useState(false);
         </main>
       </div>
     </>
+  );
+}
+
+/* ─────────────── Default export: wraps content in Suspense (required by Next.js for useSearchParams) ─────────────── */
+export default function SearchPage() {
+  return (
+    <Suspense fallback={null}>
+      <SearchPageContent />
+    </Suspense>
   );
 }

@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User,
   LogOut
@@ -6,10 +8,13 @@ import React from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export default function Sidebar() {
+  const pathname = usePathname();
+
   const navItems = [
-    { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard", active: true },
+    { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
     { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
     { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
     { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
@@ -40,19 +45,22 @@ export default function Sidebar() {
 
         {/* Nav items */}
         <nav className="flex-1 flex flex-col gap-1 px-4 overflow-y-auto">
-          {navItems.map((item) => (
-            <Link key={item.label} href={item.href}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                item.active
-                  ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
-                  : "text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 font-medium"
-              }`}>
-              <div className={item.active ? "text-[#1B2A41]" : "text-[#5E6470]"}>
-                {item.icon}
-              </div>
-              <span className="text-sm">{item.label}</span>
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link key={item.label} href={item.href}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                  isActive
+                    ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
+                    : "text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 font-medium"
+                }`}>
+                <div className={isActive ? "text-[#1B2A41]" : "text-[#5E6470]"}>
+                  {item.icon}
+                </div>
+                <span className="text-sm">{item.label}</span>
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Logout button - أزرق زي الـ Figma */}

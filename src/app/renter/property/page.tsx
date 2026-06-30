@@ -1,5 +1,5 @@
 import React from 'react'
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from '@/src/components/shared/Navbar';
 export default function page() {
     const colors = {

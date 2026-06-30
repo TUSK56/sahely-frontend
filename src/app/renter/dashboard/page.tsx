@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Heart,
@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
+import { addToWishlist, removeFromWishlist, isInWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
 
 const colors = {
   primary: "#1B2A41",
@@ -73,6 +74,32 @@ const properties: Property[] = [
 
 function PropertyCard({ property }: { property: Property }) {
   const [wishlisted, setWishlisted] = useState(false);
+
+  useEffect(() => {
+    setWishlisted(isInWishlist(property.id));
+  }, [property.id]);
+
+  const handleWishlistClick = () => {
+    if (wishlisted) {
+      removeFromWishlist(property.id);
+      setWishlisted(false);
+    } else {
+      const item: StoreWishlistItem = {
+        id: property.id,
+        title: property.title,
+        location: property.location,
+        price: property.price,
+        rating: property.rating,
+        image: property.image,
+        beds: property.beds,
+        badge: property.badge,
+        category: "Summer '24 Retreats",
+      };
+      addToWishlist(item);
+      setWishlisted(true);
+    }
+  };
+
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
       <div className="relative h-40 overflow-hidden">
@@ -87,11 +114,11 @@ function PropertyCard({ property }: { property: Property }) {
           </span>
         )}
         <button
-          onClick={() => setWishlisted(!wishlisted)}
-          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform"
+          onClick={handleWishlistClick}
+          className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
         >
           <Heart
-            className={`w-4 h-4 ${wishlisted ? "fill-red-500 text-red-500" : "text-gray-400"}`}
+            className={`w-4 h-4 ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-[#C5A572]"}`}
           />
         </button>
       </div>
@@ -132,15 +159,39 @@ export default function HomePage() {
   const [searchLocation, setSearchLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
+  const [cyanWishlisted, setCyanWishlisted] = useState(false);
+
+  useEffect(() => {
+    setCyanWishlisted(isInWishlist("cyan-1"));
+  }, []);
+
+  const handleCyanWishlistClick = () => {
+    if (cyanWishlisted) {
+      removeFromWishlist("cyan-1");
+      setCyanWishlisted(false);
+    } else {
+      addToWishlist({
+        id: "cyan-1",
+        title: "Cyan Retreat",
+        location: "North Coast",
+        price: 9000,
+        rating: 4.8,
+        image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
+        beds: 3,
+        category: "Summer '24 Retreats",
+      });
+      setCyanWishlisted(true);
+    }
+  };
 
   return (
     <div className="min-h-screen flex" style={{ background: colors.bg }}>
       {/* Sidebar */}
       <Sidebar />
       {/* ── Main ── */}
-      <main className="ml-[260px] flex-1 flex flex-col bg-[#FAFAF8]">
+      <main className="ml-[260px] flex-1 flex flex-col bg-[#F4EBE1]">
         {/* Top Navbar */}
-        <Navbar />
+        <Navbar bgColor="bg-[#F4EBE1]" />
 
         {/* Hero Section */}
         <div className="relative w-full h-[340px] overflow-hidden">
@@ -331,8 +382,13 @@ export default function HomePage() {
                   alt="Cyan Retreat"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
-                <button className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md">
-                  <Heart className="w-4 h-4 text-gray-400" />
+                <button
+                  onClick={handleCyanWishlistClick}
+                  className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${cyanWishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-[#C5A572]"}`}
+                  />
                 </button>
               </div>
               <div className="p-4 flex-1">
