@@ -1,24 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Sidebar from "@/src/components/layout/sidebar/Sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   LockOpen,
-  Phone,
   X,
   ChevronRight,
   Check,
   Users,
-  Star,
-  FileText,
   MapPin,
   Calendar,
 } from "lucide-react";
+import { FiAlertTriangle } from "react-icons/fi";
 
 /*  Types  */
 type FilterTab = "all" | "upcoming" | "active" | "past";
 type BookingStatus = "active" | "upcoming" | "past";
+
+interface GuestDetail {
+  name: string;
+  type: "adult" | "child" | "infant";
+}
+
+// Replace with API shape when /api/bookings/:id/stay-info is available
+interface StayInfo {
+  checkInTime: string;
+  checkOutTime: string;
+  wifiCode: string;
+}
 
 interface BookingItem {
   id: string;
@@ -30,7 +42,9 @@ interface BookingItem {
   status: BookingStatus;
   guests?: string;
   totalPrice?: number;
+  reviewed?: boolean;
   badge?: string;
+  stayInfo?: StayInfo;
 }
 
 interface ChecklistItem {
@@ -54,51 +68,60 @@ const MOCK_BOOKINGS: BookingItem[] = [
     image:
       "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80",
     status: "active",
-    guests: "6 Adults, 2 Kids",
+    guests: "4 Adults, 2 Kids",
+    // Replace with GET /api/bookings/b1/stay-info when available
+    stayInfo: {
+      checkInTime: "14:00",
+      checkOutTime: "11:00",
+      wifiCode: "SAHELY_VILLA",
+     
+    },
   },
   {
     id: "b2",
     propertyName: "The Horizon Penthouse",
-    location: "Marassi",
-    checkIn: "Aug 10",
+    location: "Still Henishr, Marsa Matrouh",
+    checkIn: "Aug 05",
     checkOut: "Aug 12, 2024",
     image:
       "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
     status: "upcoming",
-    badge: "Next Now",
+    badge: "In 14 Days",
   },
   {
     id: "b3",
     propertyName: "Cyan Waterfront Villa",
-    location: "Almaza Bay",
-    checkIn: "Aug 13",
-    checkOut: "Apr 13",
+    location: "El Gouna, Red Sea",
+    checkIn: "Sept 12",
+    checkOut: "Sept 18, 2024",
     image:
       "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
     status: "upcoming",
-    badge: "1hr Stay",
+    badge: "in 42 days",
   },
   {
     id: "b4",
-    propertyName: "Hassan North Sinai",
-    location: "North Sinai",
-    checkIn: "Jun 9",
-    checkOut: "June 11, 2024",
+    propertyName: "Marassi North Shell",
+    location: "Lisa Abdul Rahman",
+    checkIn: "June 10",
+    checkOut: "June 15, 2024",
     image:
       "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=400&q=80",
     status: "past",
-    totalPrice: 3250,
+    totalPrice: 4250,
+    reviewed: false,
   },
   {
     id: "b5",
-    propertyName: "Disabled Premium Loft",
-    location: "Marassi",
-    checkIn: "May 12",
-    checkOut: "Mar 28, 2024",
+    propertyName: "Seashell Premium Loft",
+    location: "North Coast",
+    checkIn: "May 22",
+    checkOut: "May 28, 2024",
     image:
       "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80",
     status: "past",
-    totalPrice: 2660,
+    totalPrice: 3800,
+    reviewed: true,
   },
 ];
 
@@ -139,27 +162,32 @@ function ActiveBookingCard({ booking }: { booking: BookingItem }) {
         <h2 className="text-white font-bold text-xl sm:text-2xl mb-1 leading-tight drop-shadow">
           {booking.propertyName}
         </h2>
-        <p className="text-white/70 text-xs sm:text-sm flex items-center gap-1.5 mb-1">
-          <MapPin className="w-3.5 h-3.5 shrink-0" />
-          {booking.location}
-        </p>
-        <p className="text-white/55 text-xs flex items-center gap-1.5 mb-5">
-          <Calendar className="w-3.5 h-3.5 shrink-0" />
-          {booking.checkIn} – {booking.checkOut}
-        </p>
+  <div className="flex items-center gap-2 text-xs sm:text-sm mb-5">
+  <div className="flex items-center gap-1.5 text-white/70">
+    <MapPin className="w-3.5 h-3.5 shrink-0" />
+    <span>{booking.location}</span>
+  </div>
 
+  <span className="text-white/40">•</span>
+
+  <span className="text-white/55">
+    {booking.checkIn} – {booking.checkOut}
+  </span>
+</div>
         {/* Action row */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 text-white text-xs font-semibold px-4 py-2 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors">
-            <LockOpen className="w-3.5 h-3.5" />
+          <button className="flex items-center gap-2 bg-white backdrop-blur-sm border border-white/30
+           text-black text-xs font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors">
+            <LockOpen className="w-3.5 h-3.5 text-black" />
             Unlock Door
           </button>
-          <button className="flex items-center gap-2 bg-white/15 backdrop-blur-sm border border-white/30 text-white text-xs font-semibold px-4 py-2 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors">
-            <Phone className="w-3.5 h-3.5" />
+          <button className="flex items-center gap-2 bg-white/5 backdrop-blur-xs border border-white/30 text-white text-xs
+           font-semibold px-4 py-1.5 rounded-xl hover:bg-white/25 active:bg-white/30 transition-colors">
             Concierge Request
           </button>
-          <span className="bg-red-500 text-white text-xs font-bold px-4 py-2 rounded-full flex items-center gap-1 shadow-md">
-            ★ 506
+          <span className="bg-[#DC2626] text-white text-xs font-bold px-5 py-1.5 rounded-md flex items-center gap-1 shadow-md">
+            <FiAlertTriangle className="w-3.5 h-3.5 font-bold" />
+             SOS
           </span>
         </div>
       </div>
@@ -171,33 +199,40 @@ function ActiveBookingCard({ booking }: { booking: BookingItem }) {
 function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
   return (
     <div className="bg-white rounded-2xl overflow-hidden border border-[#EDEBE6] shadow-sm flex hover:shadow-md transition-shadow group">
-      {/* Left image */}
-      <div className="relative w-28 sm:w-32 shrink-0 overflow-hidden" style={{ minHeight: 110 }}>
+      {/*  image */}
+      <div className="relative w-40 sm:w-40 shrink-0 overflow-hidden" style={{ minHeight: 180 }}>
         <img
           src={booking.image}
           alt={booking.propertyName}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
-        {booking.badge && (
-          <span className="absolute top-2 left-2 bg-[#1B2A41] text-white text-[9px] font-bold px-2.5 py-0.5 rounded-full tracking-wider whitespace-nowrap">
-            {booking.badge}
-          </span>
-        )}
+      
       </div>
 
-      {/* Right body */}
       <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
-        <p className="font-semibold text-[#1A1A1A] text-sm leading-tight mb-0.5 truncate">
-          {booking.propertyName}
-        </p>
+        <div className="flex justify-between gap-1.5 mb-0.5">
+        
+          <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
+            {booking.propertyName}
+          </p>
+            {booking.badge && (
+            <span className="bg-blue-50  text-[10px] font-bold px-3 py-1.5 rounded-full  shrink-0">
+              {booking.badge}
+            </span>
+          )}
+        </div>
         <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
           <MapPin className="w-3 h-3 shrink-0" />
           {booking.location}
         </p>
-        <p className="text-[#5E6470] text-xs">{booking.checkIn} – {booking.checkOut}</p>
+        <span className="text-[#C5A572] text-xs font-medium">{booking.checkIn} – {booking.checkOut}</span>
 
-        <div className="mt-auto pt-3 border-t border-gray-50">
-          <button className="text-[#C5A572] text-xs font-semibold hover:underline flex items-center gap-0.5 transition-colors">
+        <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between">
+          <div className="flex items-center -space-x-1.5">
+            <div className="w-6 h-6 rounded-full bg-[#D4C5A9] border-2 border-white" />
+            <div className="w-6 h-6 rounded-full bg-[#B8935A] border-2 border-white" />
+          </div>
+          <button className="text-black text-xs font-semibold cursor-pointer flex items-center gap-0.5 transition-colors">
             Manage Booking
             <ChevronRight className="w-3 h-3" />
           </button>
@@ -211,69 +246,75 @@ function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
 function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[540px]">
+
+      {/* Mobile: card list */}
+      <div className="md:hidden divide-y divide-gray-50">
+        {bookings.map((booking) => (
+          <div key={booking.id} className="flex gap-3 p-4">
+            <div className="w-14 h-14 shrink-0 overflow-hidden rounded-xl border border-gray-100">
+              <img src={booking.image} alt={booking.propertyName} className="h-full w-full object-cover" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.propertyName}</p>
+              <p className="truncate text-xs text-[#9CA3AF] mb-1">{booking.location}</p>
+              <span className="text-xs text-[#5E6470]">{booking.checkIn} – {booking.checkOut}</span>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-sm font-semibold text-[#1A1A1A]">
+                  ${booking.totalPrice?.toLocaleString()}.00
+                </span>
+                <div className="flex gap-3">
+                  <button className="text-xs font-semibold text-[#C5A572]">
+                    {booking.reviewed ? "Edit Review" : "Write a Review"}
+                  </button>
+                  <button className="text-xs font-semibold text-[#1A1A1A]">View Receipt</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full table-fixed">
           <thead>
-            <tr className="border-b border-gray-50">
-              <th className="px-5 py-3 text-left text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">
-                Property
-              </th>
-              <th className="px-5 py-3 text-left text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">
-                Date Dates
-              </th>
-              <th className="px-5 py-3 text-left text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">
-                Total
-              </th>
-              <th className="px-5 py-3 text-left text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">
-                Actions
-              </th>
+            <tr className="border-b border-gray-100">
+              <th className="w-2/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">Property</th>
+              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">Stay Dates</th>
+              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">Total Paid</th>
+              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">Actions</th>
             </tr>
           </thead>
           <tbody>
             {bookings.map((booking, i) => (
               <tr
                 key={booking.id}
-                className={`border-b border-gray-50 last:border-0 hover:bg-[#FAFAF8] transition-colors ${
-                  i % 2 === 1 ? "bg-gray-50/40" : ""
-                }`}
+                className={`border-b border-gray-100 transition-colors hover:bg-[#FAFAF8] ${i % 2 === 1 ? "bg-gray-50/40" : ""}`}
               >
-                {/* Property */}
-                <td className="px-5 py-3.5">
+                <td className="w-2/5 px-5 py-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-gray-100">
-                      <img
-                        src={booking.image}
-                        alt={booking.propertyName}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-gray-100">
+                      <img src={booking.image} alt={booking.propertyName} className="h-full w-full object-cover" />
                     </div>
-                    <span className="text-sm font-semibold text-[#1A1A1A] leading-tight">
-                      {booking.propertyName}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.propertyName}</p>
+                      <p className="truncate text-xs text-[#9CA3AF]">{booking.location}</p>
+                    </div>
                   </div>
                 </td>
-                {/* Dates */}
-                <td className="px-5 py-3.5">
-                  <span className="text-sm text-[#5E6470]">
-                    {booking.checkIn} – {booking.checkOut}
-                  </span>
+                <td className="w-1/5 px-5 py-4">
+                  <span className="text-sm text-[#5E6470]">{booking.checkIn} – {booking.checkOut}</span>
                 </td>
-                {/* Total */}
-                <td className="px-5 py-3.5">
-                  <span className="text-sm font-semibold text-[#1A1A1A]">
-                    EGP {booking.totalPrice?.toLocaleString()}.00
-                  </span>
+                <td className="w-1/5 px-5 py-4">
+                  <span className="text-sm font-semibold text-[#1A1A1A]">${booking.totalPrice?.toLocaleString()}.00</span>
                 </td>
-                {/* Actions */}
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button className="flex items-center gap-1.5 text-xs font-semibold text-[#C5A572] border border-[#C5A572]/40 px-3 py-1.5 rounded-lg hover:bg-[#C5A572]/10 active:bg-[#C5A572]/20 transition-colors whitespace-nowrap">
-                      <Star className="w-3 h-3" />
-                      Write Review
+                <td className="w-1/5 px-5 py-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors">
+                      {booking.reviewed ? "Edit Review" : "Write a Review"}
                     </button>
-                    <button className="flex items-center gap-1.5 text-xs font-semibold text-[#5E6470] border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50 active:bg-gray-100 transition-colors whitespace-nowrap">
-                      <FileText className="w-3 h-3" />
-                      View Invoice
+                    <button className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline transition-colors">
+                      View Receipt
                     </button>
                   </div>
                 </td>
@@ -286,7 +327,7 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
       {/* Footer */}
       <div className="px-5 py-3 border-t border-gray-50 flex justify-center">
         <button className="text-sm text-[#5E6470] font-medium hover:text-[#1A1A1A] flex items-center gap-1 transition-colors">
-          View All History
+          Show All History
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -295,57 +336,65 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
 }
 
 /*  Stay Information Panel  */
-function StayInfoPanel({ onClose }: { onClose: () => void }) {
+function StayInfoPanel({
+  booking,
+  onClose,
+}: {
+  booking: BookingItem;
+  onClose: () => void;
+}) {
+  const info = booking.stayInfo;
+
   return (
     <div className="bg-[#1B2A41] rounded-2xl p-5">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-white font-bold text-sm tracking-wide">Stay Information</h3>
-        <button
-          onClick={onClose}
-          className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 active:bg-white/30 transition-colors"
-          aria-label="Dismiss stay information"
-        >
-          <X className="w-3.5 h-3.5 text-white/60" />
+        <h2 className="text-[#C9A04A] font-bold text-xl tracking-wide">Stay Information</h2>
+        <button onClick={onClose} className="text-white/40 hover:text-white/70 transition-colors">
+          <X className="w-4 h-4" />
         </button>
       </div>
 
       {/* Check-in / Check-out */}
-      <div className="flex gap-8 mb-4 pb-4 border-b border-white/10">
+      <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
         <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Check-In
-          </p>
-          <p className="text-white font-bold text-xl leading-none">16:00 PM</p>
+          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Check In</p>
+          <p className="text-white font-semibold text-lg leading-none">{info?.checkInTime ?? "—"}</p>
+          <p className="text-white/40 text-xs mt-0.5">{booking.checkIn}</p>
         </div>
         <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Check-Out
-          </p>
-          <p className="text-white font-bold text-xl leading-none">11:00 AM</p>
+          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Check-Out</p>
+          <p className="text-white font-semibold text-lg leading-none">{info?.checkOutTime ?? "—"}</p>
+          <p className="text-white/40 text-xs mt-0.5">{booking.checkOut}</p>
         </div>
       </div>
 
-      {/* Guests */}
-      <div className="flex items-center gap-2 mb-4">
-        <Users className="w-4 h-4 text-white/40 shrink-0" />
-        <span className="text-white/70 text-xs">6 Adults, 2 Kids</span>
+      {/* Guests + Wifi */}
+      <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
+        <div>
+          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Guests</p>
+        
+          {booking.guests && (
+            <p className="text-white font-semibold text-md leading-none">{booking.guests}</p>
+          )}
+        </div>
+        <div>
+          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Wifi Code</p>
+          <p className="text-[#C5A572] font-bold text-sm tracking-wider">
+            {info?.wifiCode ?? "—"}
+          </p>
+        </div>
       </div>
 
-      {/* Property name */}
-      <div className="mb-5">
-        <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-          Property
-        </p>
-        <p className="text-[#C5A572] font-bold text-base tracking-wider">
-          SANDY VILLA
-        </p>
-      </div>
+   
 
-      {/* CTA */}
-      <button className="w-full bg-[#C5A572] text-[#1B2A41] font-bold text-xs py-2.5 rounded-xl hover:bg-[#B8935A] active:bg-[#A07840] transition-colors">
-        Booking ref: Reserved?
-      </button>
+      {/* Early checkout */}
+      <div className="flex items-center justify-between">
+        <span className="text-white/60 text-xs">Need an early checkout?</span>
+        <button className="text-[#C5A572] text-xs font-semibold underline transition-colors cursor-pointer">
+          Request
+        </button>
+      </div>
     </div>
   );
 }
@@ -366,9 +415,9 @@ function ArrivalChecklist({
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[#1A1A1A] font-bold text-sm">Arrival Checklist</h3>
-        <button className="text-[#C5A572] text-xs font-semibold hover:underline transition-colors">
-          View All
-        </button>
+        <span className="text-[#C5A572] text-xs font-semibold">
+          {Math.round(progressPercent)}%
+        </span>
       </div>
 
       {/* Progress bar */}
@@ -445,6 +494,7 @@ function EmptyState({ filter }: { filter: FilterTab }) {
 
 /*  Page  */
 export default function BookingsPage() {
+  const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [showStayInfo, setShowStayInfo] = useState(true);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(INITIAL_CHECKLIST);
@@ -472,10 +522,10 @@ export default function BookingsPage() {
     );
 
   return (
-    <div className="min-h-screen flex bg-[#FAFAF8]">
+    <div className="min-h-screen flex bg-[#F5F0E8]">
       <Sidebar />
 
-      <main className="flex-1 flex flex-col bg-[#FAFAF8] min-w-0">
+      <main className="flex-1 flex flex-col bg-bg-[#F5F0E8] min-w-0">
         <Navbar />
 
         <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5">
@@ -489,12 +539,18 @@ export default function BookingsPage() {
 </div>
 
             {/* Filter pills */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0">
+            <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto ">
               {FILTER_TABS.map((tab) => (
                 <button
                   key={tab.value}
-                  onClick={() => setActiveFilter(tab.value)}
-                  className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-semibold transition-all ${
+                  onClick={() => {
+                    if (tab.value === "upcoming") {
+                      router.push("/renter/booking/upcoming");
+                    } else {
+                      setActiveFilter(tab.value);
+                    }
+                  }}
+                  className={`shrink-0 px-5 py-1 cursor-pointer rounded-xl text-sm font-medium transition-all ${
                     activeFilter === tab.value
                       ? "bg-[#1B2A41] text-white shadow-sm"
                       : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
@@ -506,9 +562,9 @@ export default function BookingsPage() {
             </div>
           </div>
 
-          {/* ── Two-column layout: main content + right panels ── */}
+          {/* ──  main content + right panels ── */}
           <div className="flex flex-col gap-5">
-            {/* ── LEFT: bookings list ── */}
+            {/* ──  bookings list ── */}
             <div className="flex flex-col gap-6 w-full">
               {/* Active booking hero */}
               {showActive && activeBooking && (
@@ -545,8 +601,8 @@ export default function BookingsPage() {
 
             {/* ── RIGHT: stay info + checklist panels ── */}
             <div className="w-full flex flex-col gap-4">
-              {showStayInfo && (
-                <StayInfoPanel onClose={() => setShowStayInfo(false)} />
+              {showStayInfo && activeBooking && (
+                <StayInfoPanel booking={activeBooking} onClose={() => setShowStayInfo(false)} />
               )}
               <ArrivalChecklist items={checklist} onToggle={toggleChecklist} />
             </div>
