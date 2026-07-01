@@ -4,8 +4,8 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  Heart, Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
-  BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles,
+  Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
+  BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
 } from "lucide-react";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
 
@@ -434,7 +434,16 @@ function PropertyCard({ property }: { property: Property }) {
 /* ─────────────── Amenity list ─────────────── */
 const AMENITIES = ["Pool", "Wifi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Outdoor"];
 
-/* ─────────────── Filters Panel ─────────────── */
+/* ─────────────── Filters Panel ───────────────
+   FIX: this used to be `position: fixed; left: 260px` which assumed the
+   Sidebar's width and completely ignored normal document flow. That, combined
+   with a manual `marginLeft` on <main>, is what broke the layout (double
+   offset / overlap depending on the Sidebar's real width).
+
+   Now it's a normal flex sibling that animates its own width (0 -> 380),
+   exactly like how the Sidebar + main behave in the Wishlist page. No more
+   hardcoded "260" assumptions anywhere.
+*/
 function FiltersPanel({
   open,
   onClose,
@@ -473,8 +482,6 @@ function FiltersPanel({
 
   const minPct = ((minPrice - 1000) / (20000 - 1000)) * 100;
   const maxPct = ((maxPrice - 1000) / (20000 - 1000)) * 100;
-
-  if (!open) return null;
 
   /* ── Section header ── */
   const SectionHeader = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
@@ -545,24 +552,33 @@ function FiltersPanel({
   );
 
   return (
+    /* Outer wrapper: normal flex child, animates width. This is the piece
+       that replaces the old `position: fixed` hack. */
     <div
       style={{
-        position: "fixed",
-        left: 260,
-        top: 0,
-        height: "100vh",
-        width: 380,
-        background: "#FFFFFF",
-        zIndex: 20,
-        overflowY: "auto",
-        borderRight: "1px solid #EDEBE6",
-        boxShadow: "1px 0 0 rgba(0,0,0,0.02)",
-        display: "flex",
-        flexDirection: "column",
-        animation: "slideInPanel 0.28s cubic-bezier(0.22,1,0.36,1)",
+        width: open ? 380 : 0,
         flexShrink: 0,
+        overflow: "hidden",
+        transition: "width 0.28s cubic-bezier(0.22,1,0.36,1)",
+        background: "#FFFFFF",
+        borderRight: open ? "1px solid #EDEBE6" : "none",
+        height: "100vh",
+        position: "sticky",
+        top: 0,
+        alignSelf: "flex-start",
       }}
     >
+      {/* Inner wrapper: fixed 380px width so content doesn't squash while
+          the outer wrapper's width animates */}
+      <div
+        style={{
+          width: 380,
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          overflowY: "auto",
+        }}
+      >
         {/* ── Header ── */}
         <div
           style={{
@@ -872,6 +888,7 @@ function FiltersPanel({
             Show 24 Results
           </button>
         </div>
+      </div>
     </div>
   );
 }
@@ -917,9 +934,11 @@ function SearchPageContent() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        .search-page, .search-page *, .search-page *::before, .search-page *::after {
+          box-sizing: border-box;
+        }
 
-        body {
+        .search-page {
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
@@ -996,6 +1015,7 @@ function SearchPageContent() {
       `}</style>
 
       <div
+        className="search-page"
         style={{
           minHeight: "100vh",
           display: "flex",
@@ -1003,23 +1023,21 @@ function SearchPageContent() {
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
-        {/* ══════════════ FILTERS (inline, not an overlay) ══════════════ */}
+        {/* ══════════════ FILTERS (flex sibling, animates its own width — no more fixed/left hacks) ══════════════ */}
         <FiltersPanel
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
           onApply={(count) => console.log(`${count} results`)}
         />
 
-        {/* ══════════════ MAIN ══════════════ */}
+        {/* ══════════════ MAIN (plain flex:1, no manual marginLeft anymore) ══════════════ */}
         <main
           style={{
-            marginLeft: filtersOpen ? 380 : 0,
             flex: 1,
             display: "flex",
             flexDirection: "column",
             minWidth: 0,
             background: "#F4EBE1",
-            transition: "margin-left 0.28s cubic-bezier(0.22,1,0.36,1)",
           }}
         >
 

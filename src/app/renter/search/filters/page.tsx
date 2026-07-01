@@ -122,8 +122,13 @@ export default function FiltersPage() {
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+        .filters-page, .filters-page *, .filters-page *::before, .filters-page *::after {
+          box-sizing: border-box;
+        }
+        .filters-page {
+          font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+          -webkit-font-smoothing: antialiased;
+        }
         .bedroom-btn:hover { border-color: #1B2A41 !important; }
         .amenity-btn:hover { border-color: #1B2A41 !important; color: #1B2A41 !important; }
         .preview-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important; transform: translateY(-4px); }
@@ -142,9 +147,11 @@ export default function FiltersPage() {
       `}</style>
 
       <div
+        className="filters-page"
         style={{
           minHeight: "100vh",
           display: "flex",
+          flexDirection: "column",
           background: "#FAFAF8",
         }}
       >
