@@ -175,7 +175,15 @@ export default function HomePage() {
           font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
       `}</style>
+<<<<<<< HEAD
       {/* Top Navbar */}
+=======
+      {/* Sidebar */}
+      <Sidebar />
+      {/* ── Main ── */}
+      <main className="flex-1 flex flex-col bg-[#F4EBE1]">
+        {/* Top Navbar */}
+>>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
         <Navbar bgColor="bg-[#F4EBE1]" />
 
         {/* Hero Section */}
@@ -254,9 +262,12 @@ export default function HomePage() {
         {/* Content Wrapper */}
         <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
           {/* Wave Rider */}
-          <div className="bg-[#10223E] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+          <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+            {/* Decorative background circle matching Figma */}
+            <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-white/[0.04] border border-white/[0.08] pointer-events-none" />
+
             {/* Top section: Icon, Title & Chevron */}
-            <div className="flex justify-between items-center w-full">
+            <div className="relative z-10 flex justify-between items-center w-full">
               <div className="flex items-center gap-4">
                 <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br from-[#0EA5E9] to-[#22D3EE] flex items-center justify-center shrink-0 shadow-md">
                   <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
@@ -282,14 +293,14 @@ export default function HomePage() {
             </div>
 
             {/* Progress bar */}
-            <div className="w-full">
-              <div className="h-[7px] bg-[#1E304C] rounded-full overflow-hidden w-full">
+            <div className="relative z-10 w-full">
+              <div className="h-[7px] bg-white/10 rounded-full overflow-hidden w-full">
                 <div className="h-full w-[70%] bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full" />
               </div>
             </div>
 
             {/* Bottom section */}
-            <div className="flex justify-between items-center w-full">
+            <div className="relative z-10 flex justify-between items-center w-full">
               <p className="text-white/60 text-[12.5px] font-medium font-sans">
                 33 ★ to Coastal Regular
               </p>

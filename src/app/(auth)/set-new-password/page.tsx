@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ArrowLeft, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { colors, fonts, radius } from "@/src/lib/tokens";
 import { resetPasswordWithOtp } from "@/src/lib/api/password-reset";
@@ -37,7 +37,7 @@ function SahelyLogo({ className = "", color = colors.text.inverse }: { className
   );
 }
 
-export default function SetNewPasswordPage() {
+function SetNewPasswordPageContent() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -367,5 +367,17 @@ export default function SetNewPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function SetNewPasswordPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8]">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1B2A41]" />
+      </div>
+    }>
+      <SetNewPasswordPageContent />
+    </Suspense>
   );
 }

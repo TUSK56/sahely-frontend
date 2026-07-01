@@ -1,8 +1,13 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
+import { Suspense } from "react";
 import { Lock } from "lucide-react";
 import { FaStar } from "react-icons/fa";
+<<<<<<< HEAD
+=======
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
+>>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
 import Navbar from "@/src/components/shared/Navbar";
 import { MOCK_PROPERTIES } from "@/src/constant/property";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
@@ -40,7 +45,7 @@ function DetailRow({ label, value, isLast }: DetailRowProps) {
   );
 }
 
-export default function SuccessPage() {
+function SuccessPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -164,5 +169,17 @@ export default function SuccessPage() {
           </div>
         </div>
     </main>
+  );
+}
+
+export default function SuccessPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8]">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1B2A41]" />
+      </div>
+    }>
+      <SuccessPageContent />
+    </Suspense>
   );
 }

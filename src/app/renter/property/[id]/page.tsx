@@ -1,6 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
+<<<<<<< HEAD
+=======
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
+>>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
 import Navbar from "@/src/components/shared/Navbar";
 import { ReviewsList } from "../components/ReviewsList";
 import { PropertyMap } from "../components/PropertyMap";

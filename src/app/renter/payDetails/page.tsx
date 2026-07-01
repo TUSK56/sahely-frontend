@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+<<<<<<< HEAD
+=======
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
+>>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
 import Navbar from "@/src/components/shared/Navbar";
 import { OrderSummary } from "./components/OrderSummary";
 import { useBooking } from "@/src/features/hooks/useBooking";
@@ -203,7 +207,7 @@ function SectionCard({ children, className }: { children: React.ReactNode; class
 
 /* Main page ─ */
 
-export default function PayDetailsPage() {
+function PayDetailsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -384,5 +388,17 @@ export default function PayDetailsPage() {
 
         </div>
     </main>
+  );
+}
+
+export default function PayDetailsPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8]">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1B2A41]" />
+      </div>
+    }>
+      <PayDetailsPageContent />
+    </Suspense>
   );
 }
