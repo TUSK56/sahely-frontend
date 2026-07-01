@@ -206,7 +206,7 @@ export default function WishlistPage() {
       
       <Sidebar />
 
-      <main className="ml-[260px] flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
+      <main className="flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
         
         <div className="flex-1 flex flex-col overflow-hidden h-full">
           <Navbar bgColor="bg-[#F4EBE1]" />

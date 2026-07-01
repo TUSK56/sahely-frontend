@@ -188,7 +188,7 @@ export default function HomePage() {
       {/* Sidebar */}
       <Sidebar />
       {/* ── Main ── */}
-      <main className="ml-[260px] flex-1 flex flex-col bg-[#F4EBE1]">
+      <main className="flex-1 flex flex-col bg-[#F4EBE1]">
         {/* Top Navbar */}
         <Navbar bgColor="bg-[#F4EBE1]" />
 

@@ -24,7 +24,7 @@ export default function Sidebar() {
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
   ];
   return (
-    <div>
+    <div className="w-[260px] flex-shrink-0">
           
       <aside className="fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col z-40 border-r border-gray-100">
         {/* Logo */}
