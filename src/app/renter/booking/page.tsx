@@ -2,15 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   LockOpen,
   X,
   ChevronRight,
   Check,
-  Users,
   MapPin,
   Calendar,
 } from "lucide-react";
@@ -523,7 +521,6 @@ export default function BookingsPage() {
 
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
-      <Sidebar />
 
       <main className="flex-1 flex flex-col bg-bg-[#F5F0E8] min-w-0">
         <Navbar />

@@ -2,11 +2,9 @@
 
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User,
-<<<<<<< HEAD
   Menu, X,
 } from "lucide-react";
 import { FiLogOut } from "react-icons/fi";
-
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -28,17 +26,17 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
   const pathname = usePathname();
 
   return (
-    <div className="bg-[#FAFAF8] flex flex-col h-full">
+    <div className="bg-white flex flex-col h-full">
       {/* Logo */}
-      <div className="p-4 flex items-center gap-4">
-        <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain bg-white rounded-full w-10 h-10" />
-        <span className="text-2xl font-semibold text-[#C5A572]">Sahely</span>
+      <div className="px-5 pt-6 pb-3 flex items-center gap-3">
+        <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
+        <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
       </div>
 
       {/* Welcome card */}
-      <div className="mx-3 mb-4 bg-[#1B2A41] rounded-2xl p-3.5">
-        <p className="text-white text-[10px] font-bold mb-2 tracking-widest uppercase">TODAY</p>
-        <p className="text-white text-md font-semibold leading-snug mb-1.5">
+      <div className="mx-4 mb-2 bg-[#1B2A41] rounded-2xl p-3.5">
+        <p className="text-[#C5A572] text-[10px] font-bold mb-2 tracking-widest uppercase">TODAY</p>
+        <p className="text-white text-lg font-bold leading-snug mb-1.5">
           Welcome back,<br />toka
         </p>
         <p className="text-white/60 text-[11px] leading-relaxed">
@@ -47,7 +45,7 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
       </div>
 
       {/* Nav items */}
-      <nav className="flex-1 flex flex-col gap-0.5 px-4 overflow-y-auto">
+      <nav className="flex-1 flex flex-col gap-1 px-4 overflow-y-auto">
         {navItems.map(({ Icon, label, href }) => {
           const isActive = pathname === href || pathname.startsWith(href + "/");
           return (
@@ -55,7 +53,7 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
               key={label}
               href={href}
               onClick={onLinkClick}
-              className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all ${
+              className={`flex items-center gap-3 px-4 py-2 rounded-xl transition-all ${
                 isActive
                   ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
                   : "text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 font-medium"
@@ -69,8 +67,8 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
       </nav>
 
       {/* Logout */}
-      <div className="px-4 pt-10">
-        <button className="w-full flex items-center justify-center gap-1 px-2 py-2.5 rounded-full bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium cursor-pointer">
+      <div className="px-4 pb-6 pt-2">
+        <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium cursor-pointer">
           <FiLogOut />
           <span className="text-sm">Logout</span>
         </button>
@@ -78,27 +76,13 @@ function SidebarContent({ onLinkClick }: { onLinkClick?: () => void }) {
     </div>
   );
 }
-=======
-  LogOut
-} from "lucide-react";
-import React from 'react'
-import Image from "next/image";
-import sahelyLogo from "@/public/logos/sahelyLogo.png";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
->>>>>>> d27710c7291a01ea73edaaa6977a5260fc29d64c
 
 export default function Sidebar() {
-  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-<<<<<<< HEAD
   // Prevent background scroll while drawer is open
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
@@ -115,70 +99,21 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Layout spacer: holds 230px in the flex row on desktop */}
-      <div className="hidden lg:block w-[230px] shrink-0" aria-hidden />
-=======
-  const navItems = [
-    { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
-    { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
-    { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
-    { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
-    { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
-    { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
-  ];
-  return (
-    <div>
-          {/* ── Sidebar ── */}
-      <aside className="fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col z-40 border-r border-gray-100">
-        {/* Logo */}
-        <div className="px-6 pt-6 pb-5 flex items-center gap-3">
-          <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
-          <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
-        </div>
->>>>>>> d27710c7291a01ea73edaaa6977a5260fc29d64c
+      {/* Mobile menu trigger */}
+      <button
+        onClick={() => setMobileOpen(true)}
+        className="lg:hidden fixed top-4 left-4 z-30 w-10 h-10 flex items-center
+         justify-center rounded-full bg-white shadow-md"
+        aria-label="Open navigation menu"
+      >
+        <Menu className="w-5 h-5 text-[#1B2A41]" />
+      </button>
 
-        {/* Welcome card - navy بالظبط زي الـ Figma */}
-        <div className="mx-4 mb-6 bg-[#1B2A41] rounded-2xl p-5">
-          <p className="text-[#C5A572] text-[10px] font-bold mb-2 tracking-widest uppercase">TODAY</p>
-          <p className="text-white text-lg font-bold leading-snug mb-3">
-            Welcome back,<br />toka
-          </p>
-          <p className="text-white/60 text-[11px] leading-relaxed">
-            &quot;Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.&quot;
-          </p>
-        </div>
-
-        {/* Nav items */}
-        <nav className="flex-1 flex flex-col gap-1 px-4 overflow-y-auto">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href;
-            return (
-              <Link key={item.label} href={item.href}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
-                  isActive
-                    ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
-                    : "text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 font-medium"
-                }`}>
-                <div className={isActive ? "text-[#1B2A41]" : "text-[#5E6470]"}>
-                  {item.icon}
-                </div>
-                <span className="text-sm">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Logout button - أزرق زي الـ Figma */}
-        <div className="px-4 pb-6 pt-2">
-          <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium">
-            <LogOut className="w-5 h-5" />
-            <span className="text-sm">Logout</span>
-          </button>
-        </div>
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-[260px] flex-col z-40 border-r border-gray-100">
+        <SidebarContent />
       </aside>
 
-<<<<<<< HEAD
       {/* Mobile drawer with animated backdrop and panel */}
       <AnimatePresence>
         {mobileOpen && (
@@ -214,8 +149,4 @@ export default function Sidebar() {
       </AnimatePresence>
     </>
   );
-=======
-    </div>
-  )
->>>>>>> d27710c7291a01ea73edaaa6977a5260fc29d64c
 }

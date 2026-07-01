@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Heart,
@@ -118,10 +117,10 @@ export default function WishlistPage() {
   };
 
   return (
-    <div className="min-h-screen flex premium-dashboard" style={{ background: "#FAFAF8" }}>
+    <main className="min-h-screen flex flex-row premium-dashboard bg-[#F4EBE1] overflow-hidden h-screen">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
-        
+
         .premium-dashboard {
           font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
@@ -129,10 +128,6 @@ export default function WishlistPage() {
           font-family: 'Playfair Display', 'Georgia', serif;
         }
       `}</style>
-      
-      <Sidebar />
-
-      <main className="ml-[260px] flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
         
         <div className="flex-1 flex flex-col overflow-hidden h-full">
           <Navbar bgColor="bg-[#F4EBE1]" />
@@ -773,7 +768,6 @@ export default function WishlistPage() {
 
           </div>
 
-      </main>
-    </div>
+    </main>
   );
 }

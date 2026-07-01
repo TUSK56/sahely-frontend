@@ -3,7 +3,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import { OrderSummary } from "./components/OrderSummary";
 import { useBooking } from "@/src/features/hooks/useBooking";
@@ -277,11 +276,8 @@ export default function PayDetailsPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F5F0E8]">
-      <Sidebar />
-
-      <main className="flex-1 flex flex-col min-w-0">
-        <Navbar />
+    <main className="min-h-screen flex flex-col min-w-0 bg-[#F5F0E8]">
+      <Navbar />
 
         <div className="px-3 sm:px-5 lg:px-6 py-5 w-full max-w-[1000px] mx-auto space-y-4">
             <h1 className="text-2xl font-bold text-[#1A1A1A] mb-4">Plan Your Stay</h1>
@@ -387,7 +383,6 @@ export default function PayDetailsPage() {
           />
 
         </div>
-      </main>
-    </div>
+    </main>
   );
 }

@@ -3,7 +3,6 @@
 import { useSearchParams, useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 import { FaStar } from "react-icons/fa";
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import { MOCK_PROPERTIES } from "@/src/constant/property";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
@@ -81,11 +80,8 @@ export default function SuccessPage() {
   ];
 
   return (
-    <div className="min-h-screen flex bg-[#F5F0E8]">
-      <Sidebar />
-
-      <main className="flex-1 flex flex-col min-w-0">
-        <Navbar />
+    <main className="min-h-screen flex flex-col min-w-0 bg-[#F5F0E8]">
+      <Navbar />
 
         <div className="flex-1 flex items-start justify-center px-4 sm:px-6 py-10 sm:py-14">
           <div className="w-full max-w-[420px] flex flex-col items-center gap-5">
@@ -167,7 +163,6 @@ export default function SuccessPage() {
 
           </div>
         </div>
-      </main>
-    </div>
+    </main>
   );
 }

@@ -2,12 +2,9 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
-import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import {
-  Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
-  Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
+  Heart, Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
   BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles,
 } from "lucide-react";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
@@ -879,17 +876,6 @@ function FiltersPanel({
   );
 }
 
-/* ─────────────── Sidebar nav items ─────────────── */
-const navItems = [
-  { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
-  { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
-  { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
-  { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
-  { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-  { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
-  { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
-];
-
 const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
 
 /* ─────────────── Search page content (uses useSearchParams, must be wrapped in Suspense) ─────────────── */
@@ -900,7 +886,6 @@ function SearchPageContent() {
 
   const [activeFilter, setActiveFilter] = useState("Top rated");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [activeNav, setActiveNav] = useState("Home");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   /* ── Keep the input in sync if the URL's ?q= changes (e.g. searching again from the Navbar) ── */
@@ -955,11 +940,6 @@ function SearchPageContent() {
         .filter-pill-btn:hover {
           border-color: #1B2A41 !important;
           color: #1B2A41 !important;
-        }
-
-        .sidebar-link:hover {
-          background: rgba(197,165,114,0.1) !important;
-          color: #1A1A1A !important;
         }
 
         .search-input:focus {
@@ -1023,136 +1003,6 @@ function SearchPageContent() {
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
-        {/* ══════════════ SIDEBAR ══════════════ */}
-        <aside
-          style={{
-            position: "fixed",
-            left: 0,
-            top: 0,
-            height: "100vh",
-            width: 260,
-            background: "white",
-            display: "flex",
-            flexDirection: "column",
-            zIndex: 40,
-            borderRight: "1px solid #F0EDE8",
-          }}
-        >
-          {/* Logo */}
-          <div style={{ padding: "22px 24px 16px", display: "flex", alignItems: "center", gap: 10 }}>
-            <Image src={sahelyLogo} alt="Sahely" width={32} height={32} style={{ objectFit: "contain" }} />
-            <span
-              style={{
-                fontSize: 15,
-                fontWeight: 800,
-                letterSpacing: "0.22em",
-                textTransform: "uppercase",
-                color: "#C5A572",
-              }}
-            >
-              Sahely
-            </span>
-          </div>
-
-          {/* Welcome card */}
-          <div
-            style={{
-              margin: "0 14px 18px",
-              background: "linear-gradient(135deg, #1B2A41 0%, #243652 100%)",
-              borderRadius: 16,
-              padding: "18px 18px 16px",
-            }}
-          >
-            <p
-              style={{
-                color: "#C5A572",
-                fontSize: 9,
-                fontWeight: 800,
-                marginBottom: 6,
-                letterSpacing: "0.18em",
-                textTransform: "uppercase",
-              }}
-            >
-              TODAY
-            </p>
-            <p style={{ color: "white", fontSize: 16, fontWeight: 700, lineHeight: 1.35, marginBottom: 8 }}>
-              Welcome back,
-              <br />
-              toka
-            </p>
-            <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 10.5, lineHeight: 1.6 }}>
-              &ldquo;Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.&rdquo;
-            </p>
-          </div>
-
-          {/* Nav */}
-          <nav
-            style={{
-              flex: 1,
-              padding: "0 12px",
-              overflowY: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-            }}
-          >
-            {navItems.map((item) => {
-              const isActive = item.label === activeNav;
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setActiveNav(item.label)}
-                  className="sidebar-link"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "10px 14px",
-                    borderRadius: 12,
-                    textDecoration: "none",
-                    fontWeight: isActive ? 700 : 500,
-                    fontSize: 13.5,
-                    color: isActive ? "white" : "#5E6470",
-                    background: isActive ? "#1B2A41" : "transparent",
-                    transition: "all 0.15s",
-                  }}
-                >
-                  <span style={{ color: isActive ? "#C5A572" : "#5E6470", display: "flex" }}>
-                    {item.icon}
-                  </span>
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Logout */}
-          <div style={{ padding: "10px 12px 22px" }}>
-            <button
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                padding: "11px 16px",
-                borderRadius: 12,
-                background: "#F5F3EF",
-                color: "#374151",
-                border: "none",
-                cursor: "pointer",
-                fontSize: 13.5,
-                fontWeight: 600,
-                fontFamily: "inherit",
-                transition: "background 0.15s",
-              }}
-            >
-              <LogOut style={{ width: 18, height: 18, color: "#6B7280" }} />
-              Logout
-            </button>
-          </div>
-        </aside>
-
         {/* ══════════════ FILTERS (inline, not an overlay) ══════════════ */}
         <FiltersPanel
           open={filtersOpen}
@@ -1163,7 +1013,7 @@ function SearchPageContent() {
         {/* ══════════════ MAIN ══════════════ */}
         <main
           style={{
-            marginLeft: 260 + (filtersOpen ? 380 : 0),
+            marginLeft: filtersOpen ? 380 : 0,
             flex: 1,
             display: "flex",
             flexDirection: "column",

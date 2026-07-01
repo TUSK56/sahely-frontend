@@ -16,17 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem } from "@/src/lib/wishlistStore";
-
-const colors = {
-  primary: "#1B2A41",
-  accent: "#C5A572",
-  bg: "#F4EBE1",
-  surface: "#FFFFFF",
-  text: "#1A1A1A",
-  secondary: "#5E6470",
-};
 
 const properties: WishlistItem[] = [
   {
@@ -177,19 +167,15 @@ export default function HomePage() {
   const [guests, setGuests] = useState("");
 
   return (
-    <div className="min-h-screen flex premium-dashboard" style={{ background: colors.bg }}>
+    <main className="min-h-screen flex flex-col premium-dashboard bg-[#F4EBE1]">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-        
+
         .premium-dashboard {
           font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
       `}</style>
-      {/* Sidebar */}
-      <Sidebar />
-      {/* ── Main ── */}
-      <main className="ml-[260px] flex-1 flex flex-col bg-[#F4EBE1]">
-        {/* Top Navbar */}
+      {/* Top Navbar */}
         <Navbar bgColor="bg-[#F4EBE1]" />
 
         {/* Hero Section */}
@@ -508,7 +494,6 @@ export default function HomePage() {
             </p>
           </div>
         </div>
-      </main>
-    </div>
+    </main>
   );
 }

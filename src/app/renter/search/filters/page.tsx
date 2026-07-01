@@ -1,24 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import {
-  Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, LogOut,
-  Star, MapPin, Search, Settings, ChevronDown, Plus, Minus, Home, BedDouble
+  Heart, Star, MapPin, Search, Settings, ChevronDown, Plus, Minus, Home, BedDouble
 } from "lucide-react";
-
-/* ─────────────── Sidebar nav items ─────────────── */
-const navItems = [
-  { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
-  { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
-  { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
-  { icon: <Wrench className="w-5 h-5" />, label: "Services", href: "/renter/services" },
-  { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-  { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
-  { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
-];
 
 const AMENITIES = ["Pool", "WiFi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Garden"];
 
@@ -99,8 +84,6 @@ const previewProperties = [
 ];
 
 export default function FiltersPage() {
-  const [activeNav] = useState("Home");
-
   /* Filter state */
   const [bedrooms, setBedrooms] = useState("1");
   const [adults, setAdults] = useState(2);
@@ -165,80 +148,8 @@ export default function FiltersPage() {
           background: "#FAFAF8",
         }}
       >
-        {/* ══════════════ SIDEBAR ══════════════ */}
-        <aside
-          style={{
-            position: "fixed",
-            left: 0,
-            top: 0,
-            height: "100vh",
-            width: 260,
-            background: "white",
-            display: "flex",
-            flexDirection: "column",
-            zIndex: 40,
-            boxShadow: "1px 0 10px rgba(0,0,0,0.02)",
-          }}
-        >
-          {/* Logo */}
-          <div style={{ padding: "26px 28px 24px", display: "flex", alignItems: "center", gap: 10 }}>
-            <Image src={sahelyLogo} alt="Sahely" width={32} height={32} style={{ objectFit: "contain" }} />
-            <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: "0.22em", textTransform: "uppercase", color: "#C5A572" }}>
-              Sahely
-            </span>
-          </div>
-
-          {/* Welcome card */}
-          <div style={{ margin: "0 18px 24px", background: "#1B2A41", borderRadius: 16, padding: "20px 20px 18px" }}>
-            <p style={{ color: "#C5A572", fontSize: 9, fontWeight: 800, marginBottom: 6, letterSpacing: "0.18em", textTransform: "uppercase" }}>TODAY</p>
-            <p style={{ color: "white", fontSize: 16, fontWeight: 700, lineHeight: 1.35, marginBottom: 8 }}>
-              Welcome back,<br />toka
-            </p>
-            <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 10.5, lineHeight: 1.6 }}>
-              &ldquo;Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.&rdquo;
-            </p>
-          </div>
-
-          {/* Nav */}
-          <nav style={{ flex: 1, padding: "0 18px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
-            {navItems.map((item) => {
-              const isActive = item.label === activeNav;
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className="sidebar-link"
-                  style={{
-                    display: "flex", alignItems: "center", gap: 14, padding: "12px 16px",
-                    borderRadius: 12, textDecoration: "none",
-                    fontWeight: isActive ? 700 : 600, fontSize: 13.5,
-                    color: isActive ? "#1A1A1A" : "#6B7280",
-                    background: "transparent",
-                    transition: "all 0.15s",
-                  }}
-                >
-                  <span style={{ color: isActive ? "#1A1A1A" : "#9CA3AF", display: "flex" }}>{item.icon}</span>
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Logout */}
-          <div style={{ padding: "16px 18px 24px" }}>
-            <button style={{
-              width: "100%", display: "flex", alignItems: "center", gap: 10,
-              padding: "12px 18px", borderRadius: 12, background: "#1B2A41",
-              color: "white", border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: 600, fontFamily: "inherit",
-            }}>
-              <LogOut style={{ width: 18, height: 18 }} />
-              Logout
-            </button>
-          </div>
-        </aside>
-
         {/* ══════════════ MAIN ══════════════ */}
-        <main style={{ marginLeft: 260, flex: 1, display: "flex", flexDirection: "column", minHeight: "100vh", padding: "24px 32px", background: "#F4EBE1" }}>
+        <main style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: "100vh", padding: "24px 32px", background: "#F4EBE1" }}>
           
           {/* ── TOP BAR ── */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28 }}>
