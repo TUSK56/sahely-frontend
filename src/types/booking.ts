@@ -25,3 +25,13 @@ export interface BookingResponse {
   totalPrice: number;
   currency: string;
 }
+
+export type DoorLockStatus = "locked" | "unlocked";
+
+export interface DoorAccessInfo {
+  propertyId: string;
+  code: string; // keypad passcode, revealed once the guest is in range
+  unlockRadiusKm: number; // proximity threshold that reveals the passcode
+  checkInAt: string; // ISO datetime
+  checkOutAt: string; // ISO datetime — passcode stays valid until checkout
+}

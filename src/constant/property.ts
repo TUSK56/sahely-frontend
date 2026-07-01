@@ -215,6 +215,48 @@ export const MOCK_PROPERTIES: Property[] = [
     maxGuests: 8,
     serviceFee: 450,
   },
+  {
+    id: "villa-azur-hacienda",
+    title: "Villa Azur, Hacienda Bay",
+    type: "Villa",
+    unit: "V-12",
+    floorInfo: "Ground Floor",
+    rating: 4.9,
+    reviewCount: 76,
+    images: [
+      "https://images.unsplash.com/photo-1602343168117-bb8ffe3e2e9f?w=1400&q=80",
+      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&q=80",
+      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800&q=80",
+      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80",
+    ],
+    highlights: [
+      { id: "smartlock", icon: "lock", title: "Smart Lock Enabled", subtitle: "Self check-in anytime after 2 PM" },
+      { id: "pool", icon: "waves", title: "Private Infinity Pool" },
+      { id: "beach", icon: "beach", title: "Direct Beach Access" },
+    ],
+    amenities: [
+      { id: "wifi", label: "WiFi", icon: "wifi" },
+      { id: "pool", label: "Pool", icon: "pool" },
+      { id: "bedrooms", label: "4 Bedrooms", icon: "bed" },
+      { id: "baths", label: "3 Baths", icon: "bath" },
+      { id: "guests", label: "6 Guests", icon: "users" },
+      { id: "villa", label: "Villa", icon: "home" },
+    ],
+    description:
+      "Villa Azur is a beachfront retreat in Hacienda Bay with a private infinity pool overlooking the Mediterranean. Four ensuite bedrooms, a fully equipped kitchen, and direct beach access make it ideal for families and groups seeking a relaxed North Coast escape.",
+    houseRules: [
+      { id: "checkin", label: "Check-in", value: "2:00 PM – 11:00 PM", type: "info" },
+      { id: "checkout", label: "Check-out", value: "By 11:00 AM", type: "info" },
+      { id: "smoking", label: "Smoking", value: "Not allowed", type: "not-allowed" },
+      { id: "pets", label: "Pets", value: "Allowed", type: "allowed" },
+    ],
+    reviews: MOCK_REVIEWS,
+    location: { lat: 30.9270, lng: 28.6480, address: "Hacienda Bay, km 200", city: "North Coast", country: "Egypt" },
+    pricePerNight: 8900,
+    currency: "EGP",
+    maxGuests: 6,
+    serviceFee: 400,
+  },
 ];
 
 // Keep the single export for any legacy references

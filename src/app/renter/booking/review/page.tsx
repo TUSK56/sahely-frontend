@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { MapPin, CheckCircle2, Sparkles, Plus } from "lucide-react";
+import Navbar from "@/src/components/shared/Navbar";
+import { RatingStars } from "@/src/components/ui/RatingStars";
+
+const PROPERTY = {
+  name: "Lagoon Retreat",
+  location: "North Coast, Egypt",
+  image:
+    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
+};
+
+export default function WriteReviewPage() {
+  const router = useRouter();
+  const [rating, setRating] = useState(4);
+  const [review, setReview] = useState("");
+  const [photos, setPhotos] = useState<string[]>([
+    "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=200&q=80",
+  ]);
+
+  const handleAddPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotos((prev) => [...prev, URL.createObjectURL(file)]);
+    e.target.value = "";
+  };
+
+  return (
+    <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+      <Navbar />
+
+      <div className="flex-1 flex justify-center px-4 sm:px-6 lg:px-8 pb-10 pt-5">
+        <div className="w-full  flex flex-col gap-5">
+          <h1 className="text-xl font-bold text-center text-[#1A1A1A]">
+            Write a Review
+          </h1>
+
+          {/* Hero image */}
+          <div className="relative w-full rounded-2xl overflow-hidden" style={{ height: 190 }}>
+            <img
+              src={PROPERTY.image}
+              alt={PROPERTY.name}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/85 via-[#1B2A41]/10 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 px-5 py-4">
+              <h2 className="text-white font-bold text-xl leading-tight drop-shadow">
+                {PROPERTY.name}
+              </h2>
+              <p className="text-white/70 text-sm mt-0.5">{PROPERTY.location}</p>
+            </div>
+          </div>
+
+          {/* Property info */}
+          <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 flex flex-col items-center text-center gap-2">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-[#1A1A1A]">
+              <MapPin className="w-3.5 h-3.5 text-[#C9A04A]" />
+              {PROPERTY.location}
+            </div>
+            <div className="flex items-center gap-1.5 text-sm text-[#5E6470]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+              Verified Property Managed by Sahely
+            </div>
+            <p className="text-xs text-gray-500 italic mt-1 max-w-md leading-relaxed">
+              Your feedback matters! We personalize future recommendations.
+              Automatic reviews from verified guests build the reputation of
+              the Sahely community.
+            </p>
+          </div>
+
+          {/* Reward banner */}
+          <div className="rounded-2xl bg-[#1B2A41] px-5 py-4 flex items-center gap-3">
+            <Sparkles className="w-5 h-5 text-[#C9A04A] shrink-0" />
+            <div>
+              <p className="text-sm font-bold text-white">+5 Stars Reward</p>
+              <p className="text-xs text-white/60 mt-0.5 max-w-sm">
+                Submit your review and earn +5 in loyalty points instantly.
+              </p>
+            </div>
+          </div>
+
+          {/* Review form */}
+          <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-6 flex flex-col gap-5">
+            <div className="flex flex-col items-center text-center gap-1">
+              <h3 className="text-lg font-bold text-[#1A1A1A]">How was your stay?</h3>
+              <p className="text-sm text-[#5E6470]">
+                Rate your experience at {PROPERTY.name}
+              </p>
+              <RatingStars interactive rating={rating} onRate={setRating} size={30} className="mt-2" />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-semibold text-[#1A1A1A]">Your review</label>
+              <textarea
+                value={review}
+                onChange={(e) => setReview(e.target.value)}
+                placeholder="Tell others about the property, cleanliness, check-in process, and how your amenities felt..."
+                className="w-full min-h-[100px] resize-none rounded-xl border border-[#EDEBE6] p-3 text-sm text-[#1A1A1A] placeholder-[#9CA3AF] outline-none transition-colors focus:border-[#1B2A41]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-[#1A1A1A]">Add photos</label>
+                <span className="text-xs font-semibold text-[#C9A04A]">+5 for photo bonus</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {photos.map((photo, i) => (
+                  <div
+                    key={i}
+                    className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#EDEBE6]"
+                  >
+                    <img src={photo} alt="" className="h-full w-full object-cover" />
+                  </div>
+                ))}
+                <label className="flex w-16 h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-dashed border-[#EDEBE6] text-[#9CA3AF] transition-colors hover:border-[#1B2A41] hover:text-[#1B2A41]">
+                  <Plus className="w-4 h-4" />
+                  <span className="text-[10px] font-medium">Photo</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleAddPhoto} />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 mt-1">
+              <button
+                className="flex items-center justify-center gap-2 rounded-lg bg-[#1B2A41] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#243652] cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[#C9A04A]" />
+                Submit Review &amp; earn +5
+              </button>
+              <button
+                onClick={() => router.back()}
+                className="px-6 py-3 text-sm font-semibold text-[#5E6470] transition-colors hover:text-[#1A1A1A] cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
