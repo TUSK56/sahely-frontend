@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
 import { requestPasswordReset } from "@/src/lib/api/password-reset";
@@ -37,7 +37,7 @@ function SahelyLogo({ className = "", color = colors.text.inverse }: { className
   );
 }
 
-export default function VerifyCodePage() {
+function VerifyCodePageContent() {
   const [code, setCode] = useState<string[]>(["", "", "", "", "", ""]);
   const [timer, setTimer] = useState(53);
   const [error, setError] = useState<string | null>(null);
@@ -310,5 +310,17 @@ export default function VerifyCodePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function VerifyCodePage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAF8]">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1B2A41]" />
+      </div>
+    }>
+      <VerifyCodePageContent />
+    </Suspense>
   );
 }

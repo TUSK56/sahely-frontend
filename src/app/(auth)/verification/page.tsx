@@ -143,7 +143,7 @@ export default function verification() {
       {/* ── LEFT HERO ── */}
       <div className="relative hidden lg:flex lg:w-1/2 flex-col overflow-hidden">
         <div className="absolute " />
-        <Image src={verImg} fill priority className="object-cover"/>
+        <Image src={verImg} fill priority className="object-cover" alt="Verification hero background"/>
         <div className="absolute inset-0 bg-[linear-gradient(0deg,_#0F1E2D_5%,_rgba(15,30,45,0.4)_80%,_rgba(15,30,45,0)_100%)]" />
 
         {/* Logo top-left */}

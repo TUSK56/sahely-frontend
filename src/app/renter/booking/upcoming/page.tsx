@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Sidebar from "@/src/components/layout/sidebar/Sidebar";
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   MapPin,

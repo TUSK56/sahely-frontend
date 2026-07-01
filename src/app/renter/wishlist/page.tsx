@@ -15,18 +15,57 @@ import {
   Send,
   Sparkles,
   ChevronLeft,
+  X,
+  Users,
+  Link2,
+  Check,
+  Upload,
+  MoreHorizontal,
 } from "lucide-react";
+import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 import {
   getWishlist,
   removeFromWishlist,
   WishlistItem,
 } from "@/src/lib/wishlistStore";
+import CompareCollection from "./CompareCollection";
+
+const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
+  <svg
+    viewBox="0 0 48 40"
+    className={className}
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <circle cx="38" cy="6" r="4" fill={accentColor} />
+    <path
+      d="M2 20 L16 4 L30 20"
+      stroke={color}
+      strokeWidth="4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+    <path
+      d="M2 30 C7 26, 12 34, 17 30 C22 26, 27 34, 32 30 C37 26, 42 34, 46 30"
+      stroke={color}
+      strokeWidth="3"
+      strokeLinecap="round"
+      fill="none"
+    />
+  </svg>
+);
 
 export default function WishlistPage() {
   const router = useRouter();
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [removingId, setRemovingId] = useState<string | number | null>(null);
-  
+
+  // Card Selection & Compare State
+  const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   // Interactive Chat State
   const [chatOpen, setChatOpen] = useState(false);
   const [newMessageText, setNewMessageText] = useState("");
@@ -45,8 +84,43 @@ export default function WishlistPage() {
     }
   ]);
 
-  // Interactive Compare State
   const [compareOpen, setCompareOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleToggleSelect = (id: string | number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleCompareClick = () => {
+    if (selectedIds.size < 2) {
+      setToastMessage("Please select at least 2 properties to compare.");
+      setTimeout(() => setToastMessage(null), 3000);
+      return;
+    }
+    setCompareOpen(true);
+  };
+
+  const shareUrl = "https://sahely.app/c/beach-trip-2026";
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard failed silently
+    }
+  };
+
   const [newCommentText, setNewCommentText] = useState("");
   const [compareComments, setCompareComments] = useState([
     {
@@ -142,10 +216,10 @@ export default function WishlistPage() {
             <div className="space-y-4 mb-8">
               <div className="space-y-2">
                 <h1 className="serif-title text-[38px] font-semibold text-[#1B2A41] leading-tight transition-all duration-300">
-                  {chatOpen || compareOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
+                  {chatOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
                 </h1>
                 <p className="text-[#5E6470] text-[14px]">
-                  {chatOpen || compareOpen 
+                  {chatOpen 
                     ? "Curated collection for: You, Omar, Nour, and Sara" 
                     : "Manage your saved Mediterranean retreats and seasonal collections."}
                 </p>
@@ -153,7 +227,7 @@ export default function WishlistPage() {
               
               <div className="flex items-center gap-3 pt-1">
                 <button 
-                  onClick={() => { setChatOpen(!chatOpen); setCompareOpen(false); }}
+                  onClick={() => setChatOpen(!chatOpen)}
                   className={`flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
                     chatOpen
                       ? "bg-[#1B2A41] text-white border-[#1B2A41]"
@@ -163,154 +237,27 @@ export default function WishlistPage() {
                   <MessageSquare className="w-4 h-4 shrink-0" />
                   Chat
                 </button>
-                <button className="flex items-center gap-2 px-5 py-2 bg-white border border-[#1B2A41] text-[#1B2A41] rounded-full text-[13px] font-semibold hover:bg-gray-50 transition-colors shadow-sm cursor-pointer">
+                <button 
+                  onClick={() => setShareOpen(true)}
+                  className="flex items-center gap-2 px-5 py-2 bg-white border border-[#1B2A41] text-[#1B2A41] rounded-full text-[13px] font-semibold hover:bg-gray-50 transition-colors shadow-sm cursor-pointer"
+                >
                   <Share2 className="w-4 h-4 text-[#1B2A41]" />
                   Share Collection
                 </button>
                 <button 
-                  onClick={() => { setCompareOpen(!compareOpen); setChatOpen(false); }}
+                  onClick={handleCompareClick}
                   className={`px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
-                    compareOpen
+                    selectedIds.size >= 2
                       ? "bg-[#1B2A41] text-white border-[#1B2A41]"
                       : "bg-white border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50"
                   }`}
                 >
-                  Compare
+                  Compare {selectedIds.size > 0 && `(${selectedIds.size})`}
                 </button>
               </div>
             </div>
 
-            {compareOpen ? (
-              <div className="animate-fade-in space-y-6">
-                {items.length === 0 ? (
-                  <div className="bg-white rounded-[24px] p-8 text-center text-[#5E6470] border border-[#1B2A41]/5">
-                    Add properties to your wishlist to compare them.
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-6">
-                      <div className="flex flex-col group shadow-sm hover:shadow-md transition-shadow rounded-[24px]">
-                        <div className="relative h-[240px] rounded-t-[24px] overflow-hidden shrink-0">
-                          <img
-                            src={items[0]?.image || "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80"}
-                            alt={items[0]?.title || "Property"}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/90 via-[#1B2A41]/10 to-transparent pointer-events-none" />
-                          <div className="absolute bottom-5 left-6 right-6">
-                            <h3 className="font-bold text-white text-[24px] leading-tight mb-1">
-                              {items[0]?.title || "Property"}
-                            </h3>
-                            <div className="text-[#C5A572] font-semibold text-[15px]">
-                              EGP {(items[0]?.price || 0).toLocaleString()} <span className="text-[12px] font-medium text-white/80">/ night</span>
-                            </div>
-                          </div>
-                        </div>
-                        <button className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white text-[13px] font-bold py-4.5 rounded-b-[24px] uppercase tracking-wider transition-colors cursor-pointer border-t border-[#1B2A41]">
-                          BOOK {items[0]?.title?.split(" ")[0]?.toUpperCase() || "PROPERTY"}
-                        </button>
-                      </div>
-                      
-                      {items.length > 1 ? (
-                        <div className="flex flex-col group shadow-sm hover:shadow-md transition-shadow rounded-[24px]">
-                          <div className="relative h-[240px] rounded-t-[24px] overflow-hidden shrink-0">
-                            <img
-                              src={items[1]?.image || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"}
-                              alt={items[1]?.title || "Property"}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/90 via-[#1B2A41]/10 to-transparent pointer-events-none" />
-                            <div className="absolute bottom-5 left-6 right-6">
-                              <h3 className="font-bold text-white text-[24px] leading-tight mb-1">
-                                {items[1]?.title || "Property"}
-                              </h3>
-                              <div className="text-[#C5A572] font-semibold text-[15px]">
-                                EGP {(items[1]?.price || 0).toLocaleString()} <span className="text-[12px] font-medium text-white/80">/ night</span>
-                              </div>
-                            </div>
-                          </div>
-                          <button className="w-full bg-[#C5A572] hover:bg-[#b59562] text-[#1B2A41] text-[13px] font-extrabold py-4.5 rounded-b-[24px] uppercase tracking-wider transition-colors cursor-pointer border-t border-[#C5A572]">
-                            BOOK {items[1]?.title?.split(" ")[0]?.toUpperCase() || "PROPERTY"}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col group border-2 border-dashed border-[#1B2A41]/20 rounded-[24px] items-center justify-center text-[#5E6470]">
-                          <p>Add another property to compare</p>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="bg-[#FAF7F2] rounded-2xl overflow-hidden shadow-sm">
-                      <table className="w-full text-left text-[14px] border-collapse">
-                        <thead>
-                          <tr className="bg-[#1B2A41] text-white text-[12px] uppercase tracking-widest">
-                            <th className="py-5 px-6 font-semibold w-[20%]">FEATURE</th>
-                            <th className="py-5 px-6 font-semibold w-[40%] uppercase">{items[0]?.title || "Property 1"}</th>
-                            <th className="py-5 px-6 font-semibold w-[40%] uppercase">{items.length > 1 ? items[1].title : "Property 2"}</th>
-                          </tr>
-                        </thead>
-                        <tbody className="text-[#1B2A41] font-medium">
-                          <tr className="border-b border-[#EBEBEB] bg-[#FDFBF7] hover:bg-white transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Location</td>
-                            <td className="py-5 px-6">{items[0]?.location || "-"}</td>
-                            <td className="py-5 px-6">{items[1]?.location || "-"}</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#F5EFE6] hover:bg-[#FDFBF7] transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Type</td>
-                            <td className="py-5 px-6">{items[0]?.category?.includes("Villa") ? "Villa" : (items[0]?.category || "Villa")}</td>
-                            <td className="py-5 px-6">{items[1]?.category?.includes("Loft") ? "Loft" : "Chalet"}</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#FDFBF7] hover:bg-white transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Rating</td>
-                            <td className="py-5 px-6 flex items-center gap-1.5 text-[#C5A572]">
-                              {items[0] && <Star className="w-4 h-4 fill-[#C5A572]" />} {items[0]?.rating?.toFixed(1) || "-"}
-                            </td>
-                            <td className="py-5 px-6 flex items-center gap-1.5">
-                              {items[1] && <Star className="w-4 h-4 fill-current" />} {items[1]?.rating?.toFixed(1) || "-"}
-                            </td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#F5EFE6] hover:bg-[#FDFBF7] transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Bedrooms</td>
-                            <td className="py-5 px-6 text-[#C5A572]">{items[0]?.beds ? `${items[0].beds} bdr · ${items[0].beds + 2} beds` : "-"}</td>
-                            <td className="py-5 px-6">{items[1]?.beds ? `${items[1].beds} bdr · ${items[1].beds + 2} beds` : "-"}</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#FDFBF7] hover:bg-white transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Bathrooms</td>
-                            <td className="py-5 px-6">{items[0]?.baths || "-"}</td>
-                            <td className="py-5 px-6">{items[1]?.baths || "-"}</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#F5EFE6] hover:bg-[#FDFBF7] transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">View</td>
-                            <td className="py-5 px-6 text-[#C5A572]">Sea view</td>
-                            <td className="py-5 px-6">Dune view</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#FDFBF7] hover:bg-white transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Beach</td>
-                            <td className="py-5 px-6 font-bold text-[#1B2A41]">Marina Beach</td>
-                            <td className="py-5 px-6">Lagoon Beach</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#F5EFE6] hover:bg-[#FDFBF7] transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Beach access</td>
-                            <td className="py-5 px-6 text-green-600">Free</td>
-                            <td className="py-5 px-6">EGP 150 / day</td>
-                          </tr>
-                          <tr className="border-b border-[#EBEBEB] bg-[#FDFBF7] hover:bg-white transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470]">Pool</td>
-                            <td className="py-5 px-6 text-green-600">{items[0]?.pool ? "✓" : "×"}</td>
-                            <td className="py-5 px-6 text-gray-400">{items[1]?.pool ? "✓" : "×"}</td>
-                          </tr>
-                          <tr className="bg-[#F5EFE6] hover:bg-[#FDFBF7] transition-colors">
-                            <td className="py-5 px-6 text-[#5E6470] rounded-bl-2xl">To beach</td>
-                            <td className="py-5 px-6 text-[#C5A572]">3 min</td>
-                            <td className="py-5 px-6 rounded-br-2xl">7 min</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : chatOpen ? (
+            {chatOpen ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
                 
                 <div className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group">
@@ -504,8 +451,26 @@ export default function WishlistPage() {
                               <span>{item.rating.toFixed(1)}</span>
                             </div>
 
+                            {/* Checkbox selector */}
                             <button
-                              onClick={() => handleRemove(item.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSelect(item.id);
+                              }}
+                              className={`absolute top-3 left-3 w-8.5 h-8.5 rounded-full flex items-center justify-center shadow-md border-2 transition-all duration-200 cursor-pointer z-10 ${
+                                selectedIds.has(item.id)
+                                  ? "bg-[#1B2A41] border-[#1B2A41] text-[#C5A572]"
+                                  : "bg-white/80 backdrop-blur-sm border-white text-transparent hover:bg-white hover:border-[#1B2A41]/35 hover:text-gray-400"
+                              }`}
+                            >
+                              <Check className="w-4.5 h-4.5 stroke-[3]" />
+                            </button>
+
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemove(item.id);
+                              }}
                               className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
                             >
                               <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
@@ -613,13 +578,13 @@ export default function WishlistPage() {
         {/* ─────────────── COLLABORATIVE CHAT PANEL (RIGHT SIDEBAR) ─────────────── */}
           <div 
             className={`w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
-              (chatOpen || compareOpen) ? "mr-0 opacity-100" : "-mr-[400px] opacity-0 pointer-events-none"
+              chatOpen ? "mr-0 opacity-100" : "-mr-[400px] opacity-0 pointer-events-none"
             }`}
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button 
-                  onClick={() => { setChatOpen(false); setCompareOpen(false); }}
+                  onClick={() => setChatOpen(false)}
                   className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5 text-[#C5A572]" />
@@ -774,6 +739,147 @@ export default function WishlistPage() {
           </div>
 
       </main>
+
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center animate-fade-in"
+          style={{
+            backgroundColor: "rgba(26, 28, 29, 0.17)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)"
+          }}
+          onClick={() => setShareOpen(false)}
+        >
+          <div
+            className="bg-white rounded-[28px] w-[370px] p-6 shadow-[0_12px_40px_rgba(0,0,0,0.06)] border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#1B2A41] flex items-center justify-center shrink-0 shadow-sm">
+                  <SahelyLogo className="w-5.5 h-[18px]" color="#FFFFFF" accentColor="#C5A572" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight">
+                    Beach Trip 2026
+                  </h3>
+                  <p className="text-[#5E6470] text-[11px] font-semibold mt-0.5">
+                    5 places • shareable link
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShareOpen(false)}
+                className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer shrink-0 mt-0.5"
+              >
+                <X className="w-4.5 h-4.5 text-[#5E6470]" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#FAF7F2] border border-gray-100 rounded-2xl px-4 py-3 mb-5">
+              <Link2 className="w-4 h-4 text-[#5E6470] shrink-0" />
+              <span className="flex-1 text-[11.5px] text-[#5E6470] truncate font-medium">
+                {shareUrl}
+              </span>
+              <button
+                onClick={handleCopyLink}
+                className="text-[11.5px] font-bold text-[#1B2A41] hover:text-[#C5A572] transition-colors shrink-0 cursor-pointer flex items-center gap-1"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    Copied
+                  </>
+                ) : (
+                  "Copy"
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2 mb-5.5 px-0.5">
+              <div className="flex flex-col items-center gap-1.5">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareUrl)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-12 h-12 rounded-full bg-[#25D366] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shadow-sm shrink-0"
+                >
+                  <FaWhatsapp className="w-[22px] h-[22px] text-white" />
+                </a>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  Whatsapp
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#F77737] via-[#E1306C] to-[#833AB4] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shadow-sm shrink-0"
+                >
+                  <FaInstagram className="w-[20px] h-[20px] text-white" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  Instagram
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-[#1B2A41] flex items-center justify-center hover:bg-[#243652] transition-colors cursor-pointer shadow-sm shrink-0"
+                >
+                  <Upload className="w-[20px] h-[20px] text-white" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal whitespace-nowrap">
+                  Telegram/Send
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-[#F0F2F5] hover:bg-[#E4E6EB] flex items-center justify-center transition-colors cursor-pointer shadow-sm shrink-0"
+                >
+                  <MoreHorizontal className="w-[20px] h-[20px] text-[#5E6470]" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  More
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-[#FFF9EC] border border-[#FFF3D6]/35 rounded-[18px] pl-4 pr-3 py-2.5 mb-5.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6)]">
+              <span className="text-[#1B2A41] text-[11px] font-bold">
+                Invite friends to add & vote on places
+              </span>
+              <button className="bg-[#C5A572] hover:bg-[#B39362] text-white text-[11px] font-extrabold px-3.5 py-1.5 rounded-full transition-colors cursor-pointer shadow-sm">
+                Invite
+              </button>
+            </div>
+
+            <button
+              onClick={() => setShareOpen(false)}
+              className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white font-bold py-3.5 rounded-2xl text-[13.5px] transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {compareOpen && (
+        <CompareCollection
+          properties={items.filter((item) => selectedIds.has(item.id))}
+          collectionName={activeCategory}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#1B2A41] text-[#C5A572] border border-[#C5A572]/30 px-6 py-3.5 rounded-2xl shadow-xl flex items-center gap-2 animate-fade-in">
+          <span className="font-bold text-[13px]">{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }
