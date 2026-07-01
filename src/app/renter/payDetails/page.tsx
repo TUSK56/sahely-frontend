@@ -3,10 +3,7 @@
 import { useState, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-<<<<<<< HEAD
-=======
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
->>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
+
 import Navbar from "@/src/components/shared/Navbar";
 import { OrderSummary } from "./components/OrderSummary";
 import { useBooking } from "@/src/features/hooks/useBooking";

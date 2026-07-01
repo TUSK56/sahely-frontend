@@ -28,6 +28,7 @@ import {
   WishlistItem,
 } from "@/src/lib/wishlistStore";
 import CompareCollection from "./CompareCollection";
+import Sidebar from "@/src/components/layout/sidebar/sidebar";
 
 const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
   <svg
@@ -191,7 +192,7 @@ export default function WishlistPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-row premium-dashboard bg-[#F4EBE1] overflow-hidden h-screen">
+    <div className="min-h-screen flex flex-row premium-dashboard bg-[#F4EBE1] overflow-hidden h-screen">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
 
@@ -202,13 +203,11 @@ export default function WishlistPage() {
           font-family: 'Playfair Display', 'Georgia', serif;
         }
       `}</style>
-<<<<<<< HEAD
-=======
+
       
       <Sidebar />
 
       <main className="flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
->>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
         
         <div className="flex-1 flex flex-col overflow-hidden h-full">
           <Navbar bgColor="bg-[#F4EBE1]" />
@@ -740,10 +739,8 @@ export default function WishlistPage() {
 
           </div>
 
-<<<<<<< HEAD
     </main>
-=======
-      </main>
+
 
       {shareOpen && (
         <div
@@ -886,6 +883,5 @@ export default function WishlistPage() {
         </div>
       )}
     </div>
->>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
   );
 }

@@ -175,15 +175,6 @@ export default function HomePage() {
           font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
       `}</style>
-<<<<<<< HEAD
-      {/* Top Navbar */}
-=======
-      {/* Sidebar */}
-      <Sidebar />
-      {/* ── Main ── */}
-      <main className="flex-1 flex flex-col bg-[#F4EBE1]">
-        {/* Top Navbar */}
->>>>>>> cf21964c147f6563e6fa544224f6d5c4bfa994be
         <Navbar bgColor="bg-[#F4EBE1]" />
 
         {/* Hero Section */}
