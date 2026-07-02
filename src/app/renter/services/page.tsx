@@ -1,5 +1,10 @@
 "use client";
-
+<style>{`
+  @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@600&display=swap');
+  .premium-dashboard {
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+`}</style>
 import React, { useState } from "react";
 import {
   X,
@@ -180,7 +185,7 @@ export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("ALL SERVICES");
 
   return (
-    <main className="min-h-screen flex flex-col premium-dashboard bg-[#FAF9F6]">
+    <main className="min-h-screen flex flex-col premium-dashboard bg-[rgb(245,240,232)]">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .premium-dashboard {
@@ -193,8 +198,8 @@ export default function ServicesPage() {
       <div className="flex-1 px-8 lg:px-10 pt-2 pb-16">
         {/* Promotional Banner */}
         {showBanner && (
-          <div className="bg-[#FAF4E8] rounded-2xl px-6 py-3.5 mb-8 flex items-center justify-between gap-4">
-            <div className="flex-1 flex items-center justify-center gap-2.5">
+         <div className="bg-[rgb(236,227,210)] rounded-2xl px-6 py-3.5 mb-8 flex items-center justify-between ">
+            <div className="flex-1 flex items-center justify-start gap-2.5">
               <Tag className="w-[18px] h-[18px] text-[#C5A572] shrink-0" />
               <span className="text-[#1B2A41] font-semibold text-[13px] tracking-wide">
                 MAWSEM members save 15% on all services —{" "}
@@ -253,9 +258,9 @@ export default function ServicesPage() {
         {/* Concierge & Lifestyle Services */}
         <section>
           <div className="mb-6">
-            <p className="text-[#C5A572] text-sm font-semibold mb-1 tracking-wide">
-              Our Collection
-            </p>
+           <p className="text-[#C5A572] text-2xl mb-1 tracking-wide" style={{ fontFamily: "'Playfair Display', serif", fontWeight: 600 }}>
+  Our Collection
+</p>
             <h2 className="text-[#1B2A41] text-[28px] font-semibold mb-2 tracking-tight">
               Concierge & Lifestyle Services
             </h2>
@@ -274,7 +279,7 @@ export default function ServicesPage() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-5 py-2.5 rounded-full text-[11px] font-bold tracking-wider uppercase transition-colors whitespace-nowrap ${
                   activeTab === tab
-                    ? "bg-[#1B2A41] text-white border border-[#1B2A41]"
+                  ? "bg-[#1B2A41] text-[#C5A572] border border-[#C5A572]"
                     : "bg-white text-[#5E6470] border border-gray-200 hover:bg-gray-50 hover:text-[#1B2A41]"
                 }`}
               >

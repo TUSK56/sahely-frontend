@@ -8,7 +8,7 @@ export default function RenterLayout({
   return (
     <>
       <Sidebar />
-      <div className="lg:ml-[260px] min-h-screen">{children}</div>
+     <div className="ml-[260px] min-h-screen">{children}</div>
     </>
   );
 }
