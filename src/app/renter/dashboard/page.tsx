@@ -162,6 +162,7 @@ function PropertyCard({ property }: { property: WishlistItem }) {
 }
 
 export default function HomePage() {
+  const router = useRouter();
   const [searchLocation, setSearchLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
@@ -243,7 +244,16 @@ export default function HomePage() {
                   className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
                 />
               </div>
-              <button className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans">
+              <button
+                onClick={() => {
+                  const params = new URLSearchParams();
+                  if (searchLocation) params.set("location", searchLocation);
+                  if (dates) params.set("dates", dates);
+                  if (guests) params.set("guests", guests);
+                  router.push(`/renter/search?${params.toString()}`);
+                }}
+                className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans"
+              >
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>
@@ -278,7 +288,10 @@ export default function HomePage() {
                   </p>
                 </div>
               </div>
-              <button className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors">
+            <button
+                onClick={() => router.push("/renter/mawsem")}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+              >
                 <ChevronRight className="w-6 h-6" />
               </button>
             </div>
