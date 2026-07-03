@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";   
+import { useRouter } from "next/navigation";                       
 import { Wallet, Star, CreditCard, Bell, Lock, Globe, DollarSign, LogOut } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import ProfileHeaderCard from "./components/ProfileHeaderCard";
 import MembershipBanner from "./components/MembershipBanner";
 import AccountVerificationCard from "./components/AccountVerificationCard";
 import SettingsListCard from "./components/SettingsListCard";
+import CurrencyModal from "./components/Currency";        {/* ⬅️ الاسم يفضل CurrencyModal، بس الباث زي ما هو عندك */}
 
 const verificationItems = [
   { label: "Email Confirmed", verified: true },
@@ -15,8 +18,20 @@ const verificationItems = [
 ];
 
 const accountItems = [
-  { Icon: Wallet, label: "Wallet & Credit" },
-  { Icon: Star, label: "My Reviews" },
+  {
+    Icon: Wallet,
+    label: "Wallet & Credit",
+    onClick: () => {
+      window.location.href = "/renter/wallet";
+    },
+  },
+  {
+    Icon: Star,
+    label: "My Reviews",
+    onClick: () => {
+      window.location.href = "/renter/profile/reviews";
+    },
+  },
   {
     Icon: CreditCard,
     label: "Payment Methods",
@@ -26,18 +41,34 @@ const accountItems = [
   },
 ];
 
-const preferencesItems = [
-  { Icon: Bell, label: "Notifications", onClick: () => {
-    window.location.href = "/renter/profile/notification";
-  }},
-  { Icon: Lock, label: "Change Password" , onClick: () => {
-    window.location.href = "/renter/profile/ChangePassword";
-  }},
-  { Icon: Globe, label: "Language", value: "English" },
-  { Icon: DollarSign, label: "Currency", value: "EGP" },
-];
-
 export default function ProfilePage() {
+  const router = useRouter();
+  const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
+  const [currency, setCurrency] = useState("EGP");
+
+  const preferencesItems = [                                          // ⬅️ اتنقل جوه هنا
+    { Icon: Bell, label: "Notifications", onClick: () => {
+      window.location.href = "/renter/profile/notification";
+    }},
+    { Icon: Lock, label: "Change Password" , onClick: () => {
+      window.location.href = "/renter/profile/ChangePassword";
+    }},
+    {
+      Icon: Globe,
+      label: "Language",
+      value: "English",
+      onClick: () => {
+        window.location.href = "/renter/profile/language";
+      },
+    },
+    {
+      Icon: DollarSign,
+      label: "Currency",
+      value: currency,
+      onClick: () => setIsCurrencyModalOpen(true),
+    },
+  ];
+
   return (
     <div className="min-h-screen flex bg-[#F4EBE1]">
       <main className="flex-1 flex flex-col min-w-0">
@@ -51,6 +82,7 @@ export default function ProfilePage() {
               bio={`Beach lover, coffee addict. Turning the coast into your home when you're here.`}
               phone="+20 100 123 4567"
               avatarUrl="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80"
+              onEditProfile={() => router.push("/renter/profile/editbio")} 
             />
 
             <MembershipBanner tier="AL MAWSEM Season Pass"
@@ -72,6 +104,13 @@ export default function ProfilePage() {
           </div>
         </div>
       </main>
+
+      <CurrencyModal                                               
+        isOpen={isCurrencyModalOpen}
+        onClose={() => setIsCurrencyModalOpen(false)}
+        selectedCurrency={currency}
+        onApply={(code: string) => setCurrency(code)}
+      />
     </div>
   );
 }

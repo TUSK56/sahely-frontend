@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";                          // ⬅️ ضيف useEffect
 import { useRouter } from "next/navigation";
 import { Search, Settings } from "lucide-react";
 
@@ -11,6 +11,16 @@ interface NavbarProps {
 export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+
+  useEffect(() => {                                                    // ⬅️ سطر جديد بالكامل
+    const timer = setTimeout(() => {
+      if (query.trim()) {
+        router.push(`/renter/search?q=${encodeURIComponent(query.trim())}`);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query, router]);
 
   const handleSearch = () => {
     if (query.trim()) {

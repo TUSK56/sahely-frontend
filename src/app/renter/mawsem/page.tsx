@@ -25,11 +25,6 @@ import {
 import { FaInstagram } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
 
-/* ------------------------------------------------------------------
-   AL MAWSEM — Loyalty / Levels Page
-   Updated to match the Premium Dashboard Palette & Typography
------------------------------------------------------------------- */
-
 type Level = {
   id: number;
   icon: React.ReactNode;
@@ -48,6 +43,8 @@ type Level = {
 
 type EarnItem = {
   icon: React.ReactNode;
+  iconColor: string;
+  iconBg: string;
   title: string;
   desc: string;
   reward: string;
@@ -59,8 +56,8 @@ const levels: Level[] = [
   {
     id: 1,
     icon: <User className="w-5 h-5" />,
-    iconColor: "text-[#5E6470]",
-    iconBg: "bg-[#F4EBE1]",
+    iconColor: "text-[#3B82F6]",
+    iconBg: "bg-[#DBEAFE]",
     name: "Beach Walker",
     desc: "Standard booking & dashboard",
     stars: 0,
@@ -72,8 +69,8 @@ const levels: Level[] = [
   {
     id: 2,
     icon: <ArrowRight className="w-5 h-5" />,
-    iconColor: "text-[#5E6470]",
-    iconBg: "bg-[#F4EBE1]",
+    iconColor: "text-[#0EA5E9]",
+    iconBg: "bg-[#E0F2FE]",
     name: "Shore Explorer",
     desc: "Late checkout · early check-in",
     stars: 15,
@@ -88,8 +85,8 @@ const levels: Level[] = [
   {
     id: 3,
     icon: <Waves className="w-5 h-5" />,
-    iconColor: "text-[#13B4EB]",
-    iconBg: "bg-white/10",
+    iconColor: "text-white",
+    iconBg: "bg-[#13B4EB]",
     name: "Wave Rider",
     desc: "15% off concierge + priority support",
     stars: 40,
@@ -106,8 +103,8 @@ const levels: Level[] = [
   {
     id: 4,
     icon: <Home className="w-5 h-5" />,
-    iconColor: "text-[#1B2A41]",
-    iconBg: "bg-[#F4EBE1]",
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-[#FEF0DC]",
     name: "Coastal Regular",
     desc: "Welcome basket + 200 EGP credit",
     stars: 80,
@@ -123,8 +120,8 @@ const levels: Level[] = [
   {
     id: 5,
     icon: <Star className="w-5 h-5" />,
-    iconColor: "text-[#1B2A41]",
-    iconBg: "bg-[#F4EBE1]",
+    iconColor: "text-[#9333EA]",
+    iconBg: "bg-[#F3E8FF]",
     name: "Sand VIP",
     desc: "Free cleaning + airport pickup",
     stars: 140,
@@ -140,8 +137,8 @@ const levels: Level[] = [
   {
     id: 6,
     icon: <Building className="w-5 h-5" />,
-    iconColor: "text-[#1B2A41]",
-    iconBg: "bg-[#F4EBE1]",
+    iconColor: "text-[#DC2626]",
+    iconBg: "bg-[#FEE2E2]",
     name: "Elite Coaster",
     desc: "Free concierge + 3 cancel tokens",
     stars: 220,
@@ -176,70 +173,90 @@ const levels: Level[] = [
 
 const earnItems: EarnItem[] = [
   {
-    icon: <ShieldCheck className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <ShieldCheck className="w-5 h-5" />,
+    iconColor: "text-white",
+    iconBg: "bg-[#22C55E]",
     title: "Verify your identity",
     desc: "One-time · ID + live selfie",
     reward: "+5 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <FileText className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <FileText className="w-5 h-5" />,
+    iconColor: "text-[#3B82F6]",
+    iconBg: "bg-[#DBEAFE]",
     title: "Complete first booking",
     desc: "One-time · must check in",
     reward: "+10 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <Users className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <Users className="w-5 h-5" />,
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-[#FEF0DC]",
     title: "Refer a friend who stays",
     desc: "Per friend · must complete a stay",
     reward: "+15 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <ClipboardCheck className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <ClipboardCheck className="w-5 h-5" />,
+    iconColor: "text-[#0D9488]",
+    iconBg: "bg-[#CCFBF1]",
     title: "Complete arrival checklist",
     desc: "Per stay",
     reward: "+5 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <MessageSquare className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <Star className="w-5 h-5" />,
+    iconColor: "text-[#D4A017]",
+    iconBg: "bg-[#FEF3C7]",
     title: "Review with text + photo",
     desc: "Per stay · both required",
     reward: "+5 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <FaInstagram className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <FaInstagram className="w-5 h-5" />,
+    iconColor: "text-[#EC4899]",
+    iconBg: "bg-[#FCE7F3]",
     title: "Share on IG Stories @sahelyeg",
     desc: "Per stay · keep up 24h+",
     reward: "+5 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <Bell className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <Bell className="w-5 h-5" />,
+    iconColor: "text-[#3B82F6]",
+    iconBg: "bg-[#DBEAFE]",
     title: "Book a concierge service",
     desc: "Per service",
     reward: "+3 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <ArrowUp className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <ArrowUp className="w-5 h-5" />,
+    iconColor: "text-[#6B7280]",
+    iconBg: "bg-[#F3F4F6]",
     title: "Stay 3+ nights or book off-peak",
     desc: "Bonus per stay (each)",
     reward: "+5 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <RefreshCcw className="w-5 h-5 text-[#1B2A41]" />,
+    icon: <RefreshCcw className="w-5 h-5" />,
+    iconColor: "text-[#EA580C]",
+    iconBg: "bg-[#FFEDD5]",
     title: "Come back · 2nd / 3rd+ booking",
     desc: "Loyalty bonus",
     reward: "+10-15 ★",
     rewardColor: "text-[#C9A04A]",
   },
   {
-    icon: <Building className="w-5 h-5 text-[#C9A04A]" />,
+    icon: <Building className="w-5 h-5" />,
+    iconColor: "text-[#C9A04A]",
+    iconBg: "bg-white/10",
     title: "Refer an owner who lists",
     desc: "HUGE · ONE-TIME",
     reward: "+50 ★",
@@ -276,15 +293,15 @@ export default function AlMawsemPage() {
 
       <Navbar bgColor="bg-[#F4EBE1]" />
 
-      <div className="max-w-[1100px] mx-auto w-full px-8 pt-8 pb-16">
+      <div className="w-full px-8 pt-8 pb-16">
         {/* Hero: AL MAWSEM card */}
-        <div className="rounded-[2rem] bg-[#121E31] text-white p-8 mb-10 relative overflow-hidden shadow-sm">
+        <div className="rounded-[24px] bg-[#1B2A41] text-white p-8 mb-10 relative overflow-hidden shadow-sm">
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-3 text-[#C9A04A] font-serif text-2xl tracking-[0.15em] uppercase mb-1">
                 AL MAWSEM
               </div>
-              <p className="text-white/60 text-xs font-medium tracking-wide">
+              <p className="text-white/60 text-[14px] font-medium tracking-wide">
                 Season 2026 • Battle Pass
               </p>
             </div>
@@ -293,7 +310,7 @@ export default function AlMawsemPage() {
                 {currentStars}
               </div>
               <div className="text-left">
-                <div className="text-sm font-semibold text-white/90">
+                <div className="text-[14px] font-semibold text-white/90">
                   Sahel Stars
                 </div>
                 <div className="text-[10px] text-white/40 mt-0.5">
@@ -319,7 +336,7 @@ export default function AlMawsemPage() {
             </div>
 
             <div className="flex-1 max-w-md">
-              <div className="flex items-center justify-between text-xs text-white/70 mb-2 font-medium">
+              <div className="flex items-center justify-between text-[13px] text-white/70 mb-2 font-medium">
                 <span>33 ★ to Coastal Regular</span>
                 <span>{nextLevelStars} ★</span>
               </div>
@@ -346,9 +363,9 @@ export default function AlMawsemPage() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
           {/* The 7 Levels */}
           <div>
-            <div className="mb-5">
-              <h3 className="text-xl text-[#121E31] font-bold">The 7 Levels</h3>
-              <p className="text-sm text-[#5E6470] mt-1">
+            <div className="mb-5 space-y-2">
+              <h3 className="text-[20px] text-[#1B2A41] font-bold">The 7 Levels</h3>
+              <p className="text-[14px] text-[#5E6470]">
                 tap a level for perks
               </p>
             </div>
@@ -357,31 +374,31 @@ export default function AlMawsemPage() {
                <div
                   key={lvl.id}
                   onClick={() => setSelectedLevel(lvl)}
-                  className={`flex items-center justify-between rounded-[1.25rem] px-5 py-4 border cursor-pointer ${
+                  className={`flex items-center justify-between rounded-[24px] p-5 border cursor-pointer transition-all duration-300 ${
                     lvl.isCurrent || lvl.isTop
-                      ? "bg-[#121E31] text-white border-transparent shadow-md"
-                      : "bg-white border-[#1B2A41]/10 text-[#121E31] shadow-sm hover:shadow-md transition-shadow"
+                      ? "bg-[#1B2A41] text-white border-transparent shadow-md"
+                      : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
                   }`}
                 >
                   <div className="flex items-center gap-4">
                     <div
-                      className={`flex items-center justify-center w-10 h-10 rounded-full ${
-                        lvl.isCurrent || lvl.isTop ? "bg-white/5" : "bg-[#F4EBE1]"
+                      className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
+                      lvl.isCurrent || lvl.isTop ? "bg-white/5" : lvl.iconBg
                       }`}
                     >
                       <span className={lvl.iconColor}>{lvl.icon}</span>
                     </div>
                     <div>
-                      <div className="text-sm font-bold flex items-center gap-2">
+                      <div className="text-[15px] font-bold flex items-center gap-2 leading-tight">
                         {lvl.id} - {lvl.name}
                         {lvl.isCurrent && (
-                          <span className="text-[9px] bg-[#C9A04A] text-[#121E31] rounded-full px-2 py-0.5 font-bold tracking-wider">
+                          <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
                             YOU
                           </span>
                         )}
                       </div>
                       <div
-                        className={`text-xs mt-0.5 ${
+                        className={`text-[11.5px] mt-1 ${
                           lvl.isCurrent || lvl.isTop
                             ? "text-white/60"
                             : "text-[#5E6470]"
@@ -392,7 +409,7 @@ export default function AlMawsemPage() {
                     </div>
                   </div>
                   <div
-                    className={`text-xs font-bold rounded-full px-3 py-1 ${lvl.starColor} ${lvl.starBg}`}
+                    className={`text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 ${lvl.starColor} ${lvl.starBg}`}
                   >
                     {lvl.stars} ★
                   </div>
@@ -403,11 +420,11 @@ export default function AlMawsemPage() {
 
           {/* How to Earn Stars */}
           <div>
-            <div className="mb-5">
-              <h3 className="text-xl text-[#121E31] font-bold">
+            <div className="mb-5 space-y-2">
+              <h3 className="text-[20px] text-[#1B2A41] font-bold">
                 How to Earn Stars
               </h3>
-              <p className="text-sm text-[#5E6470] mt-1">
+              <p className="text-[14px] text-[#5E6470]">
                 Do more, climb faster. Stars reset every season.
               </p>
             </div>
@@ -415,24 +432,26 @@ export default function AlMawsemPage() {
               {earnItems.map((item, i) => (
                 <div
                   key={i}
-                  className={`flex items-center justify-between rounded-[1.25rem] px-5 py-4 border ${
+                  className={`flex items-center justify-between rounded-[24px] p-5 border transition-all duration-300 ${
                     item.highlight
-                      ? "bg-[#121E31] text-white border-transparent shadow-md"
-                      : "bg-white border-[#1B2A41]/10 text-[#121E31] shadow-sm hover:shadow-md transition-shadow"
+                      ? "bg-[#1B2A41] text-white border-transparent shadow-md"
+                      : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
                   }`}
                 >
                   <div className="flex items-center gap-4">
                     <div
-                      className={`flex items-center justify-center w-10 h-10 rounded-full ${
-                        item.highlight ? "bg-white/5" : "bg-[#F4EBE1]"
+                      className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
+                        item.highlight ? "bg-white/5" : item.iconBg
                       }`}
                     >
-                      {item.icon}
+                      <span className={item.iconColor}>{item.icon}</span>
                     </div>
                     <div>
-                      <div className="text-sm font-bold">{item.title}</div>
+                      <div className="text-[15px] font-bold leading-tight">
+                        {item.title}
+                      </div>
                       <div
-                        className={`text-xs mt-0.5 ${
+                        className={`text-[11.5px] mt-1 ${
                           item.highlight ? "text-white/60" : "text-[#5E6470]"
                         }`}
                       >
@@ -441,7 +460,7 @@ export default function AlMawsemPage() {
                     </div>
                   </div>
                   <div
-                    className={`text-xs font-bold ${
+                    className={`text-[11px] font-bold shrink-0 ${
                       item.highlight ? "text-[#C9A04A]" : item.rewardColor
                     }`}
                   >
@@ -454,21 +473,21 @@ export default function AlMawsemPage() {
         </div>
 
         {/* Referral */}
-        <div className="mt-10 rounded-[2rem] bg-[#121E31] text-white p-8 flex flex-col md:flex-row md:items-center gap-8 justify-between shadow-sm border border-white/5">
+        <div className="mt-10 rounded-[24px] bg-[#1B2A41] text-white p-8 flex flex-col md:flex-row md:items-center gap-8 justify-between shadow-sm border border-white/5">
           <div className="flex-1">
-            <div className="flex items-center gap-2 text-sm text-white/80 font-semibold mb-4">
-              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center border border-white/5">
+            <div className="flex items-center gap-2 text-[14px] text-white/80 font-semibold mb-4">
+              <div className="w-8.5 h-8.5 rounded-full bg-white/10 flex items-center justify-center border border-white/5 shrink-0">
                 <Copy className="w-4 h-4 text-[#C9A04A]" />
               </div>
               Your referral code
             </div>
             <div className="flex items-center gap-3">
-              <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-sm flex-1 max-w-[280px]">
+              <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-[13px] flex-1 max-w-[280px]">
                 MARIAM - 50
               </div>
               <button
                 onClick={handleCopy}
-                className="h-[52px] w-[52px] rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#121E31] flex items-center justify-center shadow-md"
+                className="h-[52px] w-[52px] rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#1B2A41] flex items-center justify-center shadow-md cursor-pointer shrink-0"
               >
                 {copied ? (
                   <Check className="w-5 h-5" />
@@ -478,15 +497,15 @@ export default function AlMawsemPage() {
               </button>
             </div>
           </div>
-          <div className="flex-1 text-xs text-white/60 space-y-2 border-l border-white/10 pl-8">
-            <p className="text-sm text-white/90 font-medium leading-relaxed">
+          <div className="flex-1 text-[11.5px] text-white/60 space-y-2 border-l border-white/10 pl-8">
+            <p className="text-[13px] text-white/90 font-medium leading-relaxed">
               Share it — when a friend you refer{" "}
               <span className="font-bold text-white">
                 books & completes a stay
               </span>{" "}
               you earn <span className="text-[#C9A04A] font-bold">+15★</span>.
             </p>
-            <p className="text-sm text-white/90 font-medium leading-relaxed">
+            <p className="text-[13px] text-white/90 font-medium leading-relaxed">
               Refer an{" "}
               <span className="font-bold text-white">owner who lists</span> and
               earn <span className="text-[#C9A04A] font-bold">+50★</span>.
@@ -502,26 +521,26 @@ export default function AlMawsemPage() {
       {/* Level Detail Modal */}
       {selectedLevel && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-fade-in"
           onClick={() => setSelectedLevel(null)}
         >
           <div
-            className="bg-white rounded-[2rem] max-w-md w-full p-8 relative shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-[28px] max-w-md w-full p-6 relative shadow-[0_12px_40px_rgba(0,0,0,0.06)] border border-gray-100 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               onClick={() => setSelectedLevel(null)}
-              className="absolute top-6 right-6 w-8 h-8 rounded-full bg-[#F4EBE1] flex items-center justify-center text-[#5E6470] hover:bg-gray-200 transition-colors"
+              className="absolute top-5 right-5 w-8.5 h-8.5 rounded-full bg-[#F4EBE1] flex items-center justify-center text-[#5E6470] hover:bg-gray-200 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             {/* Header */}
-            <div className="flex items-center gap-4 mb-6">
+            <div className="flex items-center gap-3 mb-5">
               <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
                   selectedLevel.isCurrent || selectedLevel.isTop
-                    ? "bg-[#121E31]"
+                    ? "bg-[#1B2A41]"
                     : "bg-[#F4EBE1]"
                 }`}
               >
@@ -537,16 +556,16 @@ export default function AlMawsemPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xl font-bold text-[#121E31]">
+                  <h3 className="text-[17px] font-bold text-[#1B2A41] leading-tight">
                     {selectedLevel.name}
                   </h3>
                   {selectedLevel.isCurrent && (
-                    <span className="text-[9px] bg-[#C9A04A] text-[#121E31] rounded-full px-2 py-0.5 font-bold tracking-wider">
+                    <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
                       YOU
                     </span>
                   )}
                 </div>
-                <p className="text-sm text-[#C9A04A] font-semibold mt-0.5">
+                <p className="text-[12.5px] text-[#C9A04A] font-semibold mt-0.5">
                   {selectedLevel.stars <= currentStars
                     ? "Unlocked"
                     : `${selectedLevel.stars} ★ to unlock`}
@@ -556,8 +575,8 @@ export default function AlMawsemPage() {
 
             {/* Progress */}
             {selectedLevel.stars > currentStars ? (
-              <div className="mb-6">
-                <div className="flex items-center justify-between text-xs text-[#5E6470] mb-2 font-medium">
+              <div className="mb-5">
+                <div className="flex items-center justify-between text-[11.5px] text-[#5E6470] mb-2 font-medium">
                   <span>
                     {selectedLevel.stars - currentStars} ★ more to unlock
                   </span>
@@ -577,22 +596,22 @@ export default function AlMawsemPage() {
                 </div>
               </div>
             ) : (
-              <div className="mb-6 bg-[#1B2A41]/5 rounded-xl px-4 py-2.5 text-xs font-semibold text-[#1B2A41]">
+              <div className="mb-5 bg-[#1B2A41]/5 rounded-xl px-4 py-2.5 text-[11.5px] font-semibold text-[#1B2A41]">
                 You&apos;ve unlocked this level 🎉
               </div>
             )}
 
             {/* Perks */}
-            <h4 className="text-sm font-bold text-[#121E31] mb-3">
+            <h4 className="text-[13px] font-bold text-[#1B2A41] mb-3">
               Season Perks
             </h4>
-            <div className="space-y-3 mb-6">
+            <div className="space-y-2.5 mb-5">
               {selectedLevel.perks.map((perk, i) => (
-                <div key={i} className="flex items-start gap-3">
+                <div key={i} className="flex items-start gap-2.5">
                   <div className="w-5 h-5 rounded-full bg-[#C9A04A]/15 flex items-center justify-center shrink-0 mt-0.5">
                     <Check className="w-3 h-3 text-[#C9A04A]" />
                   </div>
-                  <p className="text-sm text-[#121E31] font-medium leading-relaxed">
+                  <p className="text-[12.5px] text-[#1B2A41] font-medium leading-relaxed">
                     {perk}
                   </p>
                 </div>
@@ -600,11 +619,11 @@ export default function AlMawsemPage() {
             </div>
 
             {/* Reward */}
-            <div className="rounded-2xl bg-[#121E31] px-5 py-4">
+            <div className="rounded-2xl bg-[#1B2A41] px-5 py-4">
               <p className="text-[10px] text-[#C9A04A] font-bold uppercase tracking-widest mb-1.5">
                 Your Unlock Reward
               </p>
-              <p className="text-white font-bold text-base leading-snug">
+              <p className="text-white font-bold text-[14px] leading-snug">
                 {selectedLevel.reward}
               </p>
             </div>

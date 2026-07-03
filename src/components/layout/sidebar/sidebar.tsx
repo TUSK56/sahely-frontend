@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User,
+  Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, Waves,
   LogOut
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
@@ -20,6 +20,7 @@ export default function Sidebar() {
     { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
     { icon: <FaConciergeBell className="w-5 h-5" />, label: "Services", href: "/renter/services" },
     { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
+     { icon: <Waves className="w-5 h-5" />, label: "AL MAWSEM", href: "/renter/mawsem" },
     { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
   ];

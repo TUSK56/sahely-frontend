@@ -1,6 +1,6 @@
 export const colors = {
   
-  background: "#FAFAF8",   // الخلفية الرئيسية
+  background: "#F9F5EC",   // الخلفية الرئيسية
   surface:    "#FFFFFF",   // الكروت والـ panels
 
  
