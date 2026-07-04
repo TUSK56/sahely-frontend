@@ -1,0 +1,143 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getMyProfile, updateMyProfile, uploadMyAvatar } from "@/src/lib/api/profile";
+import { ApiError, clearAuthToken } from "@/src/lib/api/client";
+import type { UpdateProfilePayload, UserProfile } from "@/src/types/profile";
+
+interface UseProfileReturn {
+  profile: UserProfile | null;
+  isLoading: boolean;
+  error: string | null;
+  refetch: () => void;
+  isUpdating: boolean;
+  updateError: string | null;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<boolean>;
+  isUploadingAvatar: boolean;
+  avatarUploadError: string | null;
+  uploadAvatar: (file: File) => Promise<boolean>;
+}
+
+export function useProfile(): UseProfileReturn {
+  const router = useRouter();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getMyProfile()
+      .then((response) => {
+        if (cancelled) return;
+        setProfile(response.data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthToken();
+          router.push("/login");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Failed to load profile.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken, router]);
+
+  const refetch = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  const updateProfile = useCallback(
+    async (payload: UpdateProfilePayload) => {
+      setIsUpdating(true);
+      setUpdateError(null);
+      try {
+        const response = await updateMyProfile(payload);
+        setProfile(response.data);
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthToken();
+          router.push("/login");
+          return false;
+        }
+        if (err instanceof ApiError) {
+          const responseBody = err.data as { data?: { details?: string[] } };
+          const details = responseBody?.data?.details;
+          setUpdateError(
+            details && details.length > 0
+              ? `${err.message}: ${details.join(" ")}`
+              : err.message
+          );
+        } else {
+          setUpdateError("Failed to update profile.");
+        }
+        return false;
+      } finally {
+        setIsUpdating(false);
+      }
+    },
+    [router]
+  );
+
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      setIsUploadingAvatar(true);
+      setAvatarUploadError(null);
+      try {
+        const response = await uploadMyAvatar(file);
+        setProfile((prev) => (prev ? { ...prev, avatar_url: response.data.avatar_url } : prev));
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthToken();
+          router.push("/login");
+          return false;
+        }
+        if (err instanceof ApiError) {
+          const responseBody = err.data as { data?: { details?: string[] } };
+          const details = responseBody?.data?.details;
+          setAvatarUploadError(
+            details && details.length > 0
+              ? `${err.message}: ${details.join(" ")}`
+              : err.message
+          );
+        } else {
+          setAvatarUploadError("Failed to upload avatar.");
+        }
+        return false;
+      } finally {
+        setIsUploadingAvatar(false);
+      }
+    },
+    [router]
+  );
+
+  return {
+    profile,
+    isLoading,
+    error,
+    refetch,
+    isUpdating,
+    updateError,
+    updateProfile,
+    isUploadingAvatar,
+    avatarUploadError,
+    uploadAvatar,
+  };
+}

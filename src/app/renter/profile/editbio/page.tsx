@@ -1,25 +1,77 @@
 "use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";     
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
+import Loader from "@/src/components/ui/loader";
+import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { ChevronLeft, Camera } from "lucide-react";
 import { FaInstagram, FaTiktok, FaFacebook } from "react-icons/fa";
-
+import { useProfile } from "@/src/features/hooks/useProfile";
 const MAX_BIO_LENGTH = 150;
-
+const DEFAULT_AVATAR_URL =
+  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80";
 export default function EditBioPage() {
-   const router = useRouter();
-  const [bio, setBio] = useState(
-    "Sun-chaser & North Coast regular. Always hunting the next great beachfront escape "
-  );
-  const [instagram, setInstagram] = useState("@toka363");
+  const router = useRouter();
+  const {
+    profile,
+    isLoading,
+    error,
+    refetch,
+    isUpdating,
+    updateError,
+    updateProfile,
+    isUploadingAvatar,
+    avatarUploadError,
+    uploadAvatar,
+  } = useProfile();
+  const [bio, setBio] = useState("");
+  const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
+  const [instagram, setInstagram] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [facebook, setFacebook] = useState("");
-
-  const avatar =
-    "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80";
-
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  if (profile && profile.id !== loadedProfileId) {
+    setLoadedProfileId(profile.id);
+    setBio(profile.bio ?? "");
+  }
+  const avatar = profile?.avatar_url || DEFAULT_AVATAR_URL;
+  const handleAvatarButtonClick = () => {
+    fileInputRef.current?.click();
+  };
+  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await uploadAvatar(file);
+  };
+  const handleSave = async () => {
+    if (!profile) return;
+    const saved = await updateProfile({
+      full_name: profile.full_name,
+      phone: profile.phone,
+      avatar_url: profile.avatar_url,
+    });
+    if (saved) {
+      router.push("/renter/profile");
+    }
+  };
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#F4EBE1] flex items-center justify-center">
+        <Loader size="lg" />
+      </div>
+    );
+  }
+  if (error || !profile) {
+    return (
+      <div className="min-h-screen bg-[#F4EBE1] flex items-center justify-center px-4">
+        <ErrorState
+          message={error || "We couldn't find any profile information for your account."}
+          onRetry={refetch}
+        />
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-[#F4EBE1] premium-dashboard">
       <style>{`
@@ -32,13 +84,9 @@ export default function EditBioPage() {
           font-family: 'Playfair Display', 'Georgia', serif;
         }
       `}</style>
-
       <Navbar bgColor="bg-[#F4EBE1]" />
-
       <div className="w-full px-8 pt-8 pb-16">
-
        <div className="w-full px-8 pt-8 pb-16">
-
   {/* Back Button & Page Title */}
   <div className="flex items-center gap-2 mb-1">
     <button
@@ -52,33 +100,55 @@ export default function EditBioPage() {
   <p className="text-[13px] text-[#5E6470] ml-[42px] mb-10">
     Update your photo and how others see you
   </p>
-
   {/* Avatar - يفضل في النص لوحده */}
   <div className="flex flex-col items-center mb-10">
     <div className="relative shrink-0">
-      <div className="w-24 h-24 rounded-full overflow-hidden border border-white shadow-sm">
+      <div className="relative w-24 h-24 rounded-full overflow-hidden border border-white shadow-sm">
         <img src={avatar} alt="Profile" className="w-full h-full object-cover" />
+        {isUploadingAvatar && (
+          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+            <Loader size="sm" variant="white" />
+          </div>
+        )}
       </div>
-      <button className="absolute bottom-0 right-0 w-8.5 h-8.5 bg-[#C5A572] rounded-full flex items-center justify-center shadow-md border-2 border-white hover:bg-[#b59562] transition-colors cursor-pointer">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleAvatarFileChange}
+      />
+      <button
+        type="button"
+        onClick={handleAvatarButtonClick}
+        disabled={isUploadingAvatar}
+        className="absolute bottom-0 right-0 w-8.5 h-8.5 bg-[#C5A572] rounded-full flex items-center justify-center shadow-md border-2 border-white hover:bg-[#b59562] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+      >
         <Camera className="w-3.5 h-3.5 text-white" />
       </button>
     </div>
-    <p className="text-[12.5px] font-semibold text-[#C5A572] mt-3 cursor-pointer hover:text-[#b59562] transition-colors">
-      Change photo
+    <p
+      onClick={handleAvatarButtonClick}
+      className="text-[12.5px] font-semibold text-[#C5A572] mt-3 cursor-pointer hover:text-[#b59562] transition-colors"
+    >
+      {isUploadingAvatar ? "Uploading…" : "Change photo"}
     </p>
+    {avatarUploadError && (
+      <p className="text-xs text-red-500 mt-2 text-center max-w-xs">{avatarUploadError}</p>
+    )}
   </div>
-
   {/* About You - عرض كامل */}
   <div className="mb-8">
     <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">About you</p>
-    <div className="bg-white rounded-[20px] border border-[#C5A572]/40 focus-within:border-[#C5A572] transition-colors shadow-sm">
+    <div className="bg-white rounded-[20px] border border-[#C5A572]/40 transition-colors shadow-sm">
       <textarea
         value={bio}
+        disabled
         onChange={(e) => {
           if (e.target.value.length <= MAX_BIO_LENGTH) setBio(e.target.value);
         }}
         rows={3}
-        className="w-full px-5 py-4 bg-transparent outline-none resize-none text-[13.5px] text-[#1B2A41] placeholder-gray-400 leading-relaxed"
+        className="w-full px-5 py-4 bg-transparent outline-none resize-none text-[13.5px] text-[#1B2A41] placeholder-gray-400 leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed"
         placeholder="Tell us a bit about yourself..."
       />
       <div className="flex justify-end px-5 pb-3">
@@ -87,14 +157,15 @@ export default function EditBioPage() {
         </span>
       </div>
     </div>
+    <p className="text-[11px] text-[#5E6470] mt-2">
+      This field is currently unavailable for editing.
+    </p>
   </div>
-
  <div className="mb-8">
   <div className="flex items-center gap-2 mb-4">
     <p className="text-[15px] font-bold text-[#1B2A41]">Link social accounts</p>
     <span className="text-[11px] text-[#C5A572] font-medium">· optional</span>
   </div>
-
   <div className="space-y-4">
     {/* Instagram */}
     <div className="bg-white border border-[#1B2A41]/10 rounded-2xl p-5 shadow-sm">
@@ -114,7 +185,6 @@ export default function EditBioPage() {
         className="w-full bg-white border border-[#C5A572]/40 focus:border-[#C5A572] rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] outline-none transition-colors"
       />
     </div>
-
     {/* TikTok */}
     <div className="bg-white border border-[#1B2A41]/10 rounded-2xl p-5 shadow-sm">
       <div className="flex items-center justify-between mb-2">
@@ -134,7 +204,6 @@ export default function EditBioPage() {
         className="w-full bg-gray-50 border border-[#1B2A41]/5 rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] placeholder-gray-400 outline-none focus:border-[#C5A572] focus:bg-white transition-colors"
       />
     </div>
-
     {/* Facebook */}
     <div className="bg-white border border-[#1B2A41]/10 rounded-2xl p-5 shadow-sm">
       <div className="flex items-center justify-between mb-2">
@@ -156,16 +225,18 @@ export default function EditBioPage() {
     </div>
   </div>
 </div>
-
+  {updateError && (
+    <p className="text-center text-sm text-red-500 mb-4">{updateError}</p>
+  )}
   <div className="w-full flex justify-center">
-
-  <button className="w-full max-w-[240px] bg-[#1B2A41] hover:bg-[#243652] text-white font-bold py-3.5 rounded-lg text-[12px] transition-colors cursor-pointer shadow-sm">
-  Save Profile
-</button>
-
+  <button
+    onClick={handleSave}
+    disabled={isUpdating}
+    className="w-full max-w-[240px] bg-[#1B2A41] hover:bg-[#243652] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-lg text-[12px] transition-colors cursor-pointer shadow-sm"
+  >
+    {isUpdating ? "Saving…" : "Save Profile"}
+  </button>
 </div>
-
-
         </div>
       </div>
     </div>

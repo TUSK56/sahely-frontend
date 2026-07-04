@@ -12,9 +12,21 @@ export class ApiError extends Error {
 }
 
 
+const ACCESS_TOKEN_KEY = "sahely_access_token";
+
 function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("sahely_access_token");
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function setAuthToken(token: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+}
+
+export function clearAuthToken(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
 interface RequestOptions extends RequestInit {
@@ -23,9 +35,10 @@ interface RequestOptions extends RequestInit {
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { auth = true, headers, ...rest } = options;
+  const isFormData = rest.body instanceof FormData;
 
   const finalHeaders: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(headers as Record<string, string>),
   };
 

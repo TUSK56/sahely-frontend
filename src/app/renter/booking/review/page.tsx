@@ -1,31 +1,59 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { MapPin, CheckCircle2, Sparkles, Plus } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import { RatingStars } from "@/src/components/ui/RatingStars";
+import { MOCK_PAST_STAYS } from "../data/pastStays";
+import { getBookingReview, saveBookingReview } from "@/src/lib/bookingReviewsStore";
 
-const PROPERTY = {
+const FALLBACK_PROPERTY = {
   name: "Lagoon Retreat",
   location: "North Coast, Egypt",
   image:
     "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
 };
 
-export default function WriteReviewPage() {
+function WriteReviewContent() {
   const router = useRouter();
-  const [rating, setRating] = useState(4);
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("id");
+
+  const stay = MOCK_PAST_STAYS.find((s) => s.id === bookingId);
+  const property = stay
+    ? { name: stay.propertyName, location: stay.location, image: stay.image }
+    : FALLBACK_PROPERTY;
+
+  const [rating, setRating] = useState(0);
   const [review, setReview] = useState("");
-  const [photos, setPhotos] = useState<string[]>([
-    "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=200&q=80",
-  ]);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (!bookingId) return;
+    const existing = getBookingReview(bookingId);
+    if (existing) {
+      setRating(existing.rating);
+      setReview(existing.comment);
+    } else {
+      const ratingParam = Number(searchParams.get("rating"));
+      if (ratingParam > 0) setRating(ratingParam);
+    }
+  }, [bookingId, searchParams]);
 
   const handleAddPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setPhotos((prev) => [...prev, URL.createObjectURL(file)]);
     e.target.value = "";
+  };
+
+  const handleSubmit = () => {
+    if (!bookingId || rating === 0) return;
+    saveBookingReview(bookingId, { rating, comment: review });
+    setSubmitted(true);
+    router.push(`/renter/booking/past?id=${bookingId}`);
   };
 
   return (
@@ -41,16 +69,16 @@ export default function WriteReviewPage() {
           {/* Hero image */}
           <div className="relative w-full rounded-2xl overflow-hidden" style={{ height: 190 }}>
             <img
-              src={PROPERTY.image}
-              alt={PROPERTY.name}
+              src={property.image}
+              alt={property.name}
               className="absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/85 via-[#1B2A41]/10 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 px-5 py-4">
               <h2 className="text-white font-bold text-xl leading-tight drop-shadow">
-                {PROPERTY.name}
+                {property.name}
               </h2>
-              <p className="text-white/70 text-sm mt-0.5">{PROPERTY.location}</p>
+              <p className="text-white/70 text-sm mt-0.5">{property.location}</p>
             </div>
           </div>
 
@@ -58,7 +86,7 @@ export default function WriteReviewPage() {
           <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 flex flex-col items-center text-center gap-2">
             <div className="flex items-center gap-1.5 text-sm font-medium text-[#1A1A1A]">
               <MapPin className="w-3.5 h-3.5 text-[#C9A04A]" />
-              {PROPERTY.location}
+              {property.location}
             </div>
             <div className="flex items-center gap-1.5 text-sm text-[#5E6470]">
               <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
@@ -87,9 +115,9 @@ export default function WriteReviewPage() {
             <div className="flex flex-col items-center text-center gap-1">
               <h3 className="text-lg font-bold text-[#1A1A1A]">How was your stay?</h3>
               <p className="text-sm text-[#5E6470]">
-                Rate your experience at {PROPERTY.name}
+                Rate your experience at {property.name}
               </p>
-              <RatingStars interactive rating={rating} onRate={setRating} size={30} className="mt-2" />
+              <RatingStars interactive rating={rating} onRate={setRating} size={30} className="mt-2 " />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -124,12 +152,20 @@ export default function WriteReviewPage() {
               </div>
             </div>
 
+            {rating === 0 && (
+              <p className="text-xs text-[#A64A4A] text-center -mt-2">
+                Pick a star rating before submitting.
+              </p>
+            )}
+
             <div className="flex items-center gap-3 mt-1">
               <button
-                className="flex items-center justify-center gap-2 rounded-lg bg-[#1B2A41] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#243652] cursor-pointer"
+                onClick={handleSubmit}
+                disabled={rating === 0 || !bookingId}
+                className="flex items-center justify-center gap-2 rounded-lg bg-[#1B2A41] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#243652] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Sparkles className="w-4 h-4 text-[#C9A04A]" />
-                Submit Review &amp; earn +5
+                {submitted ? "Review Submitted" : "Submit Review & earn +5"}
               </button>
               <button
                 onClick={() => router.back()}
@@ -142,5 +178,13 @@ export default function WriteReviewPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function WriteReviewPage() {
+  return (
+    <Suspense fallback={null}>
+      <WriteReviewContent />
+    </Suspense>
   );
 }

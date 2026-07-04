@@ -59,11 +59,12 @@ export default function Page() {
       newErrors.fullName = "Name must be at least 3 characters";
     }
 
-    const phoneRegex = /^\+?[0-9]{10,15}$/;
+    const phoneRegex = /^\+[1-9][0-9]{9,14}$/;
     if (!formData.phoneNumber.trim()) {
       newErrors.phoneNumber = "Phone number is required";
     } else if (!phoneRegex.test(formData.phoneNumber.replace(/\s/g, ""))) {
-      newErrors.phoneNumber = "Enter a valid phone number";
+      newErrors.phoneNumber =
+        "Enter a valid phone number with country code (e.g. +201001234567)";
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -154,13 +155,19 @@ saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
   router.push("/email-verification");
 } catch (error) {
   if (error instanceof ApiError) {
-    const data = error.data as { error?: { field?: string } };
-    const field = data?.error?.field;
+    const responseBody = error.data as {
+      error?: { field?: string };
+      data?: { details?: string[] };
+    };
+    const field = responseBody?.error?.field;
+    const details = responseBody?.data?.details;
 
     if (field === "email") {
       setErrors((prev) => ({ ...prev, emailAddress: error.message }));
     } else if (field === "phone") {
       setErrors((prev) => ({ ...prev, phoneNumber: error.message }));
+    } else if (details && details.length > 0) {
+      setSubmitError(details.join(" "));
     } else {
       setSubmitError(error.message);
     }

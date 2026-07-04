@@ -1,60 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import { BookingHeaderTabs } from "../components/BookingHeaderTabs";
-import { PastStayCard, type PastStay } from "../components/PastStayCard";
+import { PastStayCard } from "../components/PastStayCard";
 import { StayReviewPrompt } from "../components/StayReviewPrompt";
+import { MOCK_PAST_STAYS } from "../data/pastStays";
 
-// Replace with GET /api/bookings?status=past when the endpoint is available
-const MOCK_PAST_STAYS: PastStay[] = [
-  {
-    id: "p1",
-    propertyName: "Seashell Premium Loft",
-    location: "North Coast, Egypt",
-    image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=1200&q=80",
-    bookingNumber: "SAHLY-6982",
-    checkIn: "May 22, 2:00 PM",
-    checkOut: "May 28, 11:00 AM",
-    guests: "3 Adults",
-    nights: 6,
-    pricePerNight: 3200,
-    cleaningPlusVat: 2100,
-    included: ["Pool", "WiFi", "Smart Lock"],
-  },
-  {
-    id: "p2",
-    propertyName: "Golden Dunes",
-    location: "Marsa Matrouh, Egypt",
-    image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1200&q=80",
-    bookingNumber: "SAHLY-7120",
-    checkIn: "May 18, 3:00 PM",
-    checkOut: "May 22, 11:00 AM",
-    guests: "2 Adults",
-    nights: 4,
-    pricePerNight: 3800,
-    cleaningPlusVat: 2500,
-    included: ["Pool", "WiFi", "Beach Access", "Smart Lock", "Pets OK"],
-  },
-  {
-    id: "p3",
-    propertyName: "Marassi North Shell",
-    location: "North Coast, Egypt",
-    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=1200&q=80",
-    bookingNumber: "SAHLY-6540",
-    checkIn: "Jun 10, 1:00 PM",
-    checkOut: "Jun 15, 11:00 AM",
-    guests: "4 Adults",
-    nights: 5,
-    pricePerNight: 4100,
-    cleaningPlusVat: 2300,
-    included: ["Pool", "WiFi", "Beach Access"],
-  },
-];
-
-export default function PastBookingsPage() {
-  const [index, setIndex] = useState(1);
+function PastBookingsContent() {
+  const searchParams = useSearchParams();
+  const requestedId = searchParams.get("id");
+  const initialIndex = Math.max(
+    0,
+    MOCK_PAST_STAYS.findIndex((s) => s.id === requestedId)
+  );
+  const [index, setIndex] = useState(initialIndex);
   const stay = MOCK_PAST_STAYS[index];
 
   return (
@@ -102,9 +64,17 @@ export default function PastBookingsPage() {
 
         <div className="flex flex-col gap-5">
           <PastStayCard stay={stay} />
-          <StayReviewPrompt key={stay.id} />
+          <StayReviewPrompt key={stay.id} propertyId={stay.id} />
         </div>
       </div>
     </main>
+  );
+}
+
+export default function PastBookingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PastBookingsContent />
+    </Suspense>
   );
 }

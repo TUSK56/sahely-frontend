@@ -1,21 +1,20 @@
 "use client";
 
-import { useState } from "react";   
-import { useRouter } from "next/navigation";                       
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Wallet, Star, CreditCard, Bell, Lock, Globe, DollarSign, LogOut } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
+import Loader from "@/src/components/ui/loader";
+import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import ProfileHeaderCard from "./components/ProfileHeaderCard";
 import MembershipBanner from "./components/MembershipBanner";
 import AccountVerificationCard from "./components/AccountVerificationCard";
 import SettingsListCard from "./components/SettingsListCard";
-import CurrencyModal from "./components/Currency";        {/* ⬅️ الاسم يفضل CurrencyModal، بس الباث زي ما هو عندك */}
+import CurrencyModal from "./components/Currency";
+import { useProfile } from "@/src/features/hooks/useProfile";
 
-const verificationItems = [
-  { label: "Email Confirmed", verified: true },
-  { label: "Phone Verified", verified: true },
-  { label: "License Verified", verified: false },
-  { label: "Payment Card", verified: false },
-];
+const DEFAULT_AVATAR_URL =
+  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80";
 
 const accountItems = [
   {
@@ -45,8 +44,9 @@ export default function ProfilePage() {
   const router = useRouter();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
   const [currency, setCurrency] = useState("EGP");
+  const { profile, isLoading, error, refetch } = useProfile();
 
-  const preferencesItems = [                                          // ⬅️ اتنقل جوه هنا
+  const preferencesItems = [
     { Icon: Bell, label: "Notifications", onClick: () => {
       window.location.href = "/renter/profile/notification";
     }},
@@ -69,39 +69,61 @@ export default function ProfilePage() {
     },
   ];
 
+  const verificationItems = [
+    { label: "Email Confirmed", verified: Boolean(profile?.is_email_verified) },
+    { label: "Phone Verified", verified: Boolean(profile?.is_phone_verified) },
+    { label: "License Verified", verified: false },
+    { label: "Payment Card", verified: false },
+  ];
+  const pendingCount = verificationItems.filter((item) => !item.verified).length;
+
   return (
     <div className="min-h-screen flex bg-[#F4EBE1]">
       <main className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-[#F4EBE1]" />
 
         <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-2 max-w-full w-full mx-auto">
-          <div className="flex flex-col gap-5">
-            <ProfileHeaderCard
-              name="Toka Yaser"
-              handle="@tokayasser"
-              bio={`Beach lover, coffee addict. Turning the coast into your home when you're here.`}
-              phone="+20 100 123 4567"
-              avatarUrl="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80"
-              onEditProfile={() => router.push("/renter/profile/editbio")} 
+          {isLoading ? (
+            <div className="flex justify-center py-20">
+              <Loader size="lg" />
+            </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={refetch} />
+          ) : !profile ? (
+            <ErrorState
+              title="No profile data"
+              message="We couldn't find any profile information for your account."
+              onRetry={refetch}
             />
+          ) : (
+            <div className="flex flex-col gap-5">
+              <ProfileHeaderCard
+                name={profile.full_name}
+                handle={`@${profile.email.split("@")[0]}`}
+                bio={profile.bio || "No bio added yet."}
+                phone={profile.phone || "Not provided"}
+                avatarUrl={profile.avatar_url || DEFAULT_AVATAR_URL}
+                onEditProfile={() => router.push("/renter/profile/editbio")}
+              />
 
-            <MembershipBanner tier="AL MAWSEM Season Pass"
-             extraInfo="Wave Rider · 47 ★" />
+              <MembershipBanner tier="AL MAWSEM Season Pass"
+               extraInfo="Wave Rider · 47 ★" />
 
-            <AccountVerificationCard items={verificationItems} pendingCount={2} />
+              <AccountVerificationCard items={verificationItems} pendingCount={pendingCount} />
 
-            <SettingsListCard items={accountItems} />
+              <SettingsListCard items={accountItems} />
 
-            <SettingsListCard title="Preferences" items={preferencesItems} />
+              <SettingsListCard title="Preferences" items={preferencesItems} />
 
-           <button className="w-full mx-auto flex items-center justify-center gap-2 border
-            border-[#DC2626]/60 text-[#DC2626] font-semibold 
-            text-sm py-3 rounded-xl hover:bg-[#DC2626]/5 
-            transition-colors cursor-pointer">
-  <LogOut className="w-4 h-4" />
-  Log Out
-</button>
-          </div>
+              <button className="w-full mx-auto flex items-center justify-center gap-2 border
+                border-[#DC2626]/60 text-[#DC2626] font-semibold
+                text-sm py-3 rounded-xl hover:bg-[#DC2626]/5
+                transition-colors cursor-pointer">
+                <LogOut className="w-4 h-4" />
+                Log Out
+              </button>
+            </div>
+          )}
         </div>
       </main>
 

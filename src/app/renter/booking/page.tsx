@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   LockOpen,
@@ -18,6 +17,7 @@ import {
   INITIAL_CHECKLIST,
   type ChecklistItem,
 } from "./components/ArrivalChecklist";
+import { getBookingReview, type BookingReview } from "@/src/lib/bookingReviewsStore";
 
 /*  Types  */
 type FilterTab = "all" | "upcoming" | "active" | "past";
@@ -101,13 +101,13 @@ const MOCK_BOOKINGS: BookingItem[] = [
   {
     id: "b4",
     propertyName: "Marassi North Shell",
-    location: "Lisa Abdul Rahman",
+    location: "North Coast, Egypt",
     checkIn: "June 10",
     checkOut: "June 15, 2024",
     image:
       "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=400&q=80",
     status: "past",
-    totalPrice: 4250,
+    totalPrice: 22800,
     reviewed: false,
   },
   {
@@ -119,7 +119,7 @@ const MOCK_BOOKINGS: BookingItem[] = [
     image:
       "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80",
     status: "past",
-    totalPrice: 3800,
+    totalPrice: 21300,
     reviewed: true,
   },
 ];
@@ -231,10 +231,13 @@ function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
             <div className="w-6 h-6 rounded-full bg-[#D4C5A9] border-2 border-white" />
             <div className="w-6 h-6 rounded-full bg-[#B8935A] border-2 border-white" />
           </div>
-          <button className="text-black text-xs font-semibold cursor-pointer flex items-center gap-0.5 transition-colors">
+          <Link
+            href="/renter/booking/upcoming"
+            className="text-black text-xs font-semibold cursor-pointer flex items-center gap-0.5 transition-colors"
+          >
             Manage Booking
             <ChevronRight className="w-3 h-3" />
-          </button>
+          </Link>
         </div>
       </div>
     </div>
@@ -243,6 +246,27 @@ function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
 
 /*  Past Stays Table  */
 function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
+  const [reviews, setReviews] = useState<Record<string, BookingReview | undefined>>(() => {
+    const seeded: Record<string, BookingReview | undefined> = {};
+    bookings.forEach((b) => {
+      if (b.reviewed) seeded[b.id] = { rating: 5, comment: "", reviewedAt: "" };
+    });
+    return seeded;
+  });
+
+  useEffect(() => {
+    const loadReviews = () => {
+      const map: Record<string, BookingReview | undefined> = {};
+      bookings.forEach((b) => {
+        map[b.id] = getBookingReview(b.id);
+      });
+      setReviews(map);
+    };
+    loadReviews();
+    window.addEventListener("booking-review-updated", loadReviews);
+    return () => window.removeEventListener("booking-review-updated", loadReviews);
+  }, [bookings]);
+
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm overflow-hidden">
 
@@ -262,10 +286,13 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
                   ${booking.totalPrice?.toLocaleString()}.00
                 </span>
                 <div className="flex gap-3">
-                  <button className="text-xs font-semibold text-[#C5A572]">
-                    {booking.reviewed ? "Edit Review" : "Write a Review"}
-                  </button>
-                  <button className="text-xs font-semibold text-[#1A1A1A]">View Receipt</button>
+                  <Link
+                    href={`/renter/booking/review?id=${booking.id}`}
+                    className="text-xs font-semibold text-[#C5A572]"
+                  >
+                    {reviews[booking.id] ? "Edit Review" : "Write a Review"}
+                  </Link>
+                  <Link href={`/renter/booking/past?id=${booking.id}`} className="text-xs font-semibold text-[#1A1A1A]">View Receipt</Link>
                 </div>
               </div>
             </div>
@@ -309,12 +336,18 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
                 </td>
                 <td className="w-2/5 px-5 py-4">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors">
-                      {booking.reviewed ? "Edit Review" : "Write a Review"}
-                    </button>
-                    <button className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline transition-colors">
+                    <Link
+                      href={`/renter/booking/review?id=${booking.id}`}
+                      className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors"
+                    >
+                      {reviews[booking.id] ? "Edit Review" : "Write a Review"}
+                    </Link>
+                    <Link
+                      href="/renter/success"
+                      className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline transition-colors"
+                    >
                       View Receipt
-                    </button>
+                    </Link>
                   </div>
                 </td>
               </tr>
@@ -325,10 +358,13 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
 
       {/* Footer */}
       <div className="px-5 py-3 border-t border-gray-50 flex justify-center">
-        <button className="text-sm text-[#5E6470] font-medium hover:text-[#1A1A1A] flex items-center gap-1 transition-colors">
+        <Link
+          href="/renter/booking/past"
+          className="text-sm text-[#5E6470] font-medium hover:text-[#1A1A1A] flex items-center gap-1 transition-colors"
+        >
           Show All History
           <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+        </Link>
       </div>
     </div>
   );
