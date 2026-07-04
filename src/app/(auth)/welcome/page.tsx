@@ -56,7 +56,7 @@ export default function Home() {
           {/* BUTTONS */}
           <div className="flex flex-col md:flex-row items-center justify-center gap-3 p-3">
             <button
-             onClick={() => router.push("/dashboard")}
+             onClick={() => router.push("/renter/dashboard")}
               className="text-sm text-white shadow-lg border border-[#c9a04a] cursor-pointer rounded-full bg-[#c9a04a] px-8 py-2.5 w-full md:w-auto">
               Go to Dashboard
             </button>
