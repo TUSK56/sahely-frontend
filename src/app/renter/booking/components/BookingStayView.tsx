@@ -65,7 +65,7 @@ const router = useRouter();
             />
 
             {/* Action buttons */}
-            <div className="flex justify-center items-center gap-12">
+            <div className="flex justify-center items-center gap-2">
               <button className="flex  items-center justify-center gap-2 rounded-xl border border-[#E4DCC9] 
               bg-[#C5A572] px-6 py-2.5 text-sm font-semibold text-[#1A1A1A]
                transition-colors hover:bg-[#EDE4D3] cursor-pointer"  onClick={() => router.push(`/renter/booking/codeLocked`)}>
@@ -73,19 +73,14 @@ const router = useRouter();
                 Door Pascode
               </button>
               <button
-                onClick={() => setSosSent(true)}
+          onClick={() => router.push("/renter/support")}
                 className="flex  items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
               >
                 <FiAlertTriangle className="w-4 h-4" />
                 SOS
               </button>
             </div>
-            {sosSent && (
-              <p className="text-xs font-medium text-[#DC2626]">
-                Emergency alert sent — our support team has been notified.
-              </p>
-            )}
-
+           
             <PropertyDetailsGrid
               bedrooms={stay.bedrooms}
               bathrooms={stay.bathrooms}

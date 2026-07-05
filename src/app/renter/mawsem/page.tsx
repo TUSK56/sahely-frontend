@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { FaInstagram } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
+import { useReferral } from "@/src/features/hooks/useReferral";
 
 type Level = {
   id: number;
@@ -268,6 +269,7 @@ const earnItems: EarnItem[] = [
 export default function AlMawsemPage() {
   const [copied, setCopied] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
+  const { referral, isLoading: isReferralLoading, error: referralError, refetch: refetchReferral } = useReferral();
   const currentStars = 47;
   const nextLevelStars = 80;
   const progressPct = Math.min(
@@ -276,7 +278,8 @@ export default function AlMawsemPage() {
   );
 
   const handleCopy = () => {
-    navigator.clipboard.writeText("MARIAM-50");
+    if (!referral?.referral_code) return;
+    navigator.clipboard.writeText(referral.referral_code);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -481,21 +484,43 @@ export default function AlMawsemPage() {
               </div>
               Your referral code
             </div>
-            <div className="flex items-center gap-3">
-              <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-[13px] flex-1 max-w-[280px]">
-                MARIAM - 50
+            {isReferralLoading ? (
+              <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 text-white/40 text-[13px] max-w-[280px] animate-pulse">
+                Loading your code…
               </div>
-              <button
-                onClick={handleCopy}
-                className="h-[52px] w-[52px] rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#1B2A41] flex items-center justify-center shadow-md cursor-pointer shrink-0"
-              >
-                {copied ? (
-                  <Check className="w-5 h-5" />
-                ) : (
-                  <Copy className="w-5 h-5" />
-                )}
-              </button>
-            </div>
+            ) : referralError ? (
+              <div className="space-y-2 max-w-[320px]">
+                <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 text-[#F87171] text-[13px]">
+                  {referralError}
+                </div>
+                <button
+                  onClick={refetchReferral}
+                  className="text-[11px] font-semibold text-[#C9A04A] hover:underline cursor-pointer"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : !referral?.referral_code ? (
+              <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 text-white/40 text-[13px] max-w-[280px]">
+                No referral code available yet.
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-[13px] flex-1 max-w-[280px]">
+                  {referral.referral_code}
+                </div>
+                <button
+                  onClick={handleCopy}
+                  className="h-[52px] w-[52px] rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#1B2A41] flex items-center justify-center shadow-md cursor-pointer shrink-0"
+                >
+                  {copied ? (
+                    <Check className="w-5 h-5" />
+                  ) : (
+                    <Copy className="w-5 h-5" />
+                  )}
+                </button>
+              </div>
+            )}
           </div>
           <div className="flex-1 text-[11.5px] text-white/60 space-y-2 border-l border-white/10 pl-8">
             <p className="text-[13px] text-white/90 font-medium leading-relaxed">

@@ -2,17 +2,30 @@
 
 import {
   Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, Waves,
-  LogOut
+  LogOut, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+
+function isSectionActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export default function Sidebar() {
   const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
 
   const navItems = [
     { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
@@ -26,12 +39,48 @@ export default function Sidebar() {
   ];
   return (
     <div>
-          
-      <aside className="fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col z-40 border-r border-gray-100">
+      {/* Mobile top bar */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 z-40">
+        <div className="flex items-center gap-2">
+          <Image src={sahelyLogo} alt="Sahely logo" width={28} height={28} className="object-contain" />
+          <span className="text-sm font-semibold tracking-[0.15em] uppercase text-[#C5A572]">Sahely</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open menu"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-[#1B2A41] hover:bg-gray-50 transition-colors"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Mobile backdrop */}
+      {isOpen && (
+        <div
+          className="md:hidden fixed inset-0 bg-black/40 z-40"
+          onClick={() => setIsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col border-r border-gray-100 transform transition-transform duration-300 ease-in-out z-50 md:z-40 md:translate-x-0 ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         {/* Logo */}
         <div className="px-6 pt-6 pb-5 flex items-center gap-3">
           <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
           <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            aria-label="Close menu"
+            className="md:hidden ml-auto text-[#5E6470] hover:text-[#1A1A1A] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
        
@@ -53,9 +102,10 @@ export default function Sidebar() {
         {/* Nav items */}
         <nav className="flex-1 flex flex-col gap-1 px-4 overflow-y-auto">
           {navItems.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive = isSectionActive(pathname, item.href);
             return (
               <Link key={item.label} href={item.href}
+                onClick={() => setIsOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                   isActive
                     ? "bg-[#C5A572] text-[#1B2A41] font-semibold"

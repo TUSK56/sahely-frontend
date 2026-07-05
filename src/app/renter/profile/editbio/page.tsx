@@ -8,8 +8,7 @@ import { ChevronLeft, Camera } from "lucide-react";
 import { FaInstagram, FaTiktok, FaFacebook } from "react-icons/fa";
 import { useProfile } from "@/src/features/hooks/useProfile";
 const MAX_BIO_LENGTH = 150;
-const DEFAULT_AVATAR_URL =
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80";
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 export default function EditBioPage() {
   const router = useRouter();
   const {
@@ -25,16 +24,11 @@ export default function EditBioPage() {
     uploadAvatar,
   } = useProfile();
   const [bio, setBio] = useState("");
-  const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
   const [instagram, setInstagram] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [facebook, setFacebook] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  if (profile && profile.id !== loadedProfileId) {
-    setLoadedProfileId(profile.id);
-    setBio(profile.bio ?? "");
-  }
-  const avatar = profile?.avatar_url || DEFAULT_AVATAR_URL;
+  const avatar = profile?.avatarUrl || DEFAULT_AVATAR_URL;
   const handleAvatarButtonClick = () => {
     fileInputRef.current?.click();
   };
@@ -47,9 +41,9 @@ export default function EditBioPage() {
   const handleSave = async () => {
     if (!profile) return;
     const saved = await updateProfile({
-      full_name: profile.full_name,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
       phone: profile.phone,
-      avatar_url: profile.avatar_url,
     });
     if (saved) {
       router.push("/renter/profile");
@@ -104,7 +98,15 @@ export default function EditBioPage() {
   <div className="flex flex-col items-center mb-10">
     <div className="relative shrink-0">
       <div className="relative w-24 h-24 rounded-full overflow-hidden border border-white shadow-sm">
-        <img src={avatar} alt="Profile" className="w-full h-full object-cover" />
+        <img
+          src={avatar}
+          alt="Profile"
+          className="w-full h-full object-cover"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = DEFAULT_AVATAR_URL;
+          }}
+        />
         {isUploadingAvatar && (
           <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
             <Loader size="sm" variant="white" />

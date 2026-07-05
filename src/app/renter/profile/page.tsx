@@ -13,8 +13,7 @@ import SettingsListCard from "./components/SettingsListCard";
 import CurrencyModal from "./components/Currency";
 import { useProfile } from "@/src/features/hooks/useProfile";
 
-const DEFAULT_AVATAR_URL =
-  "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80";
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
 const accountItems = [
   {
@@ -70,10 +69,11 @@ export default function ProfilePage() {
   ];
 
   const verificationItems = [
-    { label: "Email Confirmed", verified: Boolean(profile?.is_email_verified) },
-    { label: "Phone Verified", verified: Boolean(profile?.is_phone_verified) },
-    { label: "License Verified", verified: false },
-    { label: "Payment Card", verified: false },
+    {
+      label: "Identity Verification (KYC)",
+      verified: profile?.kycStatus === "APPROVED" || profile?.kycStatus === "VERIFIED",
+    },
+    { label: "Liveness Check", verified: Boolean(profile?.livenessVerified) },
   ];
   const pendingCount = verificationItems.filter((item) => !item.verified).length;
 
@@ -98,11 +98,15 @@ export default function ProfilePage() {
           ) : (
             <div className="flex flex-col gap-5">
               <ProfileHeaderCard
-                name={profile.full_name}
+                name={
+                  [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+                  profile.fullLegalName ||
+                  profile.email
+                }
                 handle={`@${profile.email.split("@")[0]}`}
-                bio={profile.bio || "No bio added yet."}
+                email={profile.email}
                 phone={profile.phone || "Not provided"}
-                avatarUrl={profile.avatar_url || DEFAULT_AVATAR_URL}
+                avatarUrl={profile.avatarUrl || DEFAULT_AVATAR_URL}
                 onEditProfile={() => router.push("/renter/profile/editbio")}
               />
 

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Phone, Paperclip, Image as ImageIcon, Send } from "lucide-react";
+import { getAuthToken } from "@/src/lib/api/client";
 
 const API_BASE = `${process.env.NEXT_PUBLIC_API_BASE_URL}/chat`;
 
@@ -14,13 +15,8 @@ interface ChatMessage {
   createdAt: string;
 }
 
-function getToken() {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("token");
-}
-
 async function chatFetch(path: string, options: RequestInit = {}) {
-  const token = getToken();
+  const token = getAuthToken();
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {

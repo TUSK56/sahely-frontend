@@ -1,14 +1,22 @@
 export interface UserProfile {
   id: string;
-  full_name: string;
   email: string;
   phone?: string;
-  avatar_url?: string;
-  bio?: string;
   role?: string;
-  is_email_verified?: boolean;
-  is_phone_verified?: boolean;
-  created_at?: string;
+  firstName: string;
+  lastName: string;
+  fullLegalName?: string;
+  avatarUrl?: string;
+  referralCode?: string;
+  referredByUserId?: string | null;
+  kycStatus?: string;
+  livenessVerified?: boolean;
+  isActive?: boolean;
+  isSuspended?: boolean;
+  isBanned?: boolean;
+  dateOfBirth?: string;
+  createdAt?: string;
+  updatedAt?: string;
   [key: string]: unknown;
 }
 
@@ -18,10 +26,9 @@ export interface GetMyProfileResponse {
 }
 
 export interface UpdateProfilePayload {
-  full_name?: string;
+  firstName?: string;
+  lastName?: string;
   phone?: string;
-  bio?: string;
-  avatar_url?: string;
 }
 
 export interface UpdateProfileResponse {
@@ -32,6 +39,6 @@ export interface UpdateProfileResponse {
 export interface UploadAvatarResponse {
   success: boolean;
   data: {
-    avatar_url: string;
+    avatarUrl: string;
   };
 }

@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 const ACCESS_TOKEN_KEY = "sahely_access_token";
 
-function getAuthToken(): string | null {
+export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem(ACCESS_TOKEN_KEY);
 }

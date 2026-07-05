@@ -62,7 +62,7 @@ export default function Home() {
             </button>
 
             <button 
-            //  onClick={() => router.push("/properties")}
+             onClick={() => router.push("/renter/dashboard")}
               className="text-sm text-black border border-black rounded-full cursor-pointer bg-transparent px-8 py-2.5 w-full md:w-auto">
               Browse Properties
             </button>

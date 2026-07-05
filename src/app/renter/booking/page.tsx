@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -18,7 +17,7 @@ import {
   type ChecklistItem,
 } from "./components/ArrivalChecklist";
 import { getBookingReview, type BookingReview } from "@/src/lib/bookingReviewsStore";
-
+import { useRouter } from "next/navigation";
 /*  Types  */
 type FilterTab = "all" | "upcoming" | "active" | "past";
 type BookingStatus = "active" | "upcoming" | "past";
@@ -133,6 +132,7 @@ const FILTER_TABS: { label: string; value: FilterTab }[] = [
 
 /*  Active Booking Hero  */
 function ActiveBookingCard({ booking }: { booking: BookingItem }) {
+  const router = useRouter();
   return (
     <div
       className="relative rounded-2xl overflow-hidden w-full"
@@ -177,10 +177,12 @@ function ActiveBookingCard({ booking }: { booking: BookingItem }) {
            font-semibold px-4 py-1.5 rounded-xl hover:bg-white/25 active:bg-white/30 transition-colors">
             Concierge Request
           </button>
-          <span className="bg-[#DC2626] text-white text-xs font-bold px-5 py-1.5 rounded-md flex items-center gap-1 shadow-md">
+          <button
+                className="flex  items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
+          onClick={() => router.push("/renter/support")}>
             <FiAlertTriangle className="w-3.5 h-3.5 font-bold" />
              SOS
-          </span>
+          </button>
           <Link
             href="/renter/booking/active"
             className="ml-auto flex items-center gap-0.5 text-white/80 hover:text-white text-xs font-semibold transition-colors"
