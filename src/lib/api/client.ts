@@ -11,10 +11,10 @@ export class ApiError extends Error {
   }
 }
 
-
 const ACCESS_TOKEN_KEY = "sahely_access_token";
+const REFRESH_TOKEN_KEY = "refreshToken";
 
-function getAuthToken(): string | null {
+export function getAuthToken(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem(ACCESS_TOKEN_KEY);
 }
@@ -29,26 +29,77 @@ export function clearAuthToken(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
-interface RequestOptions extends RequestInit {
-  auth?: boolean; 
+function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { auth = true, headers, ...rest } = options;
-  const isFormData = rest.body instanceof FormData;
+function setRefreshToken(token: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(REFRESH_TOKEN_KEY, token);
+}
 
-  const finalHeaders: Record<string, string> = {
-    ...(isFormData ? {} : { "Content-Type": "application/json" }),
-    ...(headers as Record<string, string>),
-  };
+function clearRefreshToken(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
 
-  if (auth) {
-    const token = getAuthToken();
-    if (token) {
-      finalHeaders["Authorization"] = `Bearer ${token}`;
+interface RequestOptions extends RequestInit {
+  auth?: boolean;
+}
+
+function isTokenExpiredError(data: unknown): boolean {
+  const code = (data as { error?: { code?: string } })?.error?.code;
+  return code === "TOKEN_EXPIRED";
+}
+
+
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return null;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+
+      if (!response.ok) return null;
+
+      const result = await response.json();
+      const newAccessToken = result?.data?.access_token;
+      const newRefreshToken = result?.data?.refresh_token;
+
+      if (!newAccessToken) return null;
+
+      setAuthToken(newAccessToken);
+      if (newRefreshToken) setRefreshToken(newRefreshToken);
+
+      return newAccessToken;
+    } catch {
+      return null;
     }
-  }
+  })();
 
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
+  }
+}
+
+async function performRequest<T>(
+  path: string,
+  rest: RequestInit,
+  finalHeaders: Record<string, string>
+): Promise<{ response: Response; data: unknown }> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...rest,
     headers: finalHeaders,
@@ -64,11 +115,45 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     }
   }
 
+  return { response, data };
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { auth = true, headers, ...rest } = options;
+  const isFormData = rest.body instanceof FormData;
+
+  const buildHeaders = (): Record<string, string> => {
+    const h: Record<string, string> = {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(headers as Record<string, string>),
+    };
+    if (auth) {
+      const token = getAuthToken();
+      if (token) h["Authorization"] = `Bearer ${token}`;
+    }
+    return h;
+  };
+
+  let { response, data } = await performRequest<T>(path, rest, buildHeaders());
+
+  
+  if (!response.ok && response.status === 401 && auth && isTokenExpiredError(data)) {
+    const newToken = await refreshAccessToken();
+
+    if (newToken) {
+      ({ response, data } = await performRequest<T>(path, rest, buildHeaders()));
+    } else {
+      
+      clearAuthToken();
+      clearRefreshToken();
+    }
+  }
+
   if (!response.ok) {
     const message =
-  (data as { message?: string })?.message ??
-  (data as { error?: { message?: string } })?.error?.message ??
-  `Request failed (${response.status})`;
+      (data as { message?: string })?.message ??
+      (data as { error?: { message?: string } })?.error?.message ??
+      `Request failed (${response.status})`;
     throw new ApiError(message, response.status, data);
   }
 

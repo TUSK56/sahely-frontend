@@ -1,13 +1,14 @@
 "use client";
 
-import { BadgeCheck, Camera, Phone } from "lucide-react";
+import { BadgeCheck, Camera, Mail, Phone } from "lucide-react";
 import { FiInstagram } from "react-icons/fi";
 import Button from "@/src/components/ui/Button";
 
 interface ProfileHeaderCardProps {
   name: string;
   handle: string;
-  bio: string;
+  bio?: string;
+  email: string;
   phone: string;
   avatarUrl: string;
   onEditProfile?: () => void;
@@ -16,7 +17,8 @@ interface ProfileHeaderCardProps {
 export default function ProfileHeaderCard({
   name,
   handle,
-  bio,
+  bio = "No bio added yet.",
+  email,
   phone,
   avatarUrl,
   onEditProfile,
@@ -28,6 +30,10 @@ export default function ProfileHeaderCard({
           src={avatarUrl}
           alt={name}
           className="w-20 h-20 rounded-full object-cover"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = "/images/profileInfo.jpg";
+          }}
         />
         <button
           className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1B2A41] flex items-center justify-center border-2 border-white cursor-pointer"
@@ -39,13 +45,10 @@ export default function ProfileHeaderCard({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-3">
-          <div>
             <div className="flex items-center gap-1.5">
-              <h1 className="text-[#1A1A1A] font-bold text-lg">{name}</h1>
+              <h1 className="text-[#1A1A1A] font-bold text-lg mb-0">{name}</h1>
               <BadgeCheck className="w-5 h-5 text-[#C5A572] fill-[#C5A572]/15 shrink-0 " />
             </div>
-            <p className="text-[#5E6470] text-xs">{handle}</p>
-          </div>
 
           <Button
             variant="secondary"
@@ -56,7 +59,7 @@ export default function ProfileHeaderCard({
           </Button>
         </div>
 
-        <p className="text-[#5E6470] text-xs leading-relaxed mt-2 max-w-md">
+        <p className="text-[#5E6470] text-xs leading-relaxed  max-w-md">
           {bio}
         </p>
 
@@ -68,6 +71,10 @@ export default function ProfileHeaderCard({
           <div className="flex items-center gap-1.5 text-[#5E6470]">
             <Phone className="w-3.5 h-3.5 text-[#C5A572]" />
             <span className="text-xs font-medium">{phone}</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[#5E6470]">
+            <Mail className="w-3.5 h-3.5 text-[#C5A572]" />
+            <span className="text-xs font-medium">{email}</span>
           </div>
         </div>
 

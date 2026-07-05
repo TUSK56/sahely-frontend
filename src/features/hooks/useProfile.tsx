@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getMyProfile, updateMyProfile, uploadMyAvatar } from "@/src/lib/api/profile";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
@@ -19,7 +19,7 @@ interface UseProfileReturn {
   uploadAvatar: (file: File) => Promise<boolean>;
 }
 
-export function useProfile(): UseProfileReturn {
+function useProfileState(): UseProfileReturn {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,7 +101,7 @@ export function useProfile(): UseProfileReturn {
       setAvatarUploadError(null);
       try {
         const response = await uploadMyAvatar(file);
-        setProfile((prev) => (prev ? { ...prev, avatar_url: response.data.avatar_url } : prev));
+        setProfile((prev) => (prev ? { ...prev, avatarUrl: response.data.avatarUrl } : prev));
         return true;
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
@@ -140,4 +140,19 @@ export function useProfile(): UseProfileReturn {
     avatarUploadError,
     uploadAvatar,
   };
+}
+
+const ProfileContext = createContext<UseProfileReturn | null>(null);
+
+export function ProfileProvider({ children }: { children: React.ReactNode }) {
+  const value = useProfileState();
+  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+}
+
+export function useProfile(): UseProfileReturn {
+  const ctx = useContext(ProfileContext);
+  if (!ctx) {
+    throw new Error("useProfile must be used within a ProfileProvider");
+  }
+  return ctx;
 }

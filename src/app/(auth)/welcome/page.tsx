@@ -5,8 +5,40 @@ import Image from "next/image";
 import LogoHeader from "@/src/components/ui/logoHeader";
 import { useRouter } from "next/navigation";
 
+type UserRole = "renter" | "owner" | "broker" | string;
+
+function getDashboardPathForRole(role: UserRole | undefined): string {
+  switch (role) {
+    case "owner":
+      return "/owner/dashboard";
+    case "broker":
+      return "/broker/dashboard";
+    case "renter":
+    default:
+      return "/renter/dashboard";
+  }
+}
+
+function getStoredUserRole(): UserRole | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = localStorage.getItem("user");
+    if (!raw) return undefined;
+    const user = JSON.parse(raw);
+    return user?.role;
+  } catch {
+    return undefined;
+  }
+}
+
 export default function Home() {
-    const router = useRouter();
+  const router = useRouter();
+
+  const handleGoToDashboard = () => {
+    const role = getStoredUserRole();
+    router.push(getDashboardPathForRole(role));
+  };
+
   return (
     <div className="relative w-full h-screen">
       <Image
@@ -32,10 +64,9 @@ export default function Home() {
       shadow-xl
     "
         >
-          {/* central logo branding */}
+          
           <div className="flex justify-center items-center">
-        <LogoHeader subtitleColor="text-[#C5A57299]" />
-        
+            <LogoHeader subtitleColor="text-[#C5A57299]" />
           </div>
           {/* circle of check icon */}
           <div className="bg-white w-20 h-20 rounded-full flex items-center justify-center mx-auto">
@@ -56,14 +87,16 @@ export default function Home() {
           {/* BUTTONS */}
           <div className="flex flex-col md:flex-row items-center justify-center gap-3 p-3">
             <button
-             onClick={() => router.push("/renter/dashboard")}
-              className="text-sm text-white shadow-lg border border-[#c9a04a] cursor-pointer rounded-full bg-[#c9a04a] px-8 py-2.5 w-full md:w-auto">
+              onClick={handleGoToDashboard}
+              className="text-sm text-white shadow-lg border border-[#c9a04a] cursor-pointer rounded-full bg-[#c9a04a] px-8 py-2.5 w-full md:w-auto"
+            >
               Go to Dashboard
             </button>
 
-            <button 
-            //  onClick={() => router.push("/properties")}
-              className="text-sm text-black border border-black rounded-full cursor-pointer bg-transparent px-8 py-2.5 w-full md:w-auto">
+            <button
+              onClick={handleGoToDashboard}
+              className="text-sm text-black border border-black rounded-full cursor-pointer bg-transparent px-8 py-2.5 w-full md:w-auto"
+            >
               Browse Properties
             </button>
           </div>

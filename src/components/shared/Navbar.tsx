@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";                         
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Settings } from "lucide-react";
+import { useProfile } from "@/src/features/hooks/useProfile";
+import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
+import { getSuggestionLabel } from "@/src/types/search";
+
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
 interface NavbarProps {
   bgColor?: string;
@@ -11,6 +16,19 @@ interface NavbarProps {
 export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const { profile, isLoading } = useProfile();
+  const {
+    suggestions,
+    isLoading: isSuggestionsLoading,
+    error: suggestionsError,
+  } = useSearchSuggestions(query);
+  const showSuggestions = isSearchFocused && query.trim().length > 0;
+  const displayName = profile
+    ? [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+      profile.fullLegalName ||
+      profile.email
+    : "";
 
   useEffect(() => {                                                   
     const timer = setTimeout(() => {
@@ -30,6 +48,12 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
     }
   };
 
+  const handleSuggestionClick = (label: string) => {
+    setQuery(label);
+    setIsSearchFocused(false);
+    router.push(`/renter/search?q=${encodeURIComponent(label)}`);
+  };
+
   return (
     <header className={`sticky top-0 z-30 backdrop-blur px-8 py-4 flex items-center gap-4 ${bgColor}/95`}>
       <div className="flex-1 max-w-xl relative">
@@ -43,8 +67,40 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+          onFocus={() => setIsSearchFocused(true)}
+          onBlur={() => setTimeout(() => setIsSearchFocused(false), 150)}
           className="w-full pl-11 pr-12 py-2.5 bg-white rounded-full text-sm text-gray-600 placeholder-gray-400 outline-none shadow-sm border border-gray-100 focus:border-[#C5A572] transition-colors"
         />
+
+        {showSuggestions && (
+          <div className="absolute top-full mt-2 left-0 right-0 bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden z-40">
+            {isSuggestionsLoading ? (
+              <p className="px-4 py-3 text-sm text-gray-400">Searching…</p>
+            ) : suggestionsError ? (
+              <p className="px-4 py-3 text-sm text-red-500">{suggestionsError}</p>
+            ) : suggestions.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-gray-400">No suggestions found.</p>
+            ) : (
+              <ul>
+                {suggestions
+                  .map((suggestion) => getSuggestionLabel(suggestion))
+                  .filter((label) => label.length > 0)
+                  .map((label) => (
+                    <li key={label}>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleSuggestionClick(label)}
+                        className="w-full text-left px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                      >
+                        {label}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="ml-auto flex items-center gap-4">
@@ -54,18 +110,25 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
 
         <div className="flex flex-col text-right">
           <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">
-            Tokayasser
+            {isLoading ? "…" : displayName}
           </p>
           <p className="text-[11px] text-[#5E6470]">
             Personal account
           </p>
         </div>
 
-        <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 shrink-0">
+      
+        <div className="w-10 h-10 rounded-full cursor-pointer shadow-xl overflow-hidden bg-gray-200 shrink-0">
           <img
-            src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80"
+            src={profile?.avatarUrl || DEFAULT_AVATAR_URL}
             alt="Avatar"
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover "
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = DEFAULT_AVATAR_URL;
+
+            }}
+            onClick={() => router.push("/renter/profile")}
           />
         </div>
       </div>

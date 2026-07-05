@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Phone, Paperclip, Image as ImageIcon, Send, Trash2, Search, X } from "lucide-react";
-
-const API_BASE = `${process.env.NEXT_PUBLIC_API_BASE_URL}/chat`;
+import { apiFetch } from "@/src/lib/api/client";
 
 interface ChatMessage {
   id: string;
@@ -14,33 +13,19 @@ interface ChatMessage {
   createdAt: string;
 }
 
-function getToken() {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("token");
-}
-
 async function chatFetch(path: string, options: RequestInit = {}) {
-  const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
+  // apiFetch من client.ts بيتعامل مع الـ Authorization header
+  // وبيعمل auto-refresh للـ access token لو انتهت صلاحيته.
+  return apiFetch(`/chat${path}`, {
     ...options,
     cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
   });
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody?.message || `Chat API error: ${res.status}`);
-  }
-  const text = await res.text();
-  return text ? JSON.parse(text) : null;
 }
+
 function normalizeMessage(raw: any): ChatMessage {
   return {
     id: raw.id || raw._id || crypto.randomUUID(),
-sender: raw.senderRole === "USER" ? "user" : "support",
+    sender: raw.senderRole === "USER" ? "user" : "support",
     text: raw.message || raw.text || raw.content,
     attachment: raw.attachmentUrl
       ? { type: "image", url: raw.attachmentUrl, label: raw.attachmentLabel || "Photo" }
@@ -73,9 +58,9 @@ export default function SOSLiveSupportPage() {
     try {
       const data = await chatFetch(`/conversations/${id}/messages`);
       let list = Array.isArray(data)
-  ? data
-  : data?.data?.data || data?.data?.messages || data?.messages || [];
-list = [...list].reverse();
+        ? data
+        : data?.data?.data || data?.data?.messages || data?.messages || [];
+      list = [...list].reverse();
       if (list.length) {
         setMessages(list.map(normalizeMessage));
       }
@@ -177,10 +162,10 @@ list = [...list].reverse();
     setSending(true);
 
     try {
-     await chatFetch(`/conversations/${conversationId}/messages`, {
+      await chatFetch(`/conversations/${conversationId}/messages`, {
         method: "POST",
         body: JSON.stringify({ message: text, conversationId }),
-      }); 
+      });
       await fetchMessages(conversationId);
     } catch (e: any) {
       setError(e.message || "Failed to send message");
