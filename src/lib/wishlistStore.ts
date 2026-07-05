@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  getMyWishlists,
+  createWishlist,
+  addPropertyToWishlist,
+  removePropertyFromWishlist,
+} from "@/src/lib/api/wishlists";
+
 export interface WishlistItem {
   id: string | number;
   title: string;
@@ -434,6 +441,56 @@ export const defaultWishlist: WishlistItem[] = [
 ];
 
 const LOCAL_STORAGE_KEY = "sahely_wishlist";
+const WISHLIST_MAP_KEY = "sahely_category_wishlist_map";
+
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isRealPropertyId(id: string | number): id is string {
+  return typeof id === "string" && UUID_REGEX.test(id);
+}
+
+// ───────────────────── category ⇄ real wishlist_id cache ─────────────────────
+
+function getCategoryMap(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(WISHLIST_MAP_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveCategoryMap(map: Record<string, string>): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(WISHLIST_MAP_KEY, JSON.stringify(map));
+}
+
+
+async function ensureWishlistIdForCategory(category: string): Promise<string | null> {
+  const map = getCategoryMap();
+  if (map[category]) return map[category];
+
+  try {
+    const remoteList = await getMyWishlists();
+    const existing = remoteList.find((w) => w.name === category);
+
+    if (existing) {
+      map[category] = existing.id;
+      saveCategoryMap(map);
+      return existing.id;
+    }
+
+    const created = await createWishlist(category);
+    map[category] = created.id;
+    saveCategoryMap(map);
+    return created.id;
+  } catch (err) {
+    console.warn(`[wishlistStore] Could not resolve backend wishlist for "${category}":`, err);
+    return null;
+  }
+}
+
 
 export function getWishlist(): WishlistItem[] {
   if (typeof window === "undefined") {
@@ -459,14 +516,44 @@ export function addToWishlist(item: WishlistItem): void {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
     window.dispatchEvent(new Event("wishlist-updated"));
   }
+
+  
+  if (isRealPropertyId(item.id) && item.category) {
+    syncAddToBackend(item.category, item.id);
+  }
+}
+
+async function syncAddToBackend(category: string, propertyId: string) {
+  try {
+    const wishlistId = await ensureWishlistIdForCategory(category);
+    if (!wishlistId) return;
+    await addPropertyToWishlist(wishlistId, propertyId);
+  } catch (err) {
+    console.warn("[wishlistStore] Failed to add property to backend wishlist:", err);
+  }
 }
 
 export function removeFromWishlist(id: string | number): void {
   if (typeof window === "undefined") return;
   const list = getWishlist();
+  const removedItem = list.find((i) => i.id === id);
   const updated = list.filter((i) => i.id !== id);
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
   window.dispatchEvent(new Event("wishlist-updated"));
+
+  if (removedItem && isRealPropertyId(id) && removedItem.category) {
+    syncRemoveFromBackend(removedItem.category, id);
+  }
+}
+
+async function syncRemoveFromBackend(category: string, propertyId: string) {
+  try {
+    const wishlistId = await ensureWishlistIdForCategory(category);
+    if (!wishlistId) return;
+    await removePropertyFromWishlist(wishlistId, propertyId);
+  } catch (err) {
+    console.warn("[wishlistStore] Failed to remove property from backend wishlist:", err);
+  }
 }
 
 export function isInWishlist(id: string | number): boolean {
