@@ -1,0 +1,960 @@
+"use client";
+
+import { useState, useId } from "react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
+import Navbar from "@/src/components/shared/Navbar";
+import {
+  Bed,
+  BedDouble,
+  Bath,
+  Users,
+  Minus,
+  Plus,
+  X,
+  ArrowRight,
+  Search,
+  Snowflake,
+  Tv,
+  Waves,
+  Wifi,
+  UtensilsCrossed,
+  Sparkles,
+  Lock,
+  Clock,
+  Info,
+  Camera,
+  CheckCircle2,
+  AlertTriangle,
+  Rocket,
+  Trash2,
+  Check,
+  type LucideIcon,
+} from "lucide-react";
+import type { LatLng } from "@/src/services/LocationMap"; // adjust path to wherever you place LocationMap.tsx
+
+// Leaflet touches `window`, so it must never render on the server.
+// This dynamic import disables SSR for this component only.
+const LocationMap = dynamic(() => import("@/src/services/LocationMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[320px] rounded-2xl mb-6 bg-[#1B2A41]/5 border border-gray-100 flex items-center justify-center text-xs text-[#9AA1AC]">
+      Loading map...
+    </div>
+  ),
+});
+
+const steps = [
+  { id: 1, label: "Basic Info" },
+  { id: 2, label: "Location" },
+  { id: 3, label: "Amenities" },
+  { id: 4, label: "Media" },
+] as const;
+
+interface BasicInfo {
+  title: string;
+  type: string;
+  description: string;
+  bedrooms: number;
+  beds: number;
+  bathrooms: number;
+  maxGuests: number;
+  petsAllowed: boolean;
+  partyAllowed: boolean;
+  mixedGroups: boolean;
+  specialInstructions: string;
+  referralCode: string;
+}
+
+const initialBasicInfo: BasicInfo = {
+  title: "",
+  type: "",
+  description: "",
+  bedrooms: 3,
+  beds: 5,
+  bathrooms: 2,
+  maxGuests: 6,
+  petsAllowed: true,
+  partyAllowed: false,
+  mixedGroups: false,
+  specialInstructions: "",
+  referralCode: "",
+};
+
+interface LocationInfo {
+  resortArea: string;
+  unitNumber: string;
+  floor: string;
+  addressSearch: string;
+  resolvedAddress: string;
+  coords: LatLng;
+}
+
+// Default center: North Coast, Egypt
+const initialLocationInfo: LocationInfo = {
+  resortArea: "",
+  unitNumber: "",
+  floor: "",
+  addressSearch: "",
+  resolvedAddress: "",
+  coords: { lat: 30.95, lng: 28.75 },
+};
+
+interface Amenity {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+const initialAddedAmenities: Amenity[] = [
+  { id: "ac", label: "Air conditioning (all rooms)", icon: Snowflake },
+  { id: "tv", label: "Smart TV", icon: Tv },
+  { id: "pool", label: "Private pool", icon: Waves },
+  { id: "wifi", label: "WiFi 200 Mbps", icon: Wifi },
+  { id: "kitchen", label: "Fully equipped kitchen", icon: UtensilsCrossed },
+  { id: "cleaning", label: "Cleaning before arrival", icon: Sparkles },
+];
+
+const initialSuggestedAmenities: Amenity[] = [
+  { id: "safe", label: "Safe box", icon: Lock },
+  { id: "security", label: "24/7 security", icon: Clock },
+];
+
+const GALLERY_SLOTS = 6;
+
+interface ChecklistItem {
+  id: string;
+  label: string;
+  status: "done" | "warning";
+}
+
+// Left/right columns mirror the two-column layout in the design
+const checklistLeft: ChecklistItem[] = [
+  { id: "layout", label: "Compound layout (unit marked)", status: "done" },
+  { id: "balcony", label: "Main balcony view", status: "done" },
+  { id: "outside", label: "Outside of property + door photo", status: "warning" },
+];
+
+const checklistRight: ChecklistItem[] = [
+  { id: "rooms", label: "Each room + each room's view", status: "done" },
+  { id: "wet-areas", label: "Every toilet · kitchen · reception", status: "done" },
+];
+
+function StepIndicator({ current }: { current: number }) {
+  return (
+    <div className="flex items-center mb-10">
+      {steps.map((step, i) => (
+        <div key={step.id} className="flex items-center flex-1 last:flex-none">
+          <div className="flex flex-col items-center gap-2">
+            <div
+              className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${
+                step.id === current
+                  ? "bg-[#1B2A41] text-white"
+                  : step.id < current
+                  ? "bg-[#C5A572] text-white"
+                  : "bg-white border-2 border-gray-200 text-[#9AA1AC]"
+              }`}
+            >
+              {step.id}
+            </div>
+            <span
+              className={`text-xs font-semibold ${
+                step.id === current ? "text-[#1A1A1A]" : "text-[#9AA1AC]"
+              }`}
+            >
+              {step.label}
+            </span>
+          </div>
+          {i < steps.length - 1 && (
+            <div
+              className={`flex-1 h-[2px] mx-2 -mt-6 ${
+                step.id < current ? "bg-[#C5A572]" : "bg-gray-200"
+              }`}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CounterField({
+  icon: Icon,
+  label,
+  value,
+  onChange,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 px-4 py-3">
+      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[#5E6470] mb-2">
+        <Icon className="w-3.5 h-3.5" /> {label}
+      </p>
+      <div className="flex items-center justify-between">
+        <button
+          onClick={() => onChange(Math.max(0, value - 1))}
+          className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-[#1A1A1A] hover:bg-gray-50 transition-colors"
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </button>
+        <span className="text-[#1A1A1A] font-bold text-lg">{value}</span>
+        <button
+          onClick={() => onChange(value + 1)}
+          className="w-7 h-7 rounded-full border border-[#C5A572] flex items-center justify-center text-[#C5A572] hover:bg-[#F4EBE1] transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RadioDot({ selected }: { selected: boolean }) {
+  return (
+    <span
+      className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+        selected ? "border-[#C5A572]" : "border-gray-300"
+      }`}
+    >
+      {selected && <span className="w-2 h-2 rounded-full bg-[#C5A572]" />}
+    </span>
+  );
+}
+
+function YesNoField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 px-4 py-3">
+      <p className="text-xs font-semibold text-[#1A1A1A] mb-3">{label}</p>
+      <div className="flex items-center gap-5">
+        <button
+          type="button"
+          onClick={() => onChange(true)}
+          className="flex items-center gap-1.5 text-xs text-[#5E6470]"
+        >
+          <RadioDot selected={value} /> Yes
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(false)}
+          className="flex items-center gap-1.5 text-xs text-[#5E6470]"
+        >
+          <RadioDot selected={!value} /> No
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AmenityRow({
+  amenity,
+  variant,
+  onToggle,
+}: {
+  amenity: Amenity;
+  variant: "added" | "suggested";
+  onToggle: () => void;
+}) {
+  const Icon = amenity.icon;
+  return (
+    <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 px-5 py-3.5">
+      <div className="flex items-center gap-3">
+        <Icon className="w-4.5 h-4.5 text-[#5E6470]" />
+        <span className="text-sm text-[#1A1A1A]">{amenity.label}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={variant === "added" ? `Remove ${amenity.label}` : `Add ${amenity.label}`}
+        className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+          variant === "added"
+            ? "bg-[#F6D9D9] text-[#D64545] hover:bg-[#F0C4C4]"
+            : "bg-[#F4EBE1] text-[#C5A572] hover:bg-[#EADFD0]"
+        }`}
+      >
+        {variant === "added" ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+      </button>
+    </div>
+  );
+}
+
+function ChecklistRow({ item }: { item: ChecklistItem }) {
+  const isDone = item.status === "done";
+  return (
+    <div className="flex items-center gap-2">
+      {isDone ? (
+        <CheckCircle2 className="w-4 h-4 text-[#C5A572] shrink-0" />
+      ) : (
+        <AlertTriangle className="w-4 h-4 text-[#D68A3C] shrink-0" />
+      )}
+      <span className={`text-xs ${isDone ? "text-[#1A1A1A]" : "text-[#D68A3C] font-semibold"}`}>
+        {item.label}
+      </span>
+    </div>
+  );
+}
+
+function GallerySlot({
+  image,
+  onUpload,
+  onRemove,
+}: {
+  image: string | null;
+  onUpload: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const inputId = useId();
+
+  return (
+    <label
+      htmlFor={inputId}
+      className="relative aspect-square rounded-xl overflow-hidden cursor-pointer group bg-[#1B2A41] flex items-center justify-center"
+    >
+      {image ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={image} alt="Gallery upload" className="w-full h-full object-cover" />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              onRemove();
+            }}
+            className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+            aria-label="Remove photo"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </>
+      ) : (
+        <Plus className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
+      )}
+      <input
+        id={inputId}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onUpload(file);
+        }}
+      />
+    </label>
+  );
+}
+
+function NextStepRow({
+  color,
+  icon,
+  label,
+}: {
+  color: string;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <div className="grid grid-cols-[20px_1fr] items-center gap-3 w-full">
+      <span
+        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${color}`}
+      >
+        {icon}
+      </span>
+      <span className="text-[#D7DCE3] text-xs text-left">{label}</span>
+    </div>
+  );
+}
+
+function SubmittedPanel({
+  propertyName,
+  onBackToManage,
+}: {
+  propertyName: string;
+  onBackToManage: () => void;
+}) {
+  return (
+    <div className="bg-[#1B2A41] rounded-2xl px-8 py-14 shadow-sm">
+      <div className="max-w-md mx-auto flex flex-col items-center text-center">
+        <div className="relative w-16 h-16 mb-6 flex items-center justify-center">
+          <span className="absolute inset-0 rounded-full bg-[#C5A572] check-ring-animate" />
+          <div className="relative w-16 h-16 rounded-full bg-[#C5A572] flex items-center justify-center check-circle-animate">
+            <Check className="w-8 h-8 text-[#1B2A41]" strokeWidth={3} />
+          </div>
+        </div>
+
+        <h2 className="text-white text-2xl font-bold mb-3">Listing Submitted 🥳</h2>
+
+        <p className="text-[#B8C0CC] text-sm mb-8 leading-relaxed">
+          Thank you!{" "}
+          <span className="text-[#C5A572] font-semibold">{propertyName}</span> is now with
+          our team for review.
+        </p>
+
+        <div className="w-full flex items-start gap-3 bg-white/5 border border-white/10 rounded-xl px-5 py-4 mb-10">
+          <Clock className="w-4 h-4 text-[#C5A572] mt-0.5 shrink-0" />
+          <div className="text-left">
+            <p className="text-white text-sm font-semibold">Reviewed within 1-24 hours</p>
+            <p className="text-[#8A93A3] text-xs mt-0.5">
+              We&apos;ll notify you the moment it&apos;s decided
+            </p>
+          </div>
+        </div>
+
+        <p className="w-full text-left text-[10px] font-bold uppercase tracking-wide text-[#C5A572] mb-4">
+          What may happen next
+        </p>
+
+        <div className="w-full flex flex-col gap-4 mb-10">
+          <NextStepRow
+            color="bg-[#3CB371]"
+            icon={<Check className="w-3 h-3 text-white" strokeWidth={3} />}
+            label="Approved & published — goes live to guests"
+          />
+          <NextStepRow
+            color="bg-[#D9A62E]"
+            icon={<span className="text-white text-[11px] font-bold leading-none">£</span>}
+            label="Price recommendation to match the market"
+          />
+          <NextStepRow
+            color="bg-[#E07B39]"
+            icon={<Camera className="w-3 h-3 text-white" />}
+            label="Request for more / better photos"
+          />
+          <NextStepRow
+            color="bg-[#D64545]"
+            icon={<X className="w-3 h-3 text-white" strokeWidth={3} />}
+            label="Asked to fix details, or declined with reasons"
+          />
+        </div>
+
+        <button
+          onClick={onBackToManage}
+          className="w-full bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-3.5 rounded-xl hover:bg-[#B49667] transition-colors"
+        >
+          Back to Manage
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
+export default function AddNewPropertyPage() {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [info, setInfo] = useState<BasicInfo>(initialBasicInfo);
+  const [locationInfo, setLocationInfo] = useState<LocationInfo>(initialLocationInfo);
+  const [addedAmenities, setAddedAmenities] = useState<Amenity[]>(initialAddedAmenities);
+  const [suggestedAmenities, setSuggestedAmenities] = useState<Amenity[]>(initialSuggestedAmenities);
+  const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<(string | null)[]>(
+    Array(GALLERY_SLOTS).fill(null)
+  );
+  const [isDraggingCover, setIsDraggingCover] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  const update = <K extends keyof BasicInfo>(key: K, value: BasicInfo[K]) =>
+    setInfo((prev) => ({ ...prev, [key]: value }));
+
+  const updateLocation = <K extends keyof LocationInfo>(key: K, value: LocationInfo[K]) =>
+    setLocationInfo((prev) => ({ ...prev, [key]: value }));
+
+  const addAmenity = (id: string) => {
+    const item = suggestedAmenities.find((a) => a.id === id);
+    if (!item) return;
+    setSuggestedAmenities((prev) => prev.filter((a) => a.id !== id));
+    setAddedAmenities((prev) => [...prev, item]);
+  };
+
+  const removeAmenity = (id: string) => {
+    const item = addedAmenities.find((a) => a.id === id);
+    if (!item) return;
+    setAddedAmenities((prev) => prev.filter((a) => a.id !== id));
+    setSuggestedAmenities((prev) => [...prev, item]);
+  };
+
+  const handleCoverFile = (file: File) => {
+    setCoverPhoto(URL.createObjectURL(file));
+  };
+
+  const handleCoverDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingCover(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleCoverFile(file);
+  };
+
+  const handleGalleryUpload = (index: number, file: File) => {
+    const url = URL.createObjectURL(file);
+    setGalleryPhotos((prev) => {
+      const next = [...prev];
+      next[index] = url;
+      return next;
+    });
+  };
+
+  const handleGalleryRemove = (index: number) => {
+    setGalleryPhotos((prev) => {
+      const next = [...prev];
+      next[index] = null;
+      return next;
+    });
+  };
+
+  const uploadedGalleryCount = galleryPhotos.filter(Boolean).length;
+
+  return (
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-add-property">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        .owner-add-property { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+        @keyframes checkPop {
+          0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+          55% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+          75% { transform: scale(0.94) rotate(-2deg); }
+          100% { transform: scale(1) rotate(0deg); }
+        }
+        @keyframes ringPulse {
+          0% { transform: scale(0.9); opacity: 0.6; }
+          100% { transform: scale(1.6); opacity: 0; }
+        }
+        .check-circle-animate {
+          animation: checkPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+        .check-ring-animate {
+          animation: ringPulse 1.4s ease-out 0.15s infinite;
+        }
+      `}</style>
+
+      <Sidebar mode="owner" />
+
+      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <Navbar bgColor="bg-white" />
+
+        <div className="w-full px-8 pb-12 pt-6">
+          <h1 className="text-[#1A1A1A] font-bold text-2xl mb-1">Add New Property</h1>
+          <p className="text-[#5E6470] text-sm mb-8 max-w-2xl">
+            Let your Mediterranean escape become a curated horizon for others.
+            Start sharing your luxury property with our exclusive community.
+          </p>
+
+          {isSubmitted ? (
+            <SubmittedPanel
+              propertyName={info.title || "Your property"}
+              onBackToManage={() => router.push("/owner/properties")}
+            />
+          ) : (
+          <div className="bg-[#F5F0E8] rounded-2xl px-8 py-8 shadow-sm border border-gray-100">
+            <StepIndicator current={step} />
+
+            {step === 1 && (
+              <>
+                {/* Title + Type */}
+                <div className="grid grid-cols-2 gap-4 mb-5">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Title</p>
+                    <input
+                      value={info.title}
+                      onChange={(e) => update("title", e.target.value)}
+                      placeholder="e.g., Sunset Villa"
+                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Type</p>
+                    <select
+                      value={info.type}
+                      onChange={(e) => update("type", e.target.value)}
+                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-white"
+                    >
+                      <option value="">Select type</option>
+                      <option value="villa">Villa</option>
+                      <option value="chalet">Chalet</option>
+                      <option value="apartment">Apartment</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="mb-6">
+                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Description</p>
+                  <textarea
+                    value={info.description}
+                    onChange={(e) => update("description", e.target.value)}
+                    rows={4}
+                    placeholder="Share the unique story of your Mediterranean escape..."
+                    className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+                  />
+                </div>
+
+                {/* Accommodations */}
+                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                  Accommodations
+                </p>
+                <div className="grid grid-cols-4 gap-4 mb-6">
+                  <CounterField
+                    icon={Bed}
+                    label="Bedrooms"
+                    value={info.bedrooms}
+                    onChange={(v) => update("bedrooms", v)}
+                  />
+                  <CounterField
+                    icon={BedDouble}
+                    label="Number of beds"
+                    value={info.beds}
+                    onChange={(v) => update("beds", v)}
+                  />
+                  <CounterField
+                    icon={Bath}
+                    label="Bathrooms"
+                    value={info.bathrooms}
+                    onChange={(v) => update("bathrooms", v)}
+                  />
+                  <CounterField
+                    icon={Users}
+                    label="Max guests"
+                    value={info.maxGuests}
+                    onChange={(v) => update("maxGuests", v)}
+                  />
+                </div>
+
+                {/* House Rules */}
+                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                  House Rules
+                </p>
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <YesNoField
+                    label="Pets allowed?"
+                    value={info.petsAllowed}
+                    onChange={(v) => update("petsAllowed", v)}
+                  />
+                  <YesNoField
+                    label="Party allowed?"
+                    value={info.partyAllowed}
+                    onChange={(v) => update("partyAllowed", v)}
+                  />
+                  <YesNoField
+                    label="Mixed groups?"
+                    value={info.mixedGroups}
+                    onChange={(v) => update("mixedGroups", v)}
+                  />
+                </div>
+
+                {/* Special instructions */}
+                <div className="mb-6">
+                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                    Special Instructions or House Rules
+                  </p>
+                  <textarea
+                    value={info.specialInstructions}
+                    onChange={(e) => update("specialInstructions", e.target.value)}
+                    rows={3}
+                    placeholder="e.g., No smoking indoors, quiet hours after 11 PM..."
+                    className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+                  />
+                </div>
+
+                {/* Referral code */}
+                <div className="mb-2">
+                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                    Referral code (optional)
+                  </p>
+                  <input
+                    value={info.referralCode}
+                    onChange={(e) => update("referralCode", e.target.value)}
+                    placeholder="e.g. KARIM-4821"
+                    className="w-full max-w-sm text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors"
+                  />
+                </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <div className="mb-4">
+                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                    Search for your property address or resort
+                  </p>
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#9AA1AC] absolute left-4 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={locationInfo.addressSearch}
+                      onChange={(e) => updateLocation("addressSearch", e.target.value)}
+                      placeholder="Search Marassi, Hacienda, Ras El Hekma..."
+                      className="w-full text-sm border border-gray-200 rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Real interactive OpenStreetMap / Leaflet map */}
+                <LocationMap
+                  value={locationInfo.coords}
+                  onChange={(coords) => updateLocation("coords", coords)}
+                  searchQuery={locationInfo.addressSearch}
+                  onAddressResolved={(label) => updateLocation("resolvedAddress", label)}
+                />
+
+                {locationInfo.resolvedAddress && (
+                  <p className="text-xs text-[#5E6470] mb-4 -mt-2">
+                    📍 {locationInfo.resolvedAddress}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Resort/Area</p>
+                    <select
+                      value={locationInfo.resortArea}
+                      onChange={(e) => updateLocation("resortArea", e.target.value)}
+                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-white"
+                    >
+                      <option value="">Select Resort</option>
+                      <option value="marassi">Marassi</option>
+                      <option value="hacienda-bay">Hacienda Bay</option>
+                      <option value="ras-el-hekma">Ras El Hekma</option>
+                    </select>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Unit Number</p>
+                    <input
+                      value={locationInfo.unitNumber}
+                      onChange={(e) => updateLocation("unitNumber", e.target.value)}
+                      placeholder="e.g., V-102"
+                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Floor</p>
+                    <input
+                      value={locationInfo.floor}
+                      onChange={(e) => updateLocation("floor", e.target.value)}
+                      placeholder="e.g., Ground"
+                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                {/* Info banner */}
+                <div className="flex items-start gap-3 bg-[#F4EBE1] rounded-2xl px-6 py-5 mb-8">
+                  <Info className="w-4 h-4 text-[#C5A572] mt-0.5 shrink-0" />
+                  <p className="text-sm text-[#8A6A2E] leading-relaxed">
+                    <span className="font-bold">What is this?</span> List everything in your
+                    home. Guests use this exact list as their arrival checklist — only add
+                    what&apos;s really there, or you may get a violation.
+                  </p>
+                </div>
+
+                {/* Added amenities */}
+                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                  Added · {addedAmenities.length}
+                </p>
+                <div className="flex flex-col gap-3 mb-8">
+                  {addedAmenities.length === 0 && (
+                    <p className="text-xs text-[#9AA1AC] italic px-1">
+                      No amenities added yet — add some from the suggestions below.
+                    </p>
+                  )}
+                  {addedAmenities.map((amenity) => (
+                    <AmenityRow
+                      key={amenity.id}
+                      amenity={amenity}
+                      variant="added"
+                      onToggle={() => removeAmenity(amenity.id)}
+                    />
+                  ))}
+                </div>
+
+                {/* Suggested amenities */}
+                {suggestedAmenities.length > 0 && (
+                  <>
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                      Suggested — tap to add
+                    </p>
+                    <div className="flex flex-col gap-3">
+                      {suggestedAmenities.map((amenity) => (
+                        <AmenityRow
+                          key={amenity.id}
+                          amenity={amenity}
+                          variant="suggested"
+                          onToggle={() => addAmenity(amenity.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                {/* Section header */}
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-[#1A1A1A]">Additional Gallery Photos</p>
+                    <span className="bg-[#F4EBE1] text-[#8A6A2E] text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">
+                      Required shots
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#9AA1AC]">
+                    Minimum 6 photos
+                  </span>
+                </div>
+
+                {/* Main cover photo */}
+                <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Main Cover Photo</p>
+                <label
+                  htmlFor="cover-photo-input"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingCover(true);
+                  }}
+                  onDragLeave={() => setIsDraggingCover(false)}
+                  onDrop={handleCoverDrop}
+                  className={`relative flex flex-col items-center justify-center gap-2 w-full h-[220px] rounded-2xl border-2 border-dashed cursor-pointer mb-6 overflow-hidden transition-colors ${
+                    isDraggingCover
+                      ? "border-[#C5A572] bg-[#F4EBE1]"
+                      : "border-gray-300 bg-white hover:bg-[#FAF6EF]"
+                  }`}
+                >
+                  {coverPhoto ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={coverPhoto}
+                        alt="Cover"
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCoverPhoto(null);
+                        }}
+                        className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/75 transition-colors"
+                        aria-label="Remove cover photo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="w-7 h-7 text-[#C5A572]" />
+                      <p className="text-sm font-semibold text-[#C5A572]">
+                        Drag &amp; drop your best shot here
+                      </p>
+                      <p className="text-xs text-[#9AA1AC]">
+                        or <span className="text-[#C5A572] font-semibold">Browse files</span> from
+                        your computer
+                      </p>
+                    </>
+                  )}
+                  <input
+                    id="cover-photo-input"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleCoverFile(file);
+                    }}
+                  />
+                </label>
+
+                {/* Checklist status */}
+                <div className="bg-white rounded-2xl border border-gray-100 px-6 py-5 mb-8">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#5E6470] mb-4">
+                    Checklist Status
+                  </p>
+                  <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+                    <div className="flex flex-col gap-3">
+                      {checklistLeft.map((item) => (
+                        <ChecklistRow key={item.id} item={item} />
+                      ))}
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      {checklistRight.map((item) => (
+                        <ChecklistRow key={item.id} item={item} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gallery grid */}
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-xs font-semibold text-[#1A1A1A]">Additional Gallery Photos</p>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-[#9AA1AC]">
+                    Minimum 6 photos
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-4 max-w-2xl">
+                  {galleryPhotos.map((photo, i) => (
+                    <GallerySlot
+                      key={i}
+                      image={photo}
+                      onUpload={(file) => handleGalleryUpload(i, file)}
+                      onRemove={() => handleGalleryRemove(i)}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-[#9AA1AC] mt-3">
+                  {uploadedGalleryCount} / {GALLERY_SLOTS} photos added
+                </p>
+              </>
+            )}
+
+            {/* Footer actions */}
+            <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-100">
+              <button
+                onClick={() => router.push("/owner/properties")}
+                className="flex items-center gap-1.5 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors"
+              >
+                <X className="w-4 h-4" /> Discard Draft
+              </button>
+              <button
+                onClick={() => {
+                  if (step === steps.length) {
+                    // TODO: hook this up to your publish/submit API call
+                    console.log("Publishing property...", { info, locationInfo, addedAmenities, coverPhoto, galleryPhotos });
+                    setIsSubmitted(true);
+                    return;
+                  }
+                  setStep((s) => Math.min(steps.length, s + 1));
+                }}
+                className="flex items-center gap-1.5 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-2.5 rounded-xl hover:bg-[#B49667] transition-colors"
+              >
+                {step === steps.length ? (
+                  <>
+                    Publish Property &amp; Go Live
+                    <Rocket className="w-4 h-4" />
+                  </>
+                ) : (
+                  <>
+                    Continue to {steps[Math.min(steps.length - 1, step)].label}
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -17,6 +17,11 @@ interface Badge {
 
 interface Property {
   id: string | number;
+  /** Real backend property ID (numeric). When present, this is used for
+   * routing to /renter/property/[id] instead of the mock `id` above. Once
+   * every property here is wired to the real Wishlist/Property API, `id`
+   * can be dropped and `realId` can just become `id`. */
+  realId?: string | number;
   title: string;
   area: string;
   distTo: string;
@@ -70,6 +75,7 @@ const properties: Property[] = [
   },
   {
     id: "figma-s9",
+    realId: 5,
     title: "Azure Oasis",
     area: "Almaza Bay",
     distTo: "Front Row",
@@ -219,6 +225,9 @@ function PropertyCard({ property }: { property: Property }) {
       router.push("/renter/wishlist");
     }
   };
+
+  /* Use the real backend ID when available, otherwise fall back to the mock id */
+  const linkId = property.realId ?? property.id;
 
   return (
     <div
@@ -407,7 +416,7 @@ function PropertyCard({ property }: { property: Property }) {
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>
           <Link
-            href={`/renter/property/${property.id}`}
+            href={`/renter/property/${linkId}`}
             style={{
               background: "#1B2A41",
               color: "white",

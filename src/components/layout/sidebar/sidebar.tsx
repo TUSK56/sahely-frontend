@@ -9,7 +9,8 @@ import React, { useEffect, useState } from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logoutUser } from "@/src/lib/api/auth";
 
 
 function isSectionActive(pathname: string, href: string) {
@@ -19,6 +20,18 @@ function isSectionActive(pathname: string, href: string) {
 export default function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await logoutUser();
+    } finally {
+      router.push("/login");
+    }
+  };
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";
@@ -122,9 +135,13 @@ export default function Sidebar() {
 
        
         <div className="px-4 pb-6 pt-2">
-          <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium">
+          <button
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+          >
             <LogOut className="w-5 h-5" />
-            <span className="text-sm">Logout</span>
+            <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
           </button>
         </div>
       </aside>

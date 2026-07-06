@@ -1,0 +1,374 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
+import Navbar from "@/src/components/shared/Navbar";
+import {
+  Star,
+  Bed,
+  Plus,
+  ChevronRight,
+  CalendarDays,
+  ChevronLeft,
+} from "lucide-react";
+
+type PropertyStatus = "active" | "paused" | "draft" | "review";
+
+interface OwnerListing {
+  id: string;
+  title: string;
+  type: string;
+  location: string;
+  size: number;
+  floors?: number;
+  status: PropertyStatus;
+  image: string;
+  rating?: number;
+  occupancy?: number;
+  views?: number;
+  note?: string;
+}
+
+const listings: OwnerListing[] = [
+  {
+    id: "p1",
+    title: "Azure Beach Villa",
+    type: "Villa",
+    location: "Hacienda Bay",
+    size: 320,
+    status: "active",
+    image:
+      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    rating: 4.8,
+    occupancy: 88,
+    views: 1284,
+  },
+  {
+    id: "p2",
+    title: "Golden Dunes",
+    type: "Chalet",
+    location: "Marassi",
+    size: 180,
+    floors: 2,
+    status: "active",
+    image:
+      "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+    rating: 4.7,
+    occupancy: 62,
+    views: 643,
+  },
+  {
+    id: "p3",
+    title: "Marina Loft",
+    type: "Apartment",
+    location: "Marina",
+    size: 140,
+    floors: 4,
+    status: "draft",
+    image: "",
+    note: "Listing 60% complete — add photos",
+  },
+  {
+    id: "p4",
+    title: "Palm Shores",
+    type: "Chalet",
+    location: "Marassi",
+    size: 165,
+    status: "review",
+    image:
+      "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
+    note: "Submitted — our team is reviewing (1–24h)",
+  },
+  {
+    id: "p5",
+    title: "Dune Retreat",
+    type: "Villa",
+    location: "Hacienda",
+    size: 290,
+    floors: 2,
+    status: "paused",
+    image:
+      "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
+    note: "You paused this listing — hidden from guests",
+  },
+];
+
+const statusBadge: Record<PropertyStatus, { label: string; className: string }> = {
+  active: { label: "Active", className: "bg-[#1B7A43] text-white" },
+  paused: { label: "Not for rent", className: "bg-[#5E6470] text-white" },
+  draft: { label: "Draft", className: "bg-[#EFEFEF] text-[#5E6470]" },
+  review: { label: "Under review", className: "bg-[#D97706] text-white" },
+};
+
+const filters = [
+  { key: "all", label: "All" },
+  { key: "active", label: "Active" },
+  { key: "paused", label: "Paused" },
+  { key: "draft", label: "Draft" },
+] as const;
+
+function ListingCard({ listing, onOpen }: { listing: OwnerListing; onOpen: (id: string) => void }) {
+  const badge = statusBadge[listing.status];
+
+  return (
+    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
+      <button
+        onClick={() => onOpen(listing.id)}
+        className="block w-full text-left"
+      >
+        <div className="relative h-40 bg-[#EAEAEA]">
+          {listing.image ? (
+            <img
+              src={listing.image}
+              alt={listing.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </div>
+          )}
+          <span
+            className={`absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full ${badge.className}`}
+          >
+            {badge.label}
+          </span>
+        </div>
+
+        <div className="p-4 pb-0">
+          <h3 className="font-semibold text-[#1A1A1A] text-sm mb-0.5">
+            {listing.title}
+          </h3>
+          <p className="text-[#5E6470] text-xs mb-2">
+            {listing.type} · {listing.location} · {listing.size} m²
+            {listing.floors ? ` · ${listing.floors} floors` : ""}
+          </p>
+
+          {listing.status === "active" ? (
+            <p className="flex items-center gap-3 text-xs text-[#5E6470] mb-3">
+              <span className="flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+                <span className="font-semibold text-[#1A1A1A]">{listing.rating?.toFixed(1)}</span>
+              </span>
+              <span>{listing.occupancy}% occ.</span>
+              <span>{listing.views?.toLocaleString()} views</span>
+            </p>
+          ) : (
+            <p
+              className={`text-xs mb-3 ${
+                listing.status === "review" ? "text-[#D97706]" : "text-[#5E6470]"
+              }`}
+            >
+              {listing.note}
+            </p>
+          )}
+        </div>
+      </button>
+
+      <div className="px-4 pb-4">
+        <div className="flex items-center justify-between pt-2 border-t border-gray-50 text-xs font-semibold">
+          {listing.status === "active" && (
+            <>
+              <button className="text-[#C5A572] hover:underline">Insights</button>
+              <button className="text-[#1A1A1A] hover:underline">Edit</button>
+              <button className="text-[#D64545] hover:underline">SOS</button>
+            </>
+          )}
+          {listing.status === "draft" && (
+            <>
+              <button className="text-[#C5A572] hover:underline">Continue setup</button>
+              <button className="text-[#D64545] hover:underline">Delete</button>
+            </>
+          )}
+          {listing.status === "review" && (
+            <button className="text-[#1A1A1A] hover:underline">View submission status</button>
+          )}
+          {listing.status === "paused" && (
+            <>
+              <button className="text-[#C5A572] hover:underline">Resume renting</button>
+              <button className="text-[#1A1A1A] hover:underline">Edit</button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddPropertyCard({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-3 py-10 text-center bg-white"
+    >
+      <div className="w-11 h-11 rounded-full bg-[#F4EBE1] flex items-center justify-center">
+        <Plus className="w-5 h-5 text-[#C5A572]" />
+      </div>
+      <div>
+        <p className="text-[#1A1A1A] text-sm font-semibold">Add New Property</p>
+        <p className="text-[#5E6470] text-xs mt-0.5">
+          Expand your portfolio with a new listing.
+        </p>
+      </div>
+    </button>
+  );
+}
+
+export default function OwnerPropertiesPage() {
+  const router = useRouter();
+  const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
+
+  const filteredListings = listings.filter((l) => {
+    if (filter === "all") return true;
+    if (filter === "active") return l.status === "active";
+    if (filter === "paused") return l.status === "paused";
+    if (filter === "draft") return l.status === "draft";
+    return true;
+  });
+
+  return (
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-properties">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        .owner-properties { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      `}</style>
+
+      <Sidebar mode="owner" />
+
+      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <Navbar bgColor="bg-white" />
+
+        <div className="w-full px-8 pb-12 pt-6">
+          {/* Breadcrumb */}
+          <p className="text-xs text-[#5E6470] mb-4">
+            <span className="text-[#5E6470]">Portfolio</span>
+            <span className="mx-1.5">/</span>
+            <span className="text-[#1A1A1A] font-medium">My Properties</span>
+          </p>
+
+          {/* Filter pills */}
+          <div className="flex items-center gap-3 mb-3">
+            {filters.map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setFilter(f.key)}
+                className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4EBE1] ${
+                  filter === f.key
+                    ? "bg-[#1B2A41] text-white"
+                    : "bg-white text-[#5E6470] hover:bg-gray-100 border border-gray-100"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <p className="text-[#5E6470] text-sm mb-6">
+            Manage and monitor performance across your 12 listed properties.
+          </p>
+
+          {/* Grid */}
+          <div className="grid grid-cols-3 gap-4 mb-6">
+            {filteredListings.map((listing) => (
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                onOpen={(id) => router.push(`/owner/properties/${id}`)}
+              />
+            ))}
+            {filter === "all" && (
+              <AddPropertyCard onClick={() => router.push("/owner/properties/new")} />
+            )}
+          </div>
+
+          {/* Bookings quick-access bar */}
+          <button
+            onClick={() => router.push("/owner/bookings")}
+            className="relative w-full bg-[#1B2A41] hover:bg-[#243652] transition-colors rounded-2xl px-6 py-4 flex items-center justify-center gap-2 mb-8"
+          >
+            <CalendarDays className="w-5 h-5 text-white" />
+            <span className="text-white text-sm font-semibold">Bookings</span>
+            <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#C5A572] text-[#1B2A41] text-[10px] font-bold flex items-center justify-center">
+              2
+            </span>
+          </button>
+
+          {/* Pending Requests */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-[#1A1A1A] font-bold text-lg">Pending Requests</h2>
+              <button
+                onClick={() => router.push("/owner/bookings/pending")}
+                className="text-[#C5A572] text-sm font-semibold hover:underline"
+              >
+                View all · 2
+              </button>
+            </div>
+            <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 relative">
+              <button className="absolute top-5 right-5 text-[#5E6470] hover:text-[#1A1A1A] transition-colors">
+                <ChevronRight className="w-5 h-5" />
+              </button>
+
+              <div className="flex items-center gap-3">
+                <img
+                  src="https://randomuser.me/api/portraits/men/32.jpg"
+                  alt="Omar Khalil"
+                  className="w-12 h-12 rounded-full object-cover"
+                />
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-base font-bold text-[#1A1A1A]">Omar Khalil</p>
+                    <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+                    <span className="text-sm font-semibold text-[#5E6470]">4.9</span>
+                  </div>
+                  <p className="text-xs text-[#5E6470] mt-0.5">Azure Villa · Jun 21–25</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 mt-4">
+                {["4 guests", "2A · 2C", "EGP 18,000"].map((tag) => (
+                  <span
+                    key={tag}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-white"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              <div className="border-t border-gray-100 mt-4 pt-4 flex items-center gap-3">
+                <button className="flex-1 bg-[#1B7A43] text-white text-sm font-bold py-2.5 rounded-xl hover:bg-[#166135] transition-colors">
+                  Approve
+                </button>
+                <button className="flex-1 border-2 border-[#D64545] text-[#D64545] text-sm font-bold py-2.5 rounded-xl hover:bg-[#D64545]/5 transition-colors">
+                  Decline
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Pagination */}
+          <div className="flex items-center justify-between">
+            <p className="text-[#5E6470] text-xs">Showing 5 of 12 properties</p>
+            <div className="flex items-center gap-2">
+              <button
+                disabled
+                className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full text-[#B8BCC4] cursor-not-allowed"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Previous
+              </button>
+              <button className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full text-[#1A1A1A] hover:bg-white transition-colors">
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ interface NavbarProps {
   bgColor?: string;
 }
 
-export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
+export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -30,7 +30,7 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
       profile.email
     : "";
 
-  useEffect(() => {                                                   
+  useEffect(() => {
     const timer = setTimeout(() => {
       if (query.trim()) {
         router.push(`/renter/search?q=${encodeURIComponent(query.trim())}`);
@@ -55,7 +55,12 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
   };
 
   return (
-    <header className={`sticky top-0 z-30 backdrop-blur px-8 py-4 flex items-center gap-4 ${bgColor}/95`}>
+    // Solid, un-blurred background matching the page behind it so the bar
+    // reads as part of the page rather than a floating translucent panel.
+    // `sticky top-0` keeps it pinned to the top of its scrolling container.
+    <header
+      className={`sticky top-0 z-30 px-8 py-4 flex items-center gap-4 ${bgColor}`}
+    >
       <div className="flex-1 max-w-xl relative">
         <Search
           onClick={handleSearch}
@@ -117,7 +122,6 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
           </p>
         </div>
 
-      
         <div className="w-10 h-10 rounded-full cursor-pointer shadow-xl overflow-hidden bg-gray-200 shrink-0">
           <img
             src={profile?.avatarUrl || DEFAULT_AVATAR_URL}
@@ -126,7 +130,6 @@ export default function Navbar({ bgColor = "bg-[#FAFAF8]" }: NavbarProps) {
             onError={(e) => {
               e.currentTarget.onerror = null;
               e.currentTarget.src = DEFAULT_AVATAR_URL;
-
             }}
             onClick={() => router.push("/renter/profile")}
           />

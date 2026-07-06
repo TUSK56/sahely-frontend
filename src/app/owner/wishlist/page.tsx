@@ -1,0 +1,892 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import sahelyLogo from "@/public/logos/sahelyLogo.png";
+import Navbar from "@/src/components/shared/Navbar";
+import {
+  Heart,
+  Star,
+  MapPin,
+  Bed,
+  Bath,
+  Share2,
+  MessageSquare,
+  Send,
+  Sparkles,
+  ChevronLeft,
+  X,
+  Users,
+  Link2,
+  Check,
+  Upload,
+  MoreHorizontal,
+} from "lucide-react";
+import { FaInstagram, FaWhatsapp } from "react-icons/fa";
+import {
+  getWishlist,
+  removeFromWishlist,
+  WishlistItem,
+} from "@/src/lib/wishlistStore";
+import CompareCollection from "./CompareCollection";
+import OwnerSidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
+
+const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
+  <svg
+    viewBox="0 0 48 40"
+    className={className}
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <circle cx="38" cy="6" r="4" fill={accentColor} />
+    <path
+      d="M2 20 L16 4 L30 20"
+      stroke={color}
+      strokeWidth="4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+    <path
+      d="M2 30 C7 26, 12 34, 17 30 C22 26, 27 34, 32 30 C37 26, 42 34, 46 30"
+      stroke={color}
+      strokeWidth="3"
+      strokeLinecap="round"
+      fill="none"
+    />
+  </svg>
+);
+
+export default function WishlistPage() {
+  const router = useRouter();
+  const [items, setItems] = useState<WishlistItem[]>([]);
+  const [removingId, setRemovingId] = useState<string | number | null>(null);
+
+  // Card Selection & Compare State
+  const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Interactive Chat State
+  const [chatOpen, setChatOpen] = useState(false);
+  const [newMessageText, setNewMessageText] = useState("");
+  const [messages, setMessages] = useState([
+    {
+      sender: "Nour",
+      initials: "NR",
+      color: "bg-emerald-500",
+      text: "Agreed — and Lagoon sleeps one more. Worth the extra?"
+    },
+    {
+      sender: "Omar",
+      initials: "OM",
+      color: "bg-amber-500",
+      text: "Azure has the better pool but Lagoon is closer to the water."
+    }
+  ]);
+
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleToggleSelect = (id: string | number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleCompareClick = () => {
+    if (selectedIds.size < 2) {
+      setToastMessage("Please select at least 2 properties to compare.");
+      setTimeout(() => setToastMessage(null), 3000);
+      return;
+    }
+    setCompareOpen(true);
+  };
+
+  const shareUrl = "https://sahely.app/c/beach-trip-2026";
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard failed silently
+    }
+  };
+
+  const [newCommentText, setNewCommentText] = useState("");
+  const [compareComments, setCompareComments] = useState([
+    {
+      sender: "Omar",
+      initials: "OM",
+      color: "bg-amber-500",
+      text: "Azure's free beach access seals it for me."
+    },
+    {
+      sender: "Nour",
+      initials: "NR",
+      color: "bg-emerald-500",
+      text: "True, but Lagoon is cheaper / night 😊"
+    }
+  ]);
+
+  const categories = [
+    "Summer '24 Retreats",
+    "Honeymoon Villas",
+    "Beachfront Lofts",
+    "Family Reunions"
+  ];
+
+  const [activeCategory, setActiveCategory] = useState<string>("Summer '24 Retreats");
+
+  useEffect(() => {
+    const loadWishlist = () => {
+      const wishlist = getWishlist();
+      setItems(wishlist);
+    };
+
+    loadWishlist();
+    window.addEventListener("wishlist-updated", loadWishlist);
+    return () => {
+      window.removeEventListener("wishlist-updated", loadWishlist);
+    };
+  }, []);
+
+  const handleRemove = (id: string | number) => {
+    setRemovingId(id);
+    setTimeout(() => {
+      removeFromWishlist(id);
+      setRemovingId(null);
+    }, 300);
+  };
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessageText.trim()) return;
+    setMessages([...messages, { sender: "You", initials: "ME", color: "bg-[#1B2A41]", text: newMessageText }]);
+    setNewMessageText("");
+  };
+
+  const getCategoryCount = (category: string) => items.filter(item => item.category === category).length;
+  const filteredItems = items.filter(item => item.category === activeCategory);
+
+  const parseComment = (commentString?: string) => {
+    if (!commentString) return null;
+    const parts = commentString.split(":");
+    if (parts.length < 2) return { name: "Guest", text: commentString.replace(/"/g, "") };
+    return { name: parts[0].trim(), text: parts[1].replace(/"/g, "").trim() };
+  };
+
+  const getCommenterAvatar = (name: string) => {
+    const lowercaseName = name.toLowerCase();
+    if (lowercaseName.includes("omar")) return "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&q=80";
+    else if (lowercaseName.includes("nour") || lowercaseName.includes("sara") || lowercaseName.includes("farida") || lowercaseName.includes("habiba")) return "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80";
+    return "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&q=80";
+  };
+
+  return (
+    <div className="min-h-screen flex flex-row premium-dashboard bg-[#F4EBE1] overflow-hidden h-screen">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap');
+
+        .premium-dashboard {
+          font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .serif-title {
+          font-family: 'Playfair Display', 'Georgia', serif;
+        }
+      `}</style>
+
+      
+      <OwnerSidebar />
+
+<main className="flex-1 flex flex-col md:flex-row bg-[#F4EBE1] overflow-hidden h-screen md:ml-[260px] pt-16 md:pt-0">
+
+        
+        <div className="flex-1 flex flex-col overflow-hidden h-full">
+          <Navbar bgColor="bg-[#F4EBE1]" />
+
+          <div className="flex-1 overflow-y-auto px-8 pt-8 pb-16 transition-all duration-300">
+            
+            <div className="space-y-4 mb-8">
+              <div className="space-y-2">
+                <h1 className="serif-title text-[38px] font-semibold text-[#1B2A41] leading-tight transition-all duration-300">
+                  {chatOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
+                </h1>
+                <p className="text-[#5E6470] text-[14px]">
+                  {chatOpen 
+                    ? "Curated collection for: You, Omar, Nour, and Sara" 
+                    : "Manage your saved Mediterranean retreats and seasonal collections."}
+                </p>
+              </div>
+              
+              <div className="flex items-center gap-3 pt-1">
+                <button 
+                  onClick={() => setChatOpen(!chatOpen)}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
+                    chatOpen
+                      ? "bg-[#1B2A41] text-white border-[#1B2A41]"
+                      : "bg-white border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50"
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  Chat
+                </button>
+                <button 
+                  onClick={() => setShareOpen(true)}
+                  className="flex items-center gap-2 px-5 py-2 bg-white border border-[#1B2A41] text-[#1B2A41] rounded-full text-[13px] font-semibold hover:bg-gray-50 transition-colors shadow-sm cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4 text-[#1B2A41]" />
+                  Share Collection
+                </button>
+                <button 
+                  onClick={handleCompareClick}
+                  className={`px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
+                    selectedIds.size >= 2
+                      ? "bg-[#1B2A41] text-white border-[#1B2A41]"
+                      : "bg-white border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50"
+                  }`}
+                >
+                  Compare {selectedIds.size > 0 && `(${selectedIds.size})`}
+                </button>
+              </div>
+            </div>
+
+            {chatOpen ? (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
+                
+                <div className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group">
+                  <div className="relative h-[190px] overflow-hidden shrink-0">
+                    <img
+                      src="https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80"
+                      alt="Azure Beach Villa"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
+                    
+                    <span className="absolute bottom-3 left-3 bg-[#3B82F6] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
+                      SELECTED
+                    </span>
+
+                    <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                      <Star className="w-3 h-3 fill-white text-white" />
+                      <span>4.8 (456)</span>
+                    </div>
+
+                    <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
+                      <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 flex-1 flex flex-col">
+                    <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
+                      Azure Beach Villa
+                    </h3>
+                    
+                    <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
+                        <span className="truncate">North Coast, Egypt</span>
+                      </div>
+                      <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
+                        EGP 15,300 <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        Private Infinity Pool
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        Sleeps up to 6
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        ~EGP 1,700 vs Lagoon
+                      </p>
+                    </div>
+
+                    <button className="w-full border border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50 text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer">
+                      View Details
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group">
+                  <div className="relative h-[190px] overflow-hidden shrink-0">
+                    <img
+                      src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
+                      alt="Lagoon Retreat"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
+
+                    <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                      <Star className="w-3 h-3 fill-white text-white" />
+                      <span>4.9 (826)</span>
+                    </div>
+
+                    <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
+                      <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 flex-1 flex flex-col">
+                    <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
+                      Lagoon Retreat
+                    </h3>
+                    
+                    <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
+                        <span className="truncate">North Coast, Egypt</span>
+                      </div>
+                      <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
+                        EGP 17,000 <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        3 Minute Walk to Beach
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        Sleeps 8 (Large Groups)
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
+                        Crystal Lagoon Access
+                      </p>
+                    </div>
+
+                    <button className="w-full bg-[#C5A572] hover:bg-[#b59562] text-[#1B2A41] text-[11px] font-extrabold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer">
+                      View Details
+                    </button>
+                  </div>
+                </div>
+
+              </div>
+            ) : (
+              <>
+                <div className="mb-8">
+                  <div className="flex items-center overflow-x-auto scrollbar-none gap-8 border-b border-[#1B2A41]/10 pb-0.5">
+                    {categories.map((cat) => {
+                      const count = getCategoryCount(cat);
+                      const isActive = activeCategory === cat;
+                      return (
+                        <button
+                          key={cat}
+                          onClick={() => setActiveCategory(cat)}
+                          className={`pb-4 text-[14px] font-semibold transition-all relative shrink-0 cursor-pointer ${
+                            isActive
+                              ? "text-[#1B2A41]"
+                              : "text-[#5E6470] hover:text-[#1B2A41]"
+                          }`}
+                        >
+                          {cat} <span className="opacity-70 text-xs font-normal">({count})</span>
+                          {isActive && (
+                            <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#C5A572] rounded-full" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+                    <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
+                      <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
+                    </div>
+                    <h3 className="text-lg font-bold text-[#1B2A41] mb-1">No saved items</h3>
+                    <p className="text-sm text-[#5E6470] max-w-sm mb-6">
+                      Explore Mediterranean villas, lofts and retreats to add them to your curated wishlist.
+                    </p>
+                    <button
+                      onClick={() => router.push("/owner/dashboard")}
+                      className="bg-[#1B2A41] text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer"
+                    >
+                      Explore Retreats
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
+                    {filteredItems.map((item) => {
+                      const commentData = parseComment(item.comment);
+                      const isRemoving = removingId === item.id;
+                      
+                      return (
+                        <div
+                          key={item.id}
+                          className={`bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group transition-all duration-300 ${
+                            isRemoving ? "opacity-0 scale-95 pointer-events-none" : "opacity-100 scale-100"
+                          }`}
+                        >
+                          <div className="relative h-[190px] overflow-hidden shrink-0">
+                            <img
+                              src={item.image}
+                              alt={item.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                            />
+                            
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
+
+                            {item.badge && (
+                              <span className="absolute bottom-3 left-3 bg-[#C5A572] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
+                                {item.badge}
+                              </span>
+                            )}
+
+                            <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                              <Star className="w-3 h-3 fill-white text-white" />
+                              <span>{item.rating.toFixed(1)}</span>
+                            </div>
+
+                            {/* Checkbox selector */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSelect(item.id);
+                              }}
+                              className={`absolute top-3 left-3 w-8.5 h-8.5 rounded-full flex items-center justify-center shadow-md border-2 transition-all duration-200 cursor-pointer z-10 ${
+                                selectedIds.has(item.id)
+                                  ? "bg-[#1B2A41] border-[#1B2A41] text-[#C5A572]"
+                                  : "bg-white/80 backdrop-blur-sm border-white text-transparent hover:bg-white hover:border-[#1B2A41]/35 hover:text-gray-400"
+                              }`}
+                            >
+                              <Check className="w-4.5 h-4.5 stroke-[3]" />
+                            </button>
+
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemove(item.id);
+                              }}
+                              className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
+                            >
+                              <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
+                            </button>
+                          </div>
+
+                          <div className="p-5 flex-1 flex flex-col">
+                            <h3 className="font-bold text-[#1B2A41] text-[15px] group-hover:text-[#C5A572] transition-colors leading-tight mb-1">
+                              {item.title}
+                            </h3>
+
+                            <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
+                                <span className="truncate">{item.location}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-start justify-between mt-1 mb-4 gap-2">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-[10px] font-extrabold text-[#C5A572] tracking-wider uppercase">
+                                  Availability
+                                </span>
+                                <span
+                                  className={`text-[12.5px] font-bold leading-tight ${
+                                    item.availabilityStatus === "limited"
+                                      ? "text-red-500"
+                                      : item.availabilityStatus === "anytime"
+                                      ? "text-green-600 font-bold"
+                                      : "text-[#1B2A41]"
+                                  }`}
+                                >
+                                  {item.availabilityStatus === "limited"
+                                    ? item.availability
+                                    : item.availabilityStatus === "anytime"
+                                    ? "Available Anytime"
+                                    : item.availability || "Available"}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-col items-end gap-0.5 shrink-0">
+                                <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
+                                  EGP {item.price.toLocaleString()}
+                                </span>
+                                <span className="text-[#5E6470] text-[10px] font-medium">
+                                  per/night
+                                </span>
+                              </div>
+                            </div>
+
+                            <button className="w-full bg-[#1B2A41] text-white hover:bg-[#243652] text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mb-4 shadow-sm cursor-pointer">
+                              Check Dates
+                            </button>
+
+                            <div className="flex items-center gap-4 text-[#5E6470] text-[11px] pb-4">
+                              <div className="flex items-center gap-1.5">
+                                <Bed className="w-3.5 h-3.5 stroke-[1.8]" />
+                                <span>{item.beds} Beds</span>
+                              </div>
+                              {item.baths && (
+                                <div className="flex items-center gap-1.5">
+                                  <Bath className="w-3.5 h-3.5 stroke-[1.8]" />
+                                  <span>{item.baths} Baths</span>
+                                </div>
+                              )}
+                              {item.pool && (
+                                <div className="flex items-center gap-1.5">
+                                  <div className="w-3.5 h-3.5 bg-[#C5A572]/15 text-[#C5A572] rounded flex items-center justify-center font-bold text-[9px] scale-90">
+                                    P
+                                  </div>
+                                  <span>Pool</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {commentData && (
+                              <div className="bg-[#F5ECE1]/60 rounded-[20px] p-2.5 px-3 flex items-center gap-2.5 mt-auto">
+                                <div className="w-6.5 h-6.5 rounded-full overflow-hidden bg-gray-200 shrink-0 border border-gray-100">
+                                  <img
+                                    src={getCommenterAvatar(commentData.name)}
+                                    alt={commentData.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div className="text-[11px] text-[#5E6470] leading-snug">
+                                  <span className="font-bold text-[#1B2A41]">
+                                    {commentData.name}
+                                  </span>
+                                  : &quot;{commentData.text}&quot;
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+
+          </div>
+        </div>
+
+        {/* ─────────────── COLLABORATIVE CHAT PANEL (RIGHT SIDEBAR) ─────────────── */}
+          <div 
+  className={`w-full md:w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
+    chatOpen 
+      ? "mr-0 opacity-100" 
+      : "md:-mr-[400px] opacity-0 pointer-events-none absolute md:relative inset-0 md:inset-auto"
+  }`}
+>
+            <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={() => setChatOpen(false)}
+                  className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5 text-[#C5A572]" />
+                </button>
+                <div className="space-y-0.5">
+                  <h3 className="text-[14px] font-extrabold text-[#1B2A41] leading-none">
+                    Beach Trip 2026
+                  </h3>
+                  <p className="text-[11px] text-[#5E6470] font-medium">
+                    You, Omar, Nour, Sara
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex -space-x-2 overflow-hidden shrink-0">
+                <img 
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
+                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&q=80" 
+                  alt="Omar" 
+                />
+                <img 
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
+                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&q=80" 
+                  alt="Nour" 
+                />
+                <img 
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&q=80" 
+                  alt="Sara" 
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              
+              <div className="flex items-center justify-between gap-2 py-2 shrink-0">
+                <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
+                  <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                    <img
+                      src="https://images.unsplash.com/photo-1613977257363-707ba9348227?w=100&q=80"
+                      alt="Azure"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">Azure</div>
+                    <div className="text-[10px] text-[#5E6470] font-semibold">
+                      <span className="text-[#C5A572] mr-0.5">★</span>4.8 - 4,500
+                    </div>
+                  </div>
+                </div>
+
+                <span className="text-gray-400 font-medium text-[10px] uppercase px-1 shrink-0">vs</span>
+
+                <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
+                  <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                    <img
+                      src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&q=80"
+                      alt="Lagoon"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">Lagoon</div>
+                    <div className="text-[10px] text-[#5E6470] font-semibold">
+                      <span className="text-[#C5A572] mr-0.5">★</span>4.9 - 6,200
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {messages.map((msg, index) => (
+                  <div key={index} className="flex items-start gap-2.5">
+                    <div className={`w-7.5 h-7.5 rounded-full ${msg.color} text-white flex items-center justify-center font-bold text-[10.5px] shrink-0 shadow-sm uppercase`}>
+                      {msg.initials}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-[#1B2A41] text-[11px] mb-1 pl-0.5 leading-none">
+                        {msg.sender}
+                      </p>
+                      <div className="bg-[#FAF7F2] rounded-2xl rounded-tl-none p-3.5 text-[12px] text-[#5E6470] leading-relaxed max-w-[270px]">
+                        <p>{msg.text}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2">
+                <div className="flex items-center gap-1.5 text-[#1B2A41] font-extrabold text-[11px] mb-2 uppercase tracking-wider">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C5A572]" />
+                  Sahely AI
+                </div>
+                
+                <div className="bg-[#FAF7F2] border border-[#C5A572]/20 rounded-2xl p-4 text-[11.5px] text-[#5E6470] space-y-2.5">
+                  <span className="inline-block bg-[#C5A572]/15 text-[#1B2A41] text-[9px] font-extrabold px-2.5 py-1 rounded uppercase tracking-wider">
+                    Quick Compare
+                  </span>
+                  
+                  <div className="space-y-1.5 leading-relaxed text-[#5E6470]">
+                    <p>
+                      <span className="font-bold text-[#1B2A41]">Lagoon:</span> +0.1 ★, sleeps 8, 3 min to beach.
+                    </p>
+                    <p>
+                      <span className="font-bold text-[#1B2A41]">Azure:</span> private pool, -EGP 1,700/night.
+                    </p>
+                    <p className="font-bold text-[#1B2A41] pt-1">
+                      For a beach-first group, <span className="text-[#C5A572]">Lagoon wins.</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <p className="text-[10px] font-bold text-gray-400 mb-2.5 uppercase tracking-wider">
+                  Add from collection
+                </p>
+                <div className="flex items-center gap-2">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
+                    <img src="https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=80&q=80" alt="Villa 3" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
+                    <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=80&q=80" alt="Villa 4" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
+                    <img src="https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=80&q=80" alt="Villa 5" className="w-full h-full object-cover" />
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <div className="p-3 border-t border-gray-100 bg-white">
+              <form onSubmit={handleSendMessage} className="border border-gray-200 bg-white rounded-full flex items-center pl-4 pr-1.5 py-1">
+                <input
+                  type="text"
+                  placeholder="Message or ask AI to compare..."
+                  value={newMessageText}
+                  onChange={(e) => setNewMessageText(e.target.value)}
+                  className="flex-1 bg-transparent border-none outline-none text-xs text-gray-700 placeholder-gray-400 py-2.5"
+                />
+                <button 
+                  type="submit"
+                  className="w-8 h-8 rounded-full bg-[#1B2A41] hover:bg-[#243652] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5 text-white" />
+                </button>
+              </form>
+            </div>
+
+          </div>
+
+    </main>
+
+
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center animate-fade-in"
+          style={{
+            backgroundColor: "rgba(26, 28, 29, 0.17)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)"
+          }}
+          onClick={() => setShareOpen(false)}
+        >
+          <div
+            className="bg-white rounded-[28px] w-[370px] p-6 shadow-[0_12px_40px_rgba(0,0,0,0.06)] border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div className="flex items-center gap-3">
+               <div className="w-10 h-10 rounded-full bg-[#ffffff] flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
+  <Image src={sahelyLogo} alt="Sahely logo" width={24} height={24} className="object-contain" />
+</div>
+                <div>
+                  <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight">
+                    Beach Trip 2026
+                  </h3>
+                  <p className="text-[#5E6470] text-[11px] font-semibold mt-0.5">
+                    5 places • shareable link
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShareOpen(false)}
+                className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer shrink-0 mt-0.5"
+              >
+                <X className="w-4.5 h-4.5 text-[#5E6470]" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#FAF7F2] border border-gray-100 rounded-2xl px-4 py-3 mb-5">
+              <Link2 className="w-4 h-4 text-[#5E6470] shrink-0" />
+              <span className="flex-1 text-[11.5px] text-[#5E6470] truncate font-medium">
+                {shareUrl}
+              </span>
+              <button
+                onClick={handleCopyLink}
+                className="text-[11.5px] font-bold text-[#1B2A41] hover:text-[#C5A572] transition-colors shrink-0 cursor-pointer flex items-center gap-1"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    Copied
+                  </>
+                ) : (
+                  "Copy"
+                )}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2 mb-5.5 px-0.5">
+              <div className="flex flex-col items-center gap-1.5">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareUrl)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-12 h-12 rounded-full bg-[#25D366] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shadow-sm shrink-0"
+                >
+                  <FaWhatsapp className="w-[22px] h-[22px] text-white" />
+                </a>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  Whatsapp
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#F77737] via-[#E1306C] to-[#833AB4] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shadow-sm shrink-0"
+                >
+                  <FaInstagram className="w-[20px] h-[20px] text-white" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  Instagram
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-[#1B2A41] flex items-center justify-center hover:bg-[#243652] transition-colors cursor-pointer shadow-sm shrink-0"
+                >
+                  <Upload className="w-[20px] h-[20px] text-white" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal whitespace-nowrap">
+                  Telegram/Send
+                </span>
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5">
+                <button
+                  onClick={handleCopyLink}
+                  className="w-12 h-12 rounded-full bg-[#F0F2F5] hover:bg-[#E4E6EB] flex items-center justify-center transition-colors cursor-pointer shadow-sm shrink-0"
+                >
+                  <MoreHorizontal className="w-[20px] h-[20px] text-[#5E6470]" />
+                </button>
+                <span className="text-[#5E6470] text-[10.5px] font-semibold text-center leading-normal">
+                  More
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-[#FFF9EC] border border-[#FFF3D6]/35 rounded-[18px] pl-4 pr-3 py-2.5 mb-5.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6)]">
+              <span className="text-[#1B2A41] text-[11px] font-bold">
+                Invite friends to add & vote on places
+              </span>
+              <button className="bg-[#C5A572] hover:bg-[#B39362] text-white text-[11px] font-extrabold px-3.5 py-1.5 rounded-full transition-colors cursor-pointer shadow-sm">
+                Invite
+              </button>
+            </div>
+
+            <button
+              onClick={() => setShareOpen(false)}
+              className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white font-bold py-3.5 rounded-2xl text-[13.5px] transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {compareOpen && (
+        <CompareCollection
+          properties={items.filter((item) => selectedIds.has(item.id))}
+          collectionName={activeCategory}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
+
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#1B2A41] text-[#C5A572] border border-[#C5A572]/30 px-6 py-3.5 rounded-2xl shadow-xl flex items-center gap-2 animate-fade-in">
+          <span className="font-bold text-[13px]">{toastMessage}</span>
+        </div>
+      )}
+    </div>
+  );
+}

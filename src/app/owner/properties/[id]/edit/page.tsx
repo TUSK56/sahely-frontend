@@ -1,0 +1,253 @@
+"use client";
+
+import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
+import Navbar from "@/src/components/shared/Navbar";
+import { ChevronLeft, Plus, Minus, AlertTriangle, X, Check, GripVertical } from "lucide-react";
+
+const propertyNames: Record<string, string> = {
+  p1: "Azure Beach Villa",
+};
+
+const initialPhotos = [
+  { id: "ph1", url: "https://images.unsplash.com/photo-1602002418082-a4443e081dd1?w=400&q=80", cover: true },
+  { id: "ph2", url: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=400&q=80", cover: false },
+  { id: "ph3", url: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=400&q=80", cover: false },
+];
+
+const initialAmenities = ["Pool", "WiFi", "AC", "Smart Lock"];
+
+export default function EditPropertyPage() {
+  const router = useRouter();
+  const params = useParams<{ id: string }>();
+  const propertyName = propertyNames[params.id] ?? "Property";
+
+  const [price, setPrice] = useState(4500);
+  const [savedPrice, setSavedPrice] = useState(4500);
+  const [instantBooking, setInstantBooking] = useState(true);
+  const [description, setDescription] = useState(
+    "A stunning beachfront villa with private pool, panoramic sea views and direct beach access. Sleeps 6 across 4 bedrooms."
+  );
+  const [amenities, setAmenities] = useState(initialAmenities);
+
+  const maxLength = 400;
+
+  const removeAmenity = (name: string) => {
+    setAmenities((prev) => prev.filter((a) => a !== name));
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-edit-property">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        .owner-edit-property { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      `}</style>
+
+      <Sidebar mode="owner" />
+
+      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <Navbar bgColor="bg-white" />
+
+        <div className="w-full px-8 pb-12 pt-6">
+          {/* Breadcrumb */}
+          <p className="text-xs text-[#5E6470] mb-4">
+            <span>Portfolio</span>
+            <span className="mx-1.5">/</span>
+            <span>{propertyName}</span>
+            <span className="mx-1.5">/</span>
+            <span className="text-[#1A1A1A] font-medium">Edit Details</span>
+          </p>
+
+          <button
+            onClick={() => router.push(`/owner/properties/${params.id}`)}
+            className="flex items-center gap-1 text-sm font-semibold text-[#5E6470] hover:text-[#1A1A1A] transition-colors mb-4"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <h1 className="text-[#1A1A1A] font-bold text-2xl mb-0.5">Edit Property</h1>
+          <p className="text-[#5E6470] text-sm mb-6">{propertyName}</p>
+
+          {/* Nightly Price */}
+          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
+                  Nightly price
+                </p>
+                <p className="text-xs text-[#5E6470]">Set your base rate for standard nights.</p>
+              </div>
+              <label className="flex items-center gap-2 shrink-0">
+                <span className="text-xs font-medium text-[#5E6470]">Instant Booking</span>
+                <button
+  onClick={() => setInstantBooking((v) => !v)}
+  className={`w-10 h-6 rounded-full transition-colors relative shrink-0 ${
+    instantBooking ? "bg-[#C5A572]" : "bg-gray-200"
+  }`}
+>
+  <span
+    className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+      instantBooking ? "translate-x-4" : "translate-x-0"
+    }`}
+  />
+</button>
+              </label>
+            </div>
+
+            <div className="flex flex-col items-center gap-1 mb-4">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#9AA1AC]">
+                EGP / night
+              </p>
+              <div className="flex items-center gap-6">
+                <button
+                  onClick={() => setPrice((p) => Math.max(0, p - 100))}
+                  className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-[#1A1A1A] hover:bg-gray-50 transition-colors"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="text-[#1A1A1A] font-bold text-3xl min-w-[110px] text-center">
+                  {price.toLocaleString()}
+                </span>
+                <button
+                  onClick={() => setPrice((p) => p + 100)}
+                  className="w-9 h-9 rounded-full bg-[#1B2A41] flex items-center justify-center text-white hover:bg-[#243652] transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-[#EAF7EE] text-[#1B7A43] text-xs font-medium text-center rounded-lg py-2.5">
+              Applies immediately to new bookings · current EGP {savedPrice.toLocaleString()}
+            </div>
+          </div>
+
+          {/* Photos */}
+          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
+                  Photos
+                </p>
+                <p className="text-xs text-[#5E6470]">Drag to reorder. High resolution images work best.</p>
+              </div>
+              <button className="text-[#C5A572] text-xs font-semibold hover:underline shrink-0">
+                Add only
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-3">
+              {initialPhotos.map((photo) => (
+                <div
+                  key={photo.id}
+                  className="relative h-24 rounded-xl overflow-hidden border border-gray-100"
+                >
+                  <img src={photo.url} alt="" className="w-full h-full object-cover" />
+                  {photo.cover && (
+                    <span className="absolute top-1.5 left-1.5 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-0.5 rounded">
+                      COVER
+                    </span>
+                  )}
+                </div>
+              ))}
+              <button className="h-24 rounded-xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-1 text-[#9AA1AC] hover:text-[#C5A572]">
+                <Plus className="w-5 h-5" />
+                <span className="text-[10px] font-semibold">Add Photos</span>
+              </button>
+            </div>
+
+            <p className="text-[11px] text-[#9AA1AC] mt-3">
+              Existing photos can&apos;t be deleted here.{" "}
+              <button className="text-[#C5A572] font-semibold hover:underline">
+                Request removal from support →
+              </button>
+            </p>
+          </div>
+
+          {/* Description */}
+          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-4">
+              Description
+            </p>
+
+            <div className="flex items-start gap-2 bg-[#FDEDED] rounded-lg px-4 py-3 mb-4">
+              <AlertTriangle className="w-4 h-4 text-[#D64545] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#D64545]">
+                <span className="font-semibold">Note: Privacy Policy Compliance</span>
+                <br />
+                No phone numbers or social media accounts allowed in property descriptions.
+              </p>
+            </div>
+
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value.slice(0, maxLength))}
+              rows={4}
+              className="w-full text-sm text-[#1A1A1A] border border-gray-100 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+            />
+            <p className="text-right text-[10px] text-[#9AA1AC] mt-1">
+              {description.length} / {maxLength}
+            </p>
+          </div>
+
+          {/* Features & Amenities */}
+          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+            <div className="flex items-start justify-between mb-1">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
+                  Features &amp; amenities
+                </p>
+                <p className="text-xs text-[#5E6470]">Highlight what makes your villa special.</p>
+              </div>
+              <span className="text-[10px] font-semibold text-[#C5A572] bg-[#F4EBE1] px-2.5 py-1 rounded-full shrink-0">
+                Reviewed · 24h
+              </span>
+            </div>
+
+            <p className="text-[11px] text-[#9AA1AC] mb-4">
+              Edits to the guest checklist are reviewed by Sahely before going live (~24h).
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {amenities.map((a) => (
+                <span
+                  key={a}
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-white"
+                >
+                  {a}
+                  <Check className="w-3.5 h-3.5" />
+                  <button onClick={() => removeAmenity(a)} className="ml-0.5">
+                    <X className="w-3 h-3 text-white/60 hover:text-[#D64545]" />
+                  </button>
+                </span>
+              ))}
+              <button className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-dashed border-[#C5A572] text-[#C5A572] hover:bg-[#F4EBE1] transition-colors">
+                <Plus className="w-3.5 h-3.5" /> Add
+              </button>
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex items-center justify-end gap-3">
+            <button
+              onClick={() => router.push(`/owner/properties/${params.id}`)}
+              className="bg-white border border-gray-200 text-[#1A1A1A] text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              Discard All
+            </button>
+            <button
+              onClick={() => {
+                setSavedPrice(price);
+                router.push(`/owner/properties/${params.id}`);
+              }}
+              className="bg-[#1B2A41] text-white text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-[#243652] transition-colors"
+            >
+              Apply Changes
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

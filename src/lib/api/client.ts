@@ -29,8 +29,8 @@ export function clearAuthToken(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
-function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
+export function getRefreshToken(): string | null {
+    if (typeof window === "undefined") return null;
   return localStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
@@ -39,7 +39,7 @@ function setRefreshToken(token: string): void {
   localStorage.setItem(REFRESH_TOKEN_KEY, token);
 }
 
-function clearRefreshToken(): void {
+export function clearRefreshToken(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(REFRESH_TOKEN_KEY);
 }

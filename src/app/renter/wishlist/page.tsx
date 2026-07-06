@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Heart,
@@ -758,9 +760,9 @@ export default function WishlistPage() {
           >
             <div className="flex items-start justify-between mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#1B2A41] flex items-center justify-center shrink-0 shadow-sm">
-                  <SahelyLogo className="w-5.5 h-[18px]" color="#FFFFFF" accentColor="#C5A572" />
-                </div>
+               <div className="w-10 h-10 rounded-full bg-[#ffffff] flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
+  <Image src={sahelyLogo} alt="Sahely logo" width={24} height={24} className="object-contain" />
+</div>
                 <div>
                   <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight">
                     Beach Trip 2026
