@@ -44,7 +44,7 @@ export default function EditPropertyPage() {
         .owner-edit-property { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar  />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
@@ -70,7 +70,7 @@ export default function EditPropertyPage() {
           <p className="text-[#5E6470] text-sm mb-6">{propertyName}</p>
 
           {/* Nightly Price */}
-          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+          <div className="bg-white rounded-2xl px-6 py-12 shadow-sm border border-gray-100 mb-5">
             <div className="flex items-start justify-between mb-5">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
@@ -95,18 +95,18 @@ export default function EditPropertyPage() {
               </label>
             </div>
 
-            <div className="flex flex-col items-center gap-1 mb-4">
+            <div className="flex flex-col items-center gap-2 mb-8">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#9AA1AC]">
                 EGP / night
               </p>
               <div className="flex items-center gap-6">
                 <button
                   onClick={() => setPrice((p) => Math.max(0, p - 100))}
-                  className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-[#1A1A1A] hover:bg-gray-50 transition-colors"
+                  className="w-11 h-11 rounded-full border border-gray-200 flex items-center justify-center text-[#1A1A1A] hover:bg-gray-50 transition-colors"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="text-[#1A1A1A] font-bold text-3xl min-w-[110px] text-center">
+                <span className="text-[#1A1A1A] font-bold text-5xl min-w-[160px] text-center">
                   {price.toLocaleString()}
                 </span>
                 <button
@@ -124,10 +124,10 @@ export default function EditPropertyPage() {
           </div>
 
           {/* Photos */}
-          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+          <div className="bg-white rounded-2xl px-6 py-6 shadow-sm border border-gray-100 mb-5">
             <div className="flex items-start justify-between mb-4">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
+                <p className="text-[20px] font-bold uppercase tracking-widest text-[#0F1E2D] mb-1">
                   Photos
                 </p>
                 <p className="text-xs text-[#5E6470]">Drag to reorder. High resolution images work best.</p>
@@ -137,25 +137,30 @@ export default function EditPropertyPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-3">
-              {initialPhotos.map((photo) => (
-                <div
-                  key={photo.id}
-                  className="relative h-24 rounded-xl overflow-hidden border border-gray-100"
-                >
-                  <img src={photo.url} alt="" className="w-full h-full object-cover" />
-                  {photo.cover && (
-                    <span className="absolute top-1.5 left-1.5 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-0.5 rounded">
-                      COVER
-                    </span>
-                  )}
-                </div>
-              ))}
-              <button className="h-24 rounded-xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-1 text-[#9AA1AC] hover:text-[#C5A572]">
-                <Plus className="w-5 h-5" />
-                <span className="text-[10px] font-semibold">Add Photos</span>
-              </button>
-            </div>
+            <div className="grid grid-cols-4 gap-4">
+  {initialPhotos.map((photo) => (
+    <div
+      key={photo.id}
+      className="relative h-56 rounded-2xl overflow-hidden border border-gray-100 group"
+    >
+      <img src={photo.url} alt="" className="w-full h-full object-cover" />
+      {photo.cover && (
+        <span className="absolute top-2 left-2 bg-[#C9A04A] text-white text-[9px] font-bold px-2.5 py-1 rounded-md">
+          COVER
+        </span>
+      )}
+      <button className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+        <GripVertical className="w-3.5 h-3.5 text-white" />
+      </button>
+    </div>
+  ))}
+  <button className="h-56 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-2 text-[#9AA1AC] hover:text-[#C5A572]">
+    <div className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center">
+      <Plus className="w-4 h-4" />
+    </div>
+    <span className="text-xs font-semibold">Add Photos</span>
+  </button>
+</div>
 
             <p className="text-[11px] text-[#9AA1AC] mt-3">
               Existing photos can&apos;t be deleted here.{" "}

@@ -1,0 +1,793 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ChevronRight,
+  ChevronLeft,
+  Building2,
+  Clock,
+  AlertTriangle,
+  FileText,
+} from "lucide-react";
+import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
+import Navbar from "@/src/components/shared/Navbar";
+
+/* ───────── types ───────── */
+type Period = "Month" | "Quarter" | "Year";
+type TxStatus = "Paid" | "Pending";
+
+interface Transaction {
+  id: string;
+  property: string;
+  date: string;
+  amount: number;
+  status: TxStatus;
+}
+
+/* ───────── mock data ───────── */
+const TRANSACTIONS: Transaction[] = [
+  { id: "1", property: "Azure Villa",   date: "Jun 16", amount: 18_000, status: "Paid"    },
+  { id: "2", property: "Golden Dunes",  date: "Jun 11", amount: 15_200, status: "Pending" },
+];
+
+const BALANCE    = 68_400;
+const CHANGE_PCT = 12;
+const UPCOMING   = 24_500;
+const PAID       = 38_900;
+const PENDING_AMT = 5_000;
+const VIOLATIONS  = 1;
+
+/* ───────── helpers ───────── */
+function shortAmount(n: number) {
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
+  return n.toLocaleString();
+}
+
+/* ───────── sub-components ───────── */
+
+function PeriodTabs({
+  active,
+  onChange,
+}: {
+  active: Period;
+  onChange: (p: Period) => void;
+}) {
+  const items: Period[] = ["Month", "Quarter", "Year"];
+  return (
+    <div className="flex gap-2">
+      {items.map((p) => (
+        <button
+          key={p}
+          onClick={() => onChange(p)}
+          className={`px-5 py-2 rounded-full text-sm font-semibold transition-all ${
+            active === p
+              ? "bg-[#1B2A41] text-white"
+              : "bg-transparent border border-[#D5CFC5] text-[#5E6470] hover:border-[#1B2A41] hover:text-[#1B2A41]"
+          }`}
+        >
+          {p}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function BalanceCard({ balance }: { balance: number }) {
+  return (
+    <div className="bg-[#1B2A41] rounded-2xl px-7 py-6">
+      <p className="text-white/60 text-xs font-medium mb-1 tracking-wide">This Month</p>
+      <div className="flex items-baseline gap-3">
+        <span className="text-white text-3xl font-bold tracking-tight">
+          EGP {balance.toLocaleString()}
+        </span>
+        <span className="text-[#34D399] text-sm font-semibold">+{CHANGE_PCT}%</span>
+      </div>
+    </div>
+  );
+}
+
+function StatsRow({ paid }: { paid: number }) {
+  const stats = [
+    { label: "UPCOMING", value: shortAmount(UPCOMING), color: "text-[#1B2A41]" },
+    { label: "PAID",     value: shortAmount(paid),     color: "text-[#059669]" },
+    { label: "PENDING",  value: shortAmount(PENDING_AMT), color: "text-[#D97706]" },
+  ];
+
+  return (
+    <div className="grid grid-cols-3 gap-4 bg-transparent py-2">
+      {stats.map((s) => (
+        <div
+          key={s.label}
+          className="bg-white border border-[#EDE8E0] rounded-2xl p-5 shadow-sm text-left flex flex-col justify-center"
+        >
+          <p className="text-[10px] font-bold tracking-wider text-[#9AA1AC] uppercase mb-1">
+            {s.label}
+          </p>
+          <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: () => void }) {
+  const isPaid = tx.status === "Paid";
+  const isWithdrawal = tx.property.includes("Withdrawal");
+  return (
+    <div 
+      onClick={isWithdrawal ? undefined : onClick}
+      className={`flex items-center justify-between py-4 border-b border-[#EDE8E0] last:border-b-0 ${
+        isWithdrawal ? "" : "cursor-pointer hover:bg-black/[0.01] px-2 -mx-2 rounded-xl transition-all"
+      }`}
+    >
+      <div>
+        <p className="text-[#1B2A41] text-sm font-semibold">{tx.property}</p>
+        <p className="text-[#9AA1AC] text-xs mt-0.5">{tx.date}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="text-[#1B2A41] text-sm font-bold">
+          {isWithdrawal ? "-" : "+"}{tx.amount.toLocaleString()}
+        </span>
+        <span
+          className="text-[10px] font-bold px-2.5 py-1 rounded-full"
+          style={{
+            backgroundColor: isPaid ? "#E8F8F0" : "#FDF6E2",
+            color: isPaid ? "#059669" : "#B48406"
+          }}
+        >
+          {tx.status}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PayoutNotice() {
+  return (
+    <div className="flex items-start gap-3 bg-[#FEFCE8] border border-[#EDE8E0] rounded-xl px-5 py-4">
+      <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+      <div>
+        <p className="text-[#1B2A41] text-sm font-semibold">
+          Payouts are released 48h after guest check-in.
+        </p>
+        <p className="text-[#9AA1AC] text-xs mt-0.5">
+          Pending funds appear here until cleared
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ViolationsCard() {
+  return (
+    <button className="w-full flex items-center gap-4 bg-white border border-[#EDE8E0] rounded-xl px-5 py-4 hover:border-[#C5A572] transition-colors group">
+      <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: '#FEF2F2' }}>
+        <AlertTriangle className="w-5 h-5" style={{ color: '#B91C1C' }} />
+      </div>
+      <div className="text-left flex-1">
+        <p className="text-[#1B2A41] text-sm font-bold">Violations</p>
+        <p className="text-[#9AA1AC] text-xs mt-0.5">
+          {VIOLATIONS} active · review details
+        </p>
+      </div>
+      <ChevronRight className="w-5 h-5 text-[#D5CFC5] group-hover:text-[#C5A572] transition-colors" />
+    </button>
+  );
+}
+
+/* ───────── main page ───────── */
+
+export default function OwnerWalletPage() {
+  const [balance, setBalance] = useState(BALANCE);
+  const [paid, setPaid] = useState(PAID);
+  const [transactions, setTransactions] = useState<Transaction[]>(TRANSACTIONS);
+  const [period, setPeriod] = useState<Period>("Month");
+
+  const [view, setView] = useState<"dashboard" | "withdraw" | "success" | "txDetail">("dashboard");
+  const [withdrawAmount, setWithdrawAmount] = useState<number>(20000);
+  const [selectedPercent, setSelectedPercent] = useState<string | null>("50%");
+  const [showBankModal, setShowBankModal] = useState(false);
+  const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
+
+  const [refNum, setRefNum] = useState("");
+  const [reqDateTime, setReqDateTime] = useState("");
+  const [estArrival, setEstArrival] = useState("");
+
+  const mockBanks = [
+    { name: "CIB Bank", accNum: "EG**4821", owner: "Layla Mansour" },
+    { name: "QNB Alahli", accNum: "EG**9932", owner: "Layla Mansour" },
+    { name: "HSBC Egypt", accNum: "EG**1074", owner: "Layla Mansour" },
+  ];
+  const [selectedBank, setSelectedBank] = useState(mockBanks[0]);
+
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value.replace(/,/g, "");
+    if (rawVal === "") {
+      setWithdrawAmount(0);
+      setSelectedPercent(null);
+      return;
+    }
+    
+    const val = parseInt(rawVal, 10);
+    if (isNaN(val)) return;
+
+    setWithdrawAmount(val);
+    
+    // Update active percentage button if it matches
+    const pct25 = Math.round(paid * 0.25);
+    const pct50 = Math.round(paid * 0.50);
+    const pct75 = Math.round(paid * 0.75);
+    const pctAll = paid;
+
+    if (val === pct25) setSelectedPercent("25%");
+    else if (val === pct50) setSelectedPercent("50%");
+    else if (val === pct75) setSelectedPercent("75%");
+    else if (val === pctAll) setSelectedPercent("All");
+    else setSelectedPercent(null);
+  };
+
+  const handlePercentClick = (pct: string) => {
+    setSelectedPercent(pct);
+    if (pct === "25%") {
+      setWithdrawAmount(Math.round(paid * 0.25));
+    } else if (pct === "50%") {
+      setWithdrawAmount(Math.round(paid * 0.50));
+    } else if (pct === "75%") {
+      setWithdrawAmount(Math.round(paid * 0.75));
+    } else if (pct === "All") {
+      setWithdrawAmount(paid);
+    }
+  };
+
+  const handleWithdrawSubmit = () => {
+    if (withdrawAmount <= 0 || withdrawAmount > paid) return;
+
+    // Generate static transaction details
+    const generatedRef = `PO-${Math.floor(4000 + Math.random() * 9000)}-2026`;
+    const now = new Date();
+    const formattedDateTime = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + 
+      `, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}`;
+    
+    const arrivalDate = new Date();
+    arrivalDate.setDate(arrivalDate.getDate() + 2);
+    const formattedArrival = arrivalDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    
+    setRefNum(generatedRef);
+    setReqDateTime(formattedDateTime);
+    setEstArrival(formattedArrival);
+
+    const amt = withdrawAmount;
+    setPaid((prev) => prev - amt);
+    setBalance((prev) => prev - amt);
+    
+    const newTx: Transaction = {
+      id: (transactions.length + 1).toString(),
+      property: `Withdrawal to ${selectedBank.name}`,
+      date: now.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      amount: amt,
+      status: "Pending",
+    };
+    setTransactions((prev) => [newTx, ...prev]);
+
+    setView("success");
+  };
+
+  const handleDownloadReceipt = () => {
+    alert(`Receipt downloaded successfully! Reference: ${refNum}`);
+  };
+
+  const handleDone = () => {
+    setView("dashboard");
+  };
+
+  if (view === "withdraw") {
+    return (
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+          .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        `}</style>
+
+        <Sidebar />
+
+        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+          <Navbar bgColor="bg-[#F4EBE1]" />
+
+          <div className="w-full px-8 pb-12 pt-6">
+            {/* Header row */}
+            <div className="flex items-center gap-4 mb-6">
+              <button 
+                onClick={() => setView("dashboard")}
+                className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-[#EDE8E0] shadow-sm hover:bg-gray-50 transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
+              </button>
+              <h1 className="text-[#1B2A41] font-bold text-2xl">Withdraw to Bank</h1>
+            </div>
+
+            {/* Available to withdraw card */}
+            <div className="bg-[#1B2A4E] rounded-2xl px-8 py-6 mb-6 text-left relative overflow-hidden">
+              <p className="text-white/60 text-xs font-semibold tracking-wider mb-2">Available to withdraw</p>
+              <p className="text-[#C5A35D] text-3xl font-extrabold mb-2">
+                <span className="text-xl font-bold mr-1">EGP</span> {paid.toLocaleString()}
+              </p>
+              <p className="text-white/40 text-xs">
+                EGP {PENDING_AMT.toLocaleString()} still pending (clears 48h after check-in)
+              </p>
+            </div>
+
+            {/* Amount to withdraw section */}
+            <div className="mb-6">
+              <label className="block text-[#1B2A41] text-sm font-semibold mb-2 text-left">
+                Amount to withdraw
+              </label>
+              
+              <div className="bg-white border border-[#EDE8E0] rounded-2xl py-6 flex items-center justify-center gap-2 shadow-sm focus-within:border-[#C5A572] transition-colors">
+                <span className="text-[#9AA1AC] text-xl font-medium">EGP</span>
+                <input
+                  type="text"
+                  value={withdrawAmount === 0 ? "" : withdrawAmount.toLocaleString()}
+                  onChange={handleAmountChange}
+                  className="text-[#1B2A41] text-3xl font-bold bg-transparent outline-none border-none text-left w-[130px]"
+                  placeholder="0"
+                />
+              </div>
+
+              {/* Percent buttons */}
+              <div className="flex justify-center gap-3 mt-4">
+                {["25%", "50%", "75%", "All"].map((pct) => {
+                  const isSelected = selectedPercent === pct;
+                  return (
+                    <button
+                      key={pct}
+                      onClick={() => handlePercentClick(pct)}
+                      className={`px-6 py-2.5 rounded-xl text-sm font-bold border transition-all ${
+                        isSelected
+                          ? "bg-[#1B2A41] border-[#1B2A41] text-white"
+                          : "bg-white border-[#EDE8E0] text-[#1B2A41] hover:border-[#1B2A41] hover:bg-gray-50"
+                      }`}
+                    >
+                      {pct}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* To account section */}
+            <div className="mb-6">
+              <label className="block text-[#1B2A41] text-sm font-semibold mb-2 text-left">
+                To account
+              </label>
+              <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm">
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-[#F9F6F1] rounded-full flex items-center justify-center shrink-0 mr-4 border border-[#EDE8E0]/40">
+                    <Building2 className="w-5 h-5 text-[#C5A572]" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-[#1B2A41] font-bold text-sm">
+                      {selectedBank.name} · {selectedBank.accNum}
+                    </p>
+                    <p className="text-[#9AA1AC] text-xs mt-0.5">{selectedBank.owner}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowBankModal(true)}
+                  className="text-[#C5A572] hover:text-[#B49667] font-bold text-sm transition-colors cursor-pointer"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+
+            {/* Notice card */}
+            <div className="flex items-start gap-3 bg-[#F6F1E9] border border-[#EDE8E0]/60 rounded-xl px-5 py-4 mb-8 text-left">
+              <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+              <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
+                Funds arrive in 2 working days. No fee for transfers over EGP 5,000.
+              </p>
+            </div>
+
+            {/* Final action button */}
+            <button
+              onClick={handleWithdrawSubmit}
+              disabled={withdrawAmount <= 0 || withdrawAmount > paid}
+              className={`w-full text-sm font-bold px-6 py-4 rounded-xl transition-all ${
+                withdrawAmount <= 0 || withdrawAmount > paid
+                  ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                  : "bg-[#1B2A41] text-white hover:bg-[#243652] active:scale-[0.99] shadow-md cursor-pointer"
+              }`}
+            >
+              Withdraw EGP {withdrawAmount.toLocaleString()}
+            </button>
+          </div>
+        </div>
+
+        {/* Change Bank Account Slide-up Modal */}
+        {showBankModal && (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 backdrop-blur-sm transition-opacity">
+            <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+              <div className="px-6 py-5 border-b border-[#EDE8E0] flex justify-between items-center">
+                <h3 className="text-[#1B2A41] font-bold text-lg">Select Bank Account</h3>
+                <button 
+                  onClick={() => setShowBankModal(false)}
+                  className="text-[#9AA1AC] hover:text-[#1B2A41] font-bold text-lg"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="p-6 flex flex-col gap-3">
+                {mockBanks.map((bank, index) => (
+                  <button
+                    key={index}
+                    onClick={() => {
+                      setSelectedBank(bank);
+                      setShowBankModal(false);
+                    }}
+                    className={`w-full flex items-center justify-between p-4 rounded-xl border text-left transition-all ${
+                      selectedBank.accNum === bank.accNum
+                        ? "border-[#C5A572] bg-[#FDFBF7]"
+                        : "border-[#EDE8E0] hover:border-gray-300 hover:bg-gray-50"
+                    }`}
+                  >
+                    <div className="flex items-center">
+                      <div className="w-10 h-10 bg-[#F9F6F1] rounded-full flex items-center justify-center shrink-0 mr-3">
+                        <Building2 className="w-4 h-4 text-[#C5A572]" />
+                      </div>
+                      <div>
+                        <p className="text-[#1B2A41] font-bold text-sm">{bank.name}</p>
+                        <p className="text-[#9AA1AC] text-xs mt-0.5">{bank.accNum}</p>
+                      </div>
+                    </div>
+                    {selectedBank.accNum === bank.accNum && (
+                      <span className="text-[#C5A572] font-bold text-sm">Active</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    );
+  }
+
+  if (view === "success") {
+    return (
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+          .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        `}</style>
+
+        <Sidebar />
+
+        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+          <Navbar bgColor="bg-[#F4EBE1]" />
+
+          <div className="w-full px-8 pb-12 pt-6">
+            {/* Header row */}
+            <div className="flex items-center gap-4 mb-6">
+              <button 
+                onClick={() => setView("withdraw")}
+                className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-[#EDE8E0] shadow-sm hover:bg-gray-50 transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
+              </button>
+              <h1 className="text-[#1B2A41] font-bold text-2xl">Withdraw to Bank</h1>
+            </div>
+
+            {/* Checkmark animation header */}
+            <div className="flex flex-col items-center mt-6 mb-8 text-center animate-in fade-in slide-in-from-bottom-4 duration-300">
+              <div className="w-25 h-25 bg-[#C5A572]/15 text-[#C5A572] rounded-full flex items-center justify-center relative mb-4">
+                <div className="w-22 h-22 bg-[#C5A572] rounded-full flex items-center justify-center text-white shadow-inner animate-bounce">
+                  <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+              </div>
+              <h2 className="text-[#1B2A41] text-2xl font-bold">Withdrawal requested</h2>
+              <p className="text-[#5E6470] text-sm mt-2 max-w-md">
+                EGP {withdrawAmount.toLocaleString()} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
+              </p>
+            </div>
+
+            {/* Receipt card */}
+            <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 w-full text-left animate-in fade-in slide-in-from-bottom-6 duration-400">
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Amount</span>
+                <span className="text-[#1B2A41] text-sm font-bold">EGP {withdrawAmount.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">To</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{selectedBank.name} · {selectedBank.accNum}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Reference</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{refNum}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Requested</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{reqDateTime}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Est. arrival</span>
+                <span className="text-[#059669] text-sm font-bold">{estArrival}</span>
+              </div>
+
+              {/* Muted yellow warning inside card */}
+              <div className="flex items-start gap-3 bg-[#FDFBF7] border border-[#EDE8E0]/40 rounded-xl px-5 py-4 mt-6">
+                <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+                <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
+                  We'll notify you when the transfer is sent to your bank.
+                </p>
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex flex-col gap-3 w-full animate-in fade-in slide-in-from-bottom-8 duration-500">
+              <button 
+                onClick={handleDownloadReceipt}
+                className="w-full bg-[#F6F1E9] border border-[#1A2138] text-[#1A2138] font-bold py-4 rounded-xl hover:bg-[gray-50] active:scale-[0.99] transition-all shadow-sm cursor-pointer"
+              >
+                Download receipt
+              </button>
+              <button 
+                onClick={handleDone}
+                className="w-full bg-[#1B2A41] text-white font-bold py-4 rounded-xl hover:bg-[#243652] active:scale-[0.99] transition-all shadow-md cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const getTxDetailData = (id: string | null) => {
+    if (id === "2") {
+      return {
+        title: "Golden Dunes Villa",
+        location: "Almaza Bay • Booking SHLY-4421",
+        guestName: "Nour Mansour",
+        guestRating: "2 adults · ★ 4.8",
+        avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150",
+        checkIn: "Jun 11 · 3:00 PM",
+        checkOut: "Jun 14 · 11:00 AM",
+        nights: "3",
+        guests: "2 (2A)",
+        basePriceLabel: "EGP 5,500 x 3",
+        basePriceVal: "16,500",
+        cleaningFeeVal: "400",
+        sahelyFeeVal: "-2,535",
+        totalPayoutVal: "EGP 14,365",
+        payoutNotice: "Payout released 48h after check-in - expected Jun 13."
+      };
+    }
+    return {
+      title: "Azure Beach Villa",
+      location: "Hacienda Bay • Booking SHLY-8842",
+      guestName: "Omar Khalil",
+      guestRating: "2 adults, 2 children · ★ 4.9",
+      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150",
+      checkIn: "Jun 21 · 3:00 PM",
+      checkOut: "Jun 25 · 11:00 AM",
+      nights: "4",
+      guests: "4 (2A · 2C)",
+      basePriceLabel: "EGP 4,500 x 4",
+      basePriceVal: "18,000",
+      cleaningFeeVal: "500",
+      sahelyFeeVal: "-2,775",
+      totalPayoutVal: "EGP 15,725",
+      payoutNotice: "Payout released 48h after check-in - expected Jun 23."
+    };
+  };
+
+  if (view === "txDetail") {
+    const txData = getTxDetailData(selectedTxId);
+    return (
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+          .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        `}</style>
+
+        <Sidebar />
+
+        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+          <Navbar bgColor="bg-[#F4EBE1]" />
+
+          <div className="w-full px-8 pb-12 pt-6">
+            {/* Cover Image card */}
+            <div className="relative w-full h-80 rounded-3xl overflow-hidden mb-6 shadow-sm animate-in fade-in zoom-in-95 duration-200">
+              <img 
+                src="/images/villa1.jpg" 
+                alt={txData.title} 
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = "/images/property.png";
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+              
+              {/* Back button */}
+              <button 
+                onClick={() => setView("dashboard")}
+                className="absolute top-5 left-5 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 transition-colors cursor-pointer z-10 border-none outline-none"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
+              </button>
+
+              {/* Title overlay */}
+              <div className="absolute bottom-6 left-6 text-left">
+                <h1 className="text-white text-2xl font-bold">{txData.title}</h1>
+                <p className="text-white/80 text-sm mt-1">{txData.location}</p>
+              </div>
+            </div>
+
+            {/* Guest details card */}
+            <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 flex items-center justify-between shadow-sm mb-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              <div className="flex items-center">
+                <img 
+                  src={txData.avatar} 
+                  alt={txData.guestName}
+                  className="w-12 h-12 rounded-full object-cover mr-4 border border-gray-100"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = "/images/profileInfo.jpg";
+                  }}
+                />
+                <div className="text-left">
+                  <p className="text-[#1B2A41] font-bold text-base">{txData.guestName}</p>
+                  <p className="text-[#9AA1AC] text-xs mt-0.5">{txData.guestRating}</p>
+                </div>
+              </div>
+              <span className="bg-[#E8F8F0] text-[#059669] text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
+                Confirmed
+              </span>
+            </div>
+
+            {/* Stay details card */}
+            <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-5 duration-400">
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Check-in</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.checkIn}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Check-out</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.checkOut}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Nights</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.nights}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Guests</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.guests}</span>
+              </div>
+            </div>
+
+            {/* Price breakdown card */}
+            <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-6 duration-500">
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">{txData.basePriceLabel}</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.basePriceVal}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Cleaning fee</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{txData.cleaningFeeVal}</span>
+              </div>
+              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                <span className="text-[#9AA1AC] text-sm font-semibold">Sahely fee (15%)</span>
+                <span className="text-[#EA4335] text-sm font-bold">{txData.sahelyFeeVal}</span>
+              </div>
+              
+              <div className="flex justify-between items-center pt-5 pb-1">
+                <span className="text-[#1B2A41] text-base font-bold">Your payout</span>
+                <span className="text-[#059669] text-lg font-bold">{txData.totalPayoutVal}</span>
+              </div>
+
+              {/* Yellow release notice banner */}
+              <div className="flex items-start gap-3 bg-[#FDFBF7] border border-[#EDE8E0]/40 rounded-xl px-5 py-4 mt-6">
+                <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+                <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
+                  {txData.payoutNotice}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      `}</style>
+
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <Navbar bgColor="bg-[#F4EBE1]" />
+
+        <div className="w-full px-8 pb-12 pt-6">
+          {/* Header row */}
+          <div className="flex items-center justify-between mb-5">
+            <h1 className="text-[#1A1A1A] font-bold text-2xl">Wallet</h1>
+            <button className="flex items-center gap-1.5 text-[#C5A572] hover:text-[#B49667] text-sm font-semibold transition-colors">
+              <FileText className="w-4 h-4" />
+              Export PDF
+            </button>
+          </div>
+
+          {/* Period tabs */}
+          <div className="mb-5">
+            <PeriodTabs active={period} onChange={setPeriod} />
+          </div>
+
+          {/* Balance */}
+          <div className="mb-5">
+            <BalanceCard balance={balance} />
+          </div>
+
+          {/* Stats */}
+          <div className="mb-5">
+            <StatsRow paid={paid} />
+          </div>
+
+          {/* Recent transactions container card */}
+          <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 shadow-sm mb-4">
+            <div className="flex flex-col">
+              {transactions.map((tx) => (
+                <TransactionRow 
+                  key={tx.id} 
+                  tx={tx} 
+                  onClick={() => {
+                    setSelectedTxId(tx.id);
+                    setView("txDetail");
+                  }} 
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* View Full History link */}
+          <div className="flex justify-center mb-6">
+            <button className="text-[#C5A572] hover:text-[#B49667] text-sm font-semibold transition-colors flex items-center gap-1 cursor-pointer">
+              View Full History
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Payout notice */}
+          <div className="mb-4">
+            <PayoutNotice />
+          </div>
+
+          {/* Violations */}
+          <div className="mb-6">
+            <ViolationsCard />
+          </div>
+
+          {/* Withdraw button */}
+          <button 
+            onClick={() => {
+              setWithdrawAmount(20000);
+              setSelectedPercent("50%");
+              setView("withdraw");
+            }}
+            className="w-full bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-4 rounded-xl hover:bg-[#B49667] transition-colors"
+          >
+            Withdraw to Bank
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

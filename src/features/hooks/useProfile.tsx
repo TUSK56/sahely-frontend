@@ -36,7 +36,12 @@ function useProfileState(): UseProfileReturn {
     getMyProfile()
       .then((response) => {
         if (cancelled) return;
-        setProfile(response.data);
+        const data = response.data;
+        // Normalize snake_case avatar_url from API to camelCase avatarUrl
+        if (!data.avatarUrl && (data as Record<string, unknown>).avatar_url) {
+          data.avatarUrl = (data as Record<string, unknown>).avatar_url as string;
+        }
+        setProfile(data);
       })
       .catch((err) => {
         if (cancelled) return;

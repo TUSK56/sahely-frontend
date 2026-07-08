@@ -14,6 +14,8 @@ interface PaymentCardFormProps {
   onCvvChange: (value: string) => void;
   onNameChange: (value: string) => void;
   onSubmit: () => void;
+  onCvvFocus?: () => void;
+  onCvvBlur?: () => void;
   isSubmitting?: boolean;
 }
 
@@ -41,6 +43,8 @@ export default function PaymentCardForm({
   onCvvChange,
   onNameChange,
   onSubmit,
+  onCvvFocus,
+  onCvvBlur,
   isSubmitting,
 }: PaymentCardFormProps) {
   const [showCvv, setShowCvv] = useState(false);
@@ -107,6 +111,8 @@ export default function PaymentCardForm({
               maxLength={4}
               value={cvv}
               onChange={(e) => onCvvChange(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              onFocus={onCvvFocus}
+              onBlur={onCvvBlur}
               className={`${INPUT_CLASSES} pr-10`}
             />
             <button

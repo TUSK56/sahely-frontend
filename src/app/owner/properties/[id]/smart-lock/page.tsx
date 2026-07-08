@@ -78,7 +78,7 @@ export default function SmartLockPage() {
         .owner-smart-lock { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
@@ -127,7 +127,7 @@ export default function SmartLockPage() {
           </div>
 
           {/* Current passcode */}
-          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+          <div className="bg-white rounded-2xl px-6 py-12 shadow-sm border border-gray-100 mb-5">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-3">
               Current passcode
             </p>
@@ -139,7 +139,7 @@ export default function SmartLockPage() {
                 onClick={handleCopy}
                 className="w-11 h-11 rounded-xl border border-gray-200 flex items-center justify-center text-[#5E6470] hover:bg-gray-50 transition-colors shrink-0"
               >
-                <Copy className="w-4 h-4" />
+                <Copy className="w-5 h-5" />
               </button>
             </div>
 

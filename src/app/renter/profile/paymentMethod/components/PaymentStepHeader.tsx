@@ -1,3 +1,6 @@
+"use client";
+
+import { motion } from "framer-motion";
 import { Lock } from "lucide-react";
 
 interface PaymentStepHeaderProps {
@@ -21,20 +24,42 @@ export default function PaymentStepHeader({
         <span className="text-[13px] font-semibold uppercase  text-[#5E6470]">
           Step {step} of {totalSteps}
         </span>
-        <span className="text-[11px] font-semibold text-[#C5A572]">
+        <motion.span
+          key={percent}
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          className="text-[11px] font-semibold text-[#C5A572]"
+        >
           {percent}% Complete
-        </span>
+        </motion.span>
       </div>
 
       <div className="w-full h-2 rounded-full bg-gray-200 overflow-hidden mb-6">
-        <div
+        <motion.div
           className="h-full rounded-full bg-[#C5A572]"
-          style={{ width: `${percent}%` }}
+          initial={{ width: 0 }}
+          animate={{ width: `${percent}%` }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
         />
       </div>
 
-      <h1 className="text-2xl font-bold text-[#1A1A1A] mb-1.5">{title}</h1>
-      <p className="text-sm text-[#5E6470] mb-5">{subtitle}</p>
+      <motion.h1
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="text-2xl font-bold text-[#1A1A1A] mb-1.5"
+      >
+        {title}
+      </motion.h1>
+      <motion.p
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+        className="text-sm text-[#5E6470] mb-5"
+      >
+        {subtitle}
+      </motion.p>
 
       <div className="flex items-center justify-center gap-3 mb-2">
         <div className="flex items-center gap-1.5 text-[#5E6470]">

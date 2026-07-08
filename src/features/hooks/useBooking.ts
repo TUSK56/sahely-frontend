@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { createBooking } from "@/src/services/bookingService";
+import { useState, useEffect } from "react";
+import {
+  calculateBookingPrice,
+  createBooking,
+} from "@/src/app/renter/booking/bookingService";
 import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
 
 interface UseBookingOptions {
@@ -45,6 +48,7 @@ export function useBooking({
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [bookingResponse, setBookingResponse] = useState<BookingResponse | null>(null);
+  const [priceBreakdown, setPriceBreakdown] = useState<BookingPriceBreakdown | null>(null);
 
   const nights =
     checkIn && checkOut
@@ -56,19 +60,63 @@ export function useBooking({
         )
       : 0;
 
-  const priceBreakdown: BookingPriceBreakdown | null = (() => {
-    if (nights <= 0) return null;
-    const subtotal = nights * pricePerNight;
-    const vat = Math.round((subtotal + serviceFee) * 0.14);
-    return {
-      nights,
-      pricePerNight,
-      subtotal,
-      serviceFee,
-      vat,
-      total: subtotal + serviceFee + vat,
+  // Track guest counts. If adults/children/infants change, update guests
+  useEffect(() => {
+    setGuests(adults + children);
+  }, [adults, children]);
+
+  // Fetch backend calculation when inputs change
+  useEffect(() => {
+    if (!checkIn || !checkOut || nights <= 0) {
+      setPriceBreakdown(null);
+      return;
+    }
+
+    let active = true;
+
+    async function fetchCalculation() {
+      try {
+        const response = await calculateBookingPrice({
+          property_id: "dummy-id", // will be overwritten by target property if API needs it
+          check_in: checkIn!.toISOString().split("T")[0]!,
+          check_out: checkOut!.toISOString().split("T")[0]!,
+          number_of_guests: guests,
+        });
+
+        if (active && response.status === "success" && response.data) {
+          const apiData = response.data;
+          setPriceBreakdown({
+            nights: apiData.nights,
+            pricePerNight: apiData.price_per_night,
+            subtotal: apiData.subtotal,
+            serviceFee: apiData.service_fee,
+            vat: apiData.vat,
+            total: apiData.total,
+          });
+        }
+      } catch (err) {
+        // Fallback to local calculation on calculation endpoint failure
+        if (active) {
+          const subtotal = nights * pricePerNight;
+          const vat = Math.round((subtotal + serviceFee) * 0.14);
+          setPriceBreakdown({
+            nights,
+            pricePerNight,
+            subtotal,
+            serviceFee,
+            vat,
+            total: subtotal + serviceFee + vat,
+          });
+        }
+      }
+    }
+
+    fetchCalculation();
+
+    return () => {
+      active = false;
     };
-  })();
+  }, [checkIn, checkOut, guests, nights, pricePerNight, serviceFee]);
 
   async function handleBook(propertyId: string) {
     if (!checkIn || !checkOut) {
@@ -80,20 +128,34 @@ export function useBooking({
       return;
     }
 
-    const payload: BookingPayload = {
-      propertyId,
-      checkIn: checkIn.toISOString(),
-      checkOut: checkOut.toISOString(),
-      guests,
-    };
-
     setIsSubmitting(true);
     setBookingError(null);
 
     try {
-      const response = await createBooking(payload);
-      setBookingResponse(response);
-      setBookingSuccess(true);
+      const response = await createBooking({
+        property_id: propertyId,
+        check_in: checkIn.toISOString().split("T")[0]!,
+        check_out: checkOut.toISOString().split("T")[0]!,
+        number_of_guests: guests,
+      });
+
+      if (response.status === "success" && response.data) {
+        const apiData = response.data;
+        setBookingResponse({
+          id: apiData.id,
+          bookingRef: apiData.booking_ref,
+          status: apiData.status === "cancelled" ? "failed" : "confirmed",
+          propertyId: apiData.property_id,
+          checkIn: apiData.check_in,
+          checkOut: apiData.check_out,
+          guests: apiData.number_of_guests,
+          totalPrice: apiData.total_price,
+          currency: apiData.currency,
+        });
+        setBookingSuccess(true);
+      } else {
+        throw new Error("Invalid response from server.");
+      }
     } catch (err) {
       setBookingError(
         err instanceof Error ? err.message : "Booking failed. Please try again."
@@ -113,6 +175,7 @@ export function useBooking({
     setBookingError(null);
     setBookingSuccess(false);
     setBookingResponse(null);
+    setPriceBreakdown(null);
   }
 
   return {

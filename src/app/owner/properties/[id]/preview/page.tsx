@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
+
 import {
   ChevronLeft,
   Heart,
@@ -11,6 +12,7 @@ import {
   Bed,
   Users,
   Waves,
+  MapPin,
   PawPrint,
   Eye,
   CheckCircle2,
@@ -25,7 +27,7 @@ interface ListingStatusData {
   reviews: number;
   occupancy: number;
   price: string;
-  tags: { icon: "villa" | "guests" | "pool" | "pets"; label: string }[];
+  tags: { icon: "villa" | "guests" | "pool" | "pets"; label: string; selected?: boolean }[];
   listed: boolean;
   protectedUntil: string;
 }
@@ -40,12 +42,13 @@ const listingData: Record<string, ListingStatusData> = {
     reviews: 124,
     occupancy: 88,
     price: "EGP 4,500",
+    
     tags: [
-      { icon: "villa", label: "Villa" },
-      { icon: "guests", label: "6 Guests" },
-      { icon: "pool", label: "Pool" },
-      { icon: "pets", label: "Pets" },
-    ],
+  { icon: "villa", label: "Villa" },
+  { icon: "guests", label: "6 Guests" },
+  { icon: "pool", label: "Pool" },
+  { icon: "pets", label: "Pets", selected: true },
+],
     listed: true,
     protectedUntil: "Jul 2024",
   },
@@ -72,7 +75,7 @@ export default function ListingStatusPage() {
         .owner-listing-status { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar  />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
@@ -87,19 +90,26 @@ export default function ListingStatusPage() {
             <span className="text-[#1A1A1A] font-medium">Listing Status</span>
           </p>
 
-          <button
-            onClick={() => router.push(`/owner/properties/${params.id}`)}
-            className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 transition-colors mb-4"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+         <div className="grid grid-cols-3 items-center mb-6">
+  
+  <div className="flex items-center gap-3">
+    <button
+      onClick={() => router.push(`/owner/properties/${params.id}`)}
+      className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 transition-colors"
+    >
+      <ChevronLeft className="w-4 h-4" />
+    </button>
+    <h1 className="text-[#1A1A1A] font-bold text-3xl ">Listing status</h1>
+  </div>
 
-          <div className="flex items-baseline justify-between mb-6">
-            <h1 className="text-[#1A1A1A] font-bold text-2xl">Listing status</h1>
-            <p className="text-[#5E6470] text-sm">
-              How guests see {data.title} on the platform
-            </p>
-          </div>
+  
+  <p className="text-[#5E6470] text-sm text-center py-2.5">
+    How guests see {data.title} on the platform
+  </p>
+
+  
+  <div />
+</div>
 
           {/* Listing preview card */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-5">
@@ -109,16 +119,19 @@ export default function ListingStatusPage() {
                 alt={data.title}
                 className="w-full h-full object-cover"
               />
-              <span className="absolute top-4 left-4 flex items-center gap-1.5 bg-white/95 text-[#1B7A43] text-xs font-semibold px-3 py-1.5 rounded-full">
+              <span className="absolute top-4 left-4 flex items-center gap-1.5 bg-[#041B2A] text-[#ffffff] text-xs font-semibold px-3 py-1.5 rounded-full">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#1B7A43]" /> Live · Bookable
               </span>
               <button className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center">
                 <Heart className="w-4 h-4 text-[#1A1A1A]" />
               </button>
               <div className="absolute inset-x-0 bottom-0 p-6">
-                <h2 className="text-white text-2xl font-bold drop-shadow-lg">{data.title}</h2>
-                <p className="text-white/85 text-sm font-medium mt-1">{data.location}</p>
-              </div>
+  <h2 className="text-white text-2xl font-bold drop-shadow-lg">{data.title}</h2>
+  <p className="text-white/85 text-sm font-medium mt-1 flex items-center gap-1.5">
+    <MapPin className="w-3.5 h-3.5" />
+    {data.location}
+  </p>
+</div>
             </div>
 
             <div className="px-6 py-5">
@@ -136,24 +149,32 @@ export default function ListingStatusPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                {data.tags.map((tag) => {
-                  const Icon = tagIcon[tag.icon];
-                  return (
-                    <span
-                      key={tag.label}
-                      className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-200 text-[#1A1A1A]"
-                    >
-                      <Icon className="w-3.5 h-3.5" /> {tag.label}
-                    </span>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-2">
+  {data.tags.map((tag) => {
+    const Icon = tagIcon[tag.icon];
+    const isSelected = tag.selected; 
+    return (
+      <span
+        key={tag.label}
+        className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border transition-colors ${
+          isSelected
+            ? "bg-[#F4EBE1] border-[#C5A572] text-[#1A1A1A]"
+            : "border-gray-200 text-[#1A1A1A]"
+        }`}
+      >
+        <Icon
+          className={`w-3.5 h-3.5 ${isSelected ? "text-[#D64545]" : ""}`}
+        />
+        {tag.label}
+      </span>
+    );
+  })}
+</div>
             </div>
           </div>
 
           {/* Visibility Control */}
-          <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+          <div className="bg-white rounded-2xl px-6 py-9 shadow-sm border border-gray-100 mb-5">
             <div className="flex items-center gap-3 mb-4">
               <Eye className="w-5 h-5 text-[#5E6470]" />
               <div>
@@ -186,7 +207,7 @@ export default function ListingStatusPage() {
           </div>
 
           {/* Protected listing period */}
-          <div className="bg-[#F4EBE1] border border-[#C5A572]/30 rounded-2xl px-6 py-5">
+          <div className="bg-[#F4EBE1] border border-[#C5A572]/30 rounded-2xl px-6 py-9">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-lg bg-[#C5A572] flex items-center justify-center shrink-0">
                 <Lock className="w-4 h-4 text-white" />
@@ -203,7 +224,7 @@ export default function ListingStatusPage() {
                   </button>
                   .
                 </p>
-                <p className="text-[#9AA1AC] text-xs mt-3">
+                <p className="text-[#C5A572] text-xs mt-3">
                   Policy enforced until {data.protectedUntil}
                 </p>
               </div>

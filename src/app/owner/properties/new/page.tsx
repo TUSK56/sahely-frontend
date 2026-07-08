@@ -148,19 +148,19 @@ function StepIndicator({ current }: { current: number }) {
         <div key={step.id} className="flex items-center flex-1 last:flex-none">
           <div className="flex flex-col items-center gap-2">
             <div
-              className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
                 step.id === current
-                  ? "bg-[#1B2A41] text-white"
+                  ? "bg-[#1B2A41] text-white shadow-md"
                   : step.id < current
                   ? "bg-[#C5A572] text-white"
-                  : "bg-white border-2 border-gray-200 text-[#9AA1AC]"
+                  : "bg-white border-2 border-[#E5E0D8] text-[#B8B8B8]"
               }`}
             >
               {step.id}
             </div>
             <span
-              className={`text-xs font-semibold ${
-                step.id === current ? "text-[#1A1A1A]" : "text-[#9AA1AC]"
+              className={`text-[11px] font-semibold tracking-wide ${
+                step.id === current ? "text-[#1A1A1A]" : step.id < current ? "text-[#C5A572]" : "text-[#B8B8B8]"
               }`}
             >
               {step.label}
@@ -168,8 +168,8 @@ function StepIndicator({ current }: { current: number }) {
           </div>
           {i < steps.length - 1 && (
             <div
-              className={`flex-1 h-[2px] mx-2 -mt-6 ${
-                step.id < current ? "bg-[#C5A572]" : "bg-gray-200"
+              className={`flex-1 h-[2px] mx-3 -mt-6 rounded-full ${
+                step.id < current ? "bg-[#C5A572]" : "bg-[#E5E0D8]"
               }`}
             />
           )}
@@ -191,21 +191,21 @@ function CounterField({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[#5E6470] mb-2">
-        <Icon className="w-3.5 h-3.5" /> {label}
+    <div className="bg-white rounded-xl border border-[#EDE8E0] px-5 py-4">
+      <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-3">
+        <span className="flex items-center gap-1.5"><Icon className="w-3.5 h-3.5 text-[#C5A572]" /> <span className="w-1.5 h-1.5 rounded-full bg-[#C5A572] inline-block" /></span> {label}
       </p>
       <div className="flex items-center justify-between">
         <button
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-[#1A1A1A] hover:bg-gray-50 transition-colors"
+          className="w-8 h-8 rounded-full border border-[#E5E0D8] flex items-center justify-center text-[#9AA1AC] hover:bg-gray-50 hover:border-[#C5A572] transition-all"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
-        <span className="text-[#1A1A1A] font-bold text-lg">{value}</span>
+        <span className="text-[#1A1A1A] font-bold text-xl">{value}</span>
         <button
           onClick={() => onChange(value + 1)}
-          className="w-7 h-7 rounded-full border border-[#C5A572] flex items-center justify-center text-[#C5A572] hover:bg-[#F4EBE1] transition-colors"
+          className="w-8 h-8 rounded-full border border-[#C5A572] flex items-center justify-center text-[#C5A572] hover:bg-[#F4EBE1] transition-all"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -236,20 +236,20 @@ function YesNoField({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 px-4 py-3">
-      <p className="text-xs font-semibold text-[#1A1A1A] mb-3">{label}</p>
+    <div className="bg-white rounded-xl border border-[#EDE8E0] px-5 py-4">
+      <p className="text-xs font-bold text-[#1A1A1A] mb-3">{label}</p>
       <div className="flex items-center gap-5">
         <button
           type="button"
           onClick={() => onChange(true)}
-          className="flex items-center gap-1.5 text-xs text-[#5E6470]"
+          className="flex items-center gap-2 text-xs text-[#5E6470] font-medium"
         >
           <RadioDot selected={value} /> Yes
         </button>
         <button
           type="button"
           onClick={() => onChange(false)}
-          className="flex items-center gap-1.5 text-xs text-[#5E6470]"
+          className="flex items-center gap-2 text-xs text-[#5E6470] font-medium"
         >
           <RadioDot selected={!value} /> No
         </button>
@@ -269,7 +269,7 @@ function AmenityRow({
 }) {
   const Icon = amenity.icon;
   return (
-    <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 px-5 py-3.5">
+    <div className="flex items-center justify-between bg-white rounded-xl border border-[#EDE8E0] px-5 py-3.5">
       <div className="flex items-center gap-3">
         <Icon className="w-4.5 h-4.5 text-[#5E6470]" />
         <span className="text-sm text-[#1A1A1A]">{amenity.label}</span>
@@ -365,13 +365,13 @@ function NextStepRow({
   label: string;
 }) {
   return (
-    <div className="grid grid-cols-[20px_1fr] items-center gap-3 w-full">
-      <span
-        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${color}`}
+    <div className="flex items-center gap-4 w-full text-left">
+      <div
+        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${color}`}
       >
         {icon}
-      </span>
-      <span className="text-[#D7DCE3] text-xs text-left">{label}</span>
+      </div>
+      <span className="text-[#D7DCE3] text-sm font-medium">{label}</span>
     </div>
   );
 }
@@ -384,16 +384,16 @@ function SubmittedPanel({
   onBackToManage: () => void;
 }) {
   return (
-    <div className="bg-[#1B2A41] rounded-2xl px-8 py-14 shadow-sm">
-      <div className="max-w-md mx-auto flex flex-col items-center text-center">
-        <div className="relative w-16 h-16 mb-6 flex items-center justify-center">
+    <div className="bg-[#1B2A41] rounded-2xl px-8 py-14 shadow-lg">
+      <div className="max-w-2xl mx-auto flex flex-col items-center text-center">
+        <div className="relative w-20 h-19 mb-6 flex items-center justify-center">
           <span className="absolute inset-0 rounded-full bg-[#C5A572] check-ring-animate" />
           <div className="relative w-16 h-16 rounded-full bg-[#C5A572] flex items-center justify-center check-circle-animate">
             <Check className="w-8 h-8 text-[#1B2A41]" strokeWidth={3} />
           </div>
         </div>
 
-        <h2 className="text-white text-2xl font-bold mb-3">Listing Submitted 🥳</h2>
+        <h2 className="text-white text-3xl font-bold mb-3">Listing Submitted 🥳</h2>
 
         <p className="text-[#B8C0CC] text-sm mb-8 leading-relaxed">
           Thank you!{" "}
@@ -401,9 +401,9 @@ function SubmittedPanel({
           our team for review.
         </p>
 
-        <div className="w-full flex items-start gap-3 bg-white/5 border border-white/10 rounded-xl px-5 py-4 mb-10">
-          <Clock className="w-4 h-4 text-[#C5A572] mt-0.5 shrink-0" />
-          <div className="text-left">
+        <div className="w-full flex items-start gap-4 bg-white/5 border border-white/10 rounded-xl px-5 py-5 mb-13 text-left">
+          <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+          <div>
             <p className="text-white text-sm font-semibold">Reviewed within 1-24 hours</p>
             <p className="text-[#8A93A3] text-xs mt-0.5">
               We&apos;ll notify you the moment it&apos;s decided
@@ -411,31 +411,32 @@ function SubmittedPanel({
           </div>
         </div>
 
-        <p className="w-full text-left text-[10px] font-bold uppercase tracking-wide text-[#C5A572] mb-4">
-          What may happen next
-        </p>
-
-        <div className="w-full flex flex-col gap-4 mb-10">
-          <NextStepRow
-            color="bg-[#3CB371]"
-            icon={<Check className="w-3 h-3 text-white" strokeWidth={3} />}
-            label="Approved & published — goes live to guests"
-          />
-          <NextStepRow
-            color="bg-[#D9A62E]"
-            icon={<span className="text-white text-[11px] font-bold leading-none">£</span>}
-            label="Price recommendation to match the market"
-          />
-          <NextStepRow
-            color="bg-[#E07B39]"
-            icon={<Camera className="w-3 h-3 text-white" />}
-            label="Request for more / better photos"
-          />
-          <NextStepRow
-            color="bg-[#D64545]"
-            icon={<X className="w-3 h-3 text-white" strokeWidth={3} />}
-            label="Asked to fix details, or declined with reasons"
-          />
+        <div className="w-full text-center mb-8">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#C5A572] mb-8">
+            What may happen next
+          </p>
+          <div className="flex flex-col gap-4 items-center">
+            <NextStepRow
+              color="bg-[#3CB371]"
+              icon={<Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
+              label="Approved & published — goes live to guests"
+            />
+            <NextStepRow
+              color="bg-[#D9A62E]"
+              icon={<span className="text-white text-xs font-bold leading-none">£</span>}
+              label="Price recommendation to match the market"
+            />
+            <NextStepRow
+              color="bg-[#E07B39]"
+              icon={<Camera className="w-3.5 h-3.5 text-white" />}
+              label="Request for more / better photos"
+            />
+            <NextStepRow
+              color="bg-[#D64545]"
+              icon={<X className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
+              label="Asked to fix details, or declined with reasons"
+            />
+          </div>
         </div>
 
         <button
@@ -538,46 +539,51 @@ export default function AddNewPropertyPage() {
         }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
 
-        <div className="w-full px-8 pb-12 pt-6">
-          <h1 className="text-[#1A1A1A] font-bold text-2xl mb-1">Add New Property</h1>
-          <p className="text-[#5E6470] text-sm mb-8 max-w-2xl">
-            Let your Mediterranean escape become a curated horizon for others.
-            Start sharing your luxury property with our exclusive community.
-          </p>
+<div className="w-full px-8 pb-12 pt-6">
+  {!isSubmitted && (
+    <div className="mb-6">
+      <h1 className="text-[#1A1A1A] font-bold text-2xl mb-1.5">Add New Property</h1>
+      <p className="text-[#5E6470] text-sm max-w-xl">
+        Let your Mediterranean escape become a curated horizon for others. Start sharing
+        your luxury property with our exclusive community.
+      </p>
+    </div>
+  )}
 
-          {isSubmitted ? (
-            <SubmittedPanel
-              propertyName={info.title || "Your property"}
-              onBackToManage={() => router.push("/owner/properties")}
-            />
-          ) : (
-          <div className="bg-[#F5F0E8] rounded-2xl px-8 py-8 shadow-sm border border-gray-100">
+  {isSubmitted ? (
+    <SubmittedPanel
+      propertyName={info.title || "Your property"}
+      onBackToManage={() => router.push("/owner/properties")}
+    />
+  ) : (
+    <div className="bg-white rounded-2xl px-8 py-8 shadow-sm border border-[#EDE8E0]">
+      
             <StepIndicator current={step} />
 
             {step === 1 && (
               <>
                 {/* Title + Type */}
-                <div className="grid grid-cols-2 gap-4 mb-5">
+                <div className="grid grid-cols-2 gap-5 mb-5">
                   <div>
-                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Title</p>
+                    <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Title</p>
                     <input
                       value={info.title}
                       onChange={(e) => update("title", e.target.value)}
                       placeholder="e.g., Sunset Villa"
-                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
                     />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Type</p>
+                    <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Type</p>
                     <select
                       value={info.type}
                       onChange={(e) => update("type", e.target.value)}
-                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-white"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-[#FAFAF8]"
                     >
                       <option value="">Select type</option>
                       <option value="villa">Villa</option>
@@ -589,18 +595,18 @@ export default function AddNewPropertyPage() {
 
                 {/* Description */}
                 <div className="mb-6">
-                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Property Description</p>
+                  <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Description</p>
                   <textarea
                     value={info.description}
                     onChange={(e) => update("description", e.target.value)}
                     rows={4}
                     placeholder="Share the unique story of your Mediterranean escape..."
-                    className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8]"
                   />
                 </div>
 
                 {/* Accommodations */}
-                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   Accommodations
                 </p>
                 <div className="grid grid-cols-4 gap-4 mb-6">
@@ -631,7 +637,7 @@ export default function AddNewPropertyPage() {
                 </div>
 
                 {/* House Rules */}
-                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   House Rules
                 </p>
                 <div className="grid grid-cols-3 gap-4 mb-6">
@@ -654,7 +660,7 @@ export default function AddNewPropertyPage() {
 
                 {/* Special instructions */}
                 <div className="mb-6">
-                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                  <p className="text-xs font-bold text-[#1A1A1A] mb-2">
                     Special Instructions or House Rules
                   </p>
                   <textarea
@@ -662,20 +668,20 @@ export default function AddNewPropertyPage() {
                     onChange={(e) => update("specialInstructions", e.target.value)}
                     rows={3}
                     placeholder="e.g., No smoking indoors, quiet hours after 11 PM..."
-                    className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8]"
                   />
                 </div>
 
                 {/* Referral code */}
                 <div className="mb-2">
-                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                  <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">
                     Referral code (optional)
                   </p>
                   <input
                     value={info.referralCode}
                     onChange={(e) => update("referralCode", e.target.value)}
                     placeholder="e.g. KARIM-4821"
-                    className="w-full max-w-sm text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors"
+                    className="w-full max-w-sm text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
                   />
                 </div>
               </>
@@ -684,7 +690,7 @@ export default function AddNewPropertyPage() {
             {step === 2 && (
               <>
                 <div className="mb-4">
-                  <p className="text-xs font-semibold text-[#1A1A1A] mb-2">
+                  <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">
                     Search for your property address or resort
                   </p>
                   <div className="relative">
@@ -693,7 +699,7 @@ export default function AddNewPropertyPage() {
                       value={locationInfo.addressSearch}
                       onChange={(e) => updateLocation("addressSearch", e.target.value)}
                       placeholder="Search Marassi, Hacienda, Ras El Hekma..."
-                      className="w-full text-sm border border-gray-200 rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
                     />
                   </div>
                 </div>
@@ -712,13 +718,13 @@ export default function AddNewPropertyPage() {
                   </p>
                 )}
 
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-3 gap-5">
                   <div>
-                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Resort/Area</p>
+                    <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Resort/Area</p>
                     <select
                       value={locationInfo.resortArea}
                       onChange={(e) => updateLocation("resortArea", e.target.value)}
-                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-white"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-[#FAFAF8]"
                     >
                       <option value="">Select Resort</option>
                       <option value="marassi">Marassi</option>
@@ -727,21 +733,21 @@ export default function AddNewPropertyPage() {
                     </select>
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Unit Number</p>
+                    <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Unit Number</p>
                     <input
                       value={locationInfo.unitNumber}
                       onChange={(e) => updateLocation("unitNumber", e.target.value)}
                       placeholder="e.g., V-102"
-                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
                     />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Floor</p>
+                    <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Floor</p>
                     <input
                       value={locationInfo.floor}
                       onChange={(e) => updateLocation("floor", e.target.value)}
                       placeholder="e.g., Ground"
-                      className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-white"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
                     />
                   </div>
                 </div>
@@ -761,7 +767,7 @@ export default function AddNewPropertyPage() {
                 </div>
 
                 {/* Added amenities */}
-                <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   Added · {addedAmenities.length}
                 </p>
                 <div className="flex flex-col gap-3 mb-8">
@@ -783,7 +789,7 @@ export default function AddNewPropertyPage() {
                 {/* Suggested amenities */}
                 {suggestedAmenities.length > 0 && (
                   <>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#5E6470] mb-3">
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                       Suggested — tap to add
                     </p>
                     <div className="flex flex-col gap-3">
@@ -817,7 +823,7 @@ export default function AddNewPropertyPage() {
                 </div>
 
                 {/* Main cover photo */}
-                <p className="text-xs font-semibold text-[#1A1A1A] mb-2">Main Cover Photo</p>
+                <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Main Cover Photo</p>
                 <label
                   htmlFor="cover-photo-input"
                   onDragOver={(e) => {
@@ -829,7 +835,7 @@ export default function AddNewPropertyPage() {
                   className={`relative flex flex-col items-center justify-center gap-2 w-full h-[220px] rounded-2xl border-2 border-dashed cursor-pointer mb-6 overflow-hidden transition-colors ${
                     isDraggingCover
                       ? "border-[#C5A572] bg-[#F4EBE1]"
-                      : "border-gray-300 bg-white hover:bg-[#FAF6EF]"
+                      : "border-[#E5E0D8] bg-[#FAFAF8] hover:bg-[#FAF6EF]"
                   }`}
                 >
                   {coverPhoto ? (
@@ -877,8 +883,8 @@ export default function AddNewPropertyPage() {
                 </label>
 
                 {/* Checklist status */}
-                <div className="bg-white rounded-2xl border border-gray-100 px-6 py-5 mb-8">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#5E6470] mb-4">
+                <div className="bg-[#FAFAF8] rounded-2xl border border-[#EDE8E0] px-6 py-5 mb-8">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-4">
                     Checklist Status
                   </p>
                   <div className="grid grid-cols-2 gap-x-8 gap-y-3">
@@ -897,7 +903,7 @@ export default function AddNewPropertyPage() {
 
                 {/* Gallery grid */}
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs font-semibold text-[#1A1A1A]">Additional Gallery Photos</p>
+                  <p className="text-xs font-bold text-[#C5A572] tracking-wide">Additional Gallery Photos</p>
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#9AA1AC]">
                     Minimum 6 photos
                   </span>
@@ -919,10 +925,10 @@ export default function AddNewPropertyPage() {
             )}
 
             {/* Footer actions */}
-            <div className="flex items-center justify-between mt-6 pt-6 border-t border-gray-100">
+            <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#EDE8E0]">
               <button
                 onClick={() => router.push("/owner/properties")}
-                className="flex items-center gap-1.5 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors"
+                className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors"
               >
                 <X className="w-4 h-4" /> Discard Draft
               </button>
@@ -936,7 +942,7 @@ export default function AddNewPropertyPage() {
                   }
                   setStep((s) => Math.min(steps.length, s + 1));
                 }}
-                className="flex items-center gap-1.5 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-2.5 rounded-xl hover:bg-[#B49667] transition-colors"
+                className="flex items-center gap-2 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-7 py-3 rounded-xl hover:bg-[#B49667] transition-all shadow-sm hover:shadow-md"
               >
                 {step === steps.length ? (
                   <>

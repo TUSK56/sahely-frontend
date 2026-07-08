@@ -19,6 +19,7 @@ export default function PaymentMethodPage() {
   const [name, setName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [linkedCards, setLinkedCards] = useState(INITIAL_LINKED_CARDS);
+  const [isCvvFocused, setIsCvvFocused] = useState(false);
 
   const handleSubmit = () => {
     setIsSubmitting(true);
@@ -43,9 +44,15 @@ export default function PaymentMethodPage() {
               subtitle="Required to book, refer, or manage properties."
             />
 
-            <CardPreview cardNumber={cardNumber} holderName={name} expiry={expiry} />
+            <CardPreview
+              cardNumber={cardNumber}
+              holderName={name}
+              expiry={expiry}
+              cvv={cvv}
+              isFlipped={isCvvFocused}
+            />
 
-            <div className=" rounded-2xl border border-[#EDEBE6] p-5 sm:p-6">
+            <div className="rounded-2xl border border-[#EDEBE6] p-5 sm:p-6">
               <PaymentCardForm
                 cardNumber={cardNumber}
                 expiry={expiry}
@@ -55,6 +62,8 @@ export default function PaymentMethodPage() {
                 onExpiryChange={setExpiry}
                 onCvvChange={setCvv}
                 onNameChange={setName}
+                onCvvFocus={() => setIsCvvFocused(true)}
+                onCvvBlur={() => setIsCvvFocused(false)}
                 onSubmit={handleSubmit}
                 isSubmitting={isSubmitting}
               />

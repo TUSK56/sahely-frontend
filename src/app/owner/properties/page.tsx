@@ -238,7 +238,7 @@ export default function OwnerPropertiesPage() {
         .owner-properties { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
@@ -275,12 +275,19 @@ export default function OwnerPropertiesPage() {
           {/* Grid */}
           <div className="grid grid-cols-3 gap-4 mb-6">
             {filteredListings.map((listing) => (
-              <ListingCard
-                key={listing.id}
-                listing={listing}
-                onOpen={(id) => router.push(`/owner/properties/${id}`)}
-              />
-            ))}
+  <ListingCard
+    key={listing.id}
+    listing={listing}
+    onOpen={(id) => {
+      const target = listings.find((l) => l.id === id);
+      if (target?.status === "review") {
+        router.push(`/owner/properties/${id}/review-status`);
+      } else {
+        router.push(`/owner/properties/${id}`);
+      }
+    }}
+  />
+))}
             {filter === "all" && (
               <AddPropertyCard onClick={() => router.push("/owner/properties/new")} />
             )}
@@ -289,7 +296,7 @@ export default function OwnerPropertiesPage() {
           {/* Bookings quick-access bar */}
           <button
             onClick={() => router.push("/owner/bookings")}
-            className="relative w-full bg-[#1B2A41] hover:bg-[#243652] transition-colors rounded-2xl px-6 py-4 flex items-center justify-center gap-2 mb-8"
+            className="relative w-full bg-[#1B2A41] hover:bg-[#243652] transition-colors rounded-2xl px-6 py-7 flex items-center justify-center gap-2 mb-8"
           >
             <CalendarDays className="w-5 h-5 text-white" />
             <span className="text-white text-sm font-semibold">Bookings</span>
@@ -334,7 +341,7 @@ export default function OwnerPropertiesPage() {
                 {["4 guests", "2A · 2C", "EGP 18,000"].map((tag) => (
                   <span
                     key={tag}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-white"
+                    className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-[#C5A572]"
                   >
                     {tag}
                   </span>
@@ -342,10 +349,10 @@ export default function OwnerPropertiesPage() {
               </div>
 
               <div className="border-t border-gray-100 mt-4 pt-4 flex items-center gap-3">
-                <button className="flex-1 bg-[#1B7A43] text-white text-sm font-bold py-2.5 rounded-xl hover:bg-[#166135] transition-colors">
+                <button className="flex-1 bg-[#1B7A43] text-white text-sm font-bold py-4 rounded-xl hover:bg-[#166135] transition-colors">
                   Approve
                 </button>
-                <button className="flex-1 border-2 border-[#D64545] text-[#D64545] text-sm font-bold py-2.5 rounded-xl hover:bg-[#D64545]/5 transition-colors">
+                <button className="flex-1 border-2 border-[#D64545] text-[#D64545] text-sm font-bold py-4 rounded-xl hover:bg-[#D64545]/5 transition-colors">
                   Decline
                 </button>
               </div>

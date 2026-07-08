@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   LockOpen,
@@ -9,6 +10,8 @@ import {
   ChevronRight,
   MapPin,
   Calendar,
+  Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { FiAlertTriangle } from "react-icons/fi";
 import {
@@ -17,111 +20,20 @@ import {
   type ChecklistItem,
 } from "./components/ArrivalChecklist";
 import { getBookingReview, type BookingReview } from "@/src/lib/bookingReviewsStore";
-import { useRouter } from "next/navigation";
-/*  Types  */
+import {
+  getMyBookings,
+  getBookingReceipt,
+  type BookingItemResponse,
+} from "@/src/app/renter/booking/bookingService";
+import { MOCK_PROPERTIES } from "@/src/constant/property";
+
 type FilterTab = "all" | "upcoming" | "active" | "past";
-type BookingStatus = "active" | "upcoming" | "past";
 
-interface GuestDetail {
-  name: string;
-  type: "adult" | "child" | "infant";
-}
-
-// Replace with API shape when /api/bookings/:id/stay-info is available
 interface StayInfo {
   checkInTime: string;
   checkOutTime: string;
   wifiCode: string;
 }
-
-interface BookingItem {
-  id: string;
-  propertyName: string;
-  location: string;
-  checkIn: string;
-  checkOut: string;
-  image: string;
-  status: BookingStatus;
-  guests?: string;
-  totalPrice?: number;
-  reviewed?: boolean;
-  badge?: string;
-  stayInfo?: StayInfo;
-  propertyId?: string;
-}
-
-/*  Mock Data  */
-// Replace with API calls when endpoints are available:
-//   GET /api/bookings            → list all user bookings (filter by status via query param)
-//   GET /api/bookings/active     → active booking + stay information
-//   GET /api/bookings/:id/checklist → arrival checklist items
-const MOCK_BOOKINGS: BookingItem[] = [
-  {
-    id: "b1",
-    propertyId: "villa-azur-hacienda",
-    propertyName: "Villa Azur, Hacienda Bay",
-    location: "North Coast, Alexandria",
-    checkIn: "Jul 13",
-    checkOut: "Aug 17, 2024",
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80",
-    status: "active",
-    guests: "4 Adults, 2 Kids",
-    // Replace with GET /api/bookings/b1/stay-info when available
-    stayInfo: {
-      checkInTime: "14:00",
-      checkOutTime: "11:00",
-      wifiCode: "SAHELY_VILLA",
-     
-    },
-  },
-  {
-    id: "b2",
-    propertyName: "The Horizon Penthouse",
-    location: "Still Henishr, Marsa Matrouh",
-    checkIn: "Aug 05",
-    checkOut: "Aug 12, 2024",
-    image:
-      "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
-    status: "upcoming",
-    badge: "In 14 Days",
-  },
-  {
-    id: "b3",
-    propertyName: "Cyan Waterfront Villa",
-    location: "El Gouna, Red Sea",
-    checkIn: "Sept 12",
-    checkOut: "Sept 18, 2024",
-    image:
-      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
-    status: "upcoming",
-    badge: "in 42 days",
-  },
-  {
-    id: "b4",
-    propertyName: "Marassi North Shell",
-    location: "North Coast, Egypt",
-    checkIn: "June 10",
-    checkOut: "June 15, 2024",
-    image:
-      "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=400&q=80",
-    status: "past",
-    totalPrice: 22800,
-    reviewed: false,
-  },
-  {
-    id: "b5",
-    propertyName: "Seashell Premium Loft",
-    location: "North Coast",
-    checkIn: "May 22",
-    checkOut: "May 28, 2024",
-    image:
-      "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80",
-    status: "past",
-    totalPrice: 21300,
-    reviewed: true,
-  },
-];
 
 const FILTER_TABS: { label: string; value: FilterTab }[] = [
   { label: "All", value: "all" },
@@ -130,17 +42,29 @@ const FILTER_TABS: { label: string; value: FilterTab }[] = [
   { label: "Past", value: "past" },
 ];
 
-/*  Active Booking Hero  */
-function ActiveBookingCard({ booking }: { booking: BookingItem }) {
+interface ActiveBookingCardProps {
+  booking: BookingItemResponse;
+}
+
+function ActiveBookingCard({ booking }: ActiveBookingCardProps) {
   const router = useRouter();
+  const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+  const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80";
+  const location = booking.location || property?.location.address || "North Coast, Egypt";
+  
+  const checkInDate = new Date(booking.check_in);
+  const checkOutDate = new Date(booking.check_out);
+  const checkInLabel = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const checkOutLabel = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
   return (
     <div
       className="relative rounded-2xl overflow-hidden w-full"
       style={{ minHeight: 260 }}
     >
       <img
-        src={booking.image}
-        alt={booking.propertyName}
+        src={image}
+        alt={booking.property_name}
         className="absolute inset-0 w-full h-full object-cover"
       />
       {/* Dark gradient overlay from bottom */}
@@ -152,36 +76,36 @@ function ActiveBookingCard({ booking }: { booking: BookingItem }) {
         style={{ minHeight: 260 }}
       >
         <h2 className="text-white font-bold text-xl sm:text-2xl mb-1 leading-tight drop-shadow">
-          {booking.propertyName}
+          {booking.property_name}
         </h2>
-  <div className="flex items-center gap-2 text-xs sm:text-sm mb-5">
-  <div className="flex items-center gap-1.5 text-white/70">
-    <MapPin className="w-3.5 h-3.5 shrink-0" />
-    <span>{booking.location}</span>
-  </div>
-
-  <span className="text-white/40">•</span>
-
-  <span className="text-white/55">
-    {booking.checkIn} – {booking.checkOut}
-  </span>
-</div>
+        <div className="flex items-center gap-2 text-xs sm:text-sm mb-5">
+          <div className="flex items-center gap-1.5 text-white/70">
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span>{location}</span>
+          </div>
+          <span className="text-white/40">•</span>
+          <span className="text-white/55">
+            {checkInLabel} – {checkOutLabel}
+          </span>
+        </div>
         {/* Action row */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button className="flex items-center gap-2 bg-white backdrop-blur-sm border border-white/30
-           text-black text-xs font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors">
+          <button
+            onClick={() => router.push(`/renter/booking/codeLocked`)}
+            className="flex items-center gap-2 bg-white backdrop-blur-sm border border-white/30 text-black text-xs font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors"
+          >
             <LockOpen className="w-3.5 h-3.5 text-black" />
             Unlock Door
           </button>
-          <button className="flex items-center gap-2 bg-white/5 backdrop-blur-xs border border-white/30 text-white text-xs
-           font-semibold px-4 py-1.5 rounded-xl hover:bg-white/25 active:bg-white/30 transition-colors">
+          <button className="flex items-center gap-2 bg-white/5 backdrop-blur-xs border border-white/30 text-white text-xs font-semibold px-4 py-1.5 rounded-xl hover:bg-white/25 active:bg-white/30 transition-colors">
             Concierge Request
           </button>
           <button
-                className="flex  items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
-          onClick={() => router.push("/renter/support")}>
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
+            onClick={() => router.push("/renter/support")}
+          >
             <FiAlertTriangle className="w-3.5 h-3.5 font-bold" />
-             SOS
+            SOS
           </button>
           <Link
             href="/renter/booking/active"
@@ -196,37 +120,48 @@ function ActiveBookingCard({ booking }: { booking: BookingItem }) {
   );
 }
 
-/*  Upcoming Booking Card  */
-function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
+interface UpcomingBookingCardProps {
+  booking: BookingItemResponse;
+}
+
+function UpcomingBookingCard({ booking }: UpcomingBookingCardProps) {
+  const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+  const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
+  const location = booking.location || property?.location.address || "North Coast, Egypt";
+  
+  const checkInDate = new Date(booking.check_in);
+  const checkOutDate = new Date(booking.check_out);
+  const checkInLabel = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const checkOutLabel = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+  const diffTime = Math.abs(checkInDate.getTime() - Date.now());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const badge = `In ${diffDays} Days`;
+
   return (
     <div className="bg-white rounded-2xl overflow-hidden border border-[#EDEBE6] shadow-sm flex hover:shadow-md transition-shadow group">
-      {/*  image */}
       <div className="relative w-40 sm:w-40 shrink-0 overflow-hidden" style={{ minHeight: 180 }}>
         <img
-          src={booking.image}
-          alt={booking.propertyName}
+          src={image}
+          alt={booking.property_name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
-      
       </div>
 
       <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
         <div className="flex justify-between gap-1.5 mb-0.5">
-        
           <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
-            {booking.propertyName}
+            {booking.property_name}
           </p>
-            {booking.badge && (
-            <span className="bg-blue-50  text-[10px] font-bold px-3 py-1.5 rounded-full  shrink-0">
-              {booking.badge}
-            </span>
-          )}
+          <span className="bg-blue-50 text-[10px] font-bold px-3 py-1.5 rounded-full shrink-0">
+            {badge}
+          </span>
         </div>
         <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
           <MapPin className="w-3 h-3 shrink-0" />
-          {booking.location}
+          {location}
         </p>
-        <span className="text-[#C5A572] text-xs font-medium">{booking.checkIn} – {booking.checkOut}</span>
+        <span className="text-[#C5A572] text-xs font-medium">{checkInLabel} – {checkOutLabel}</span>
 
         <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between">
           <div className="flex items-center -space-x-1.5">
@@ -246,15 +181,14 @@ function UpcomingBookingCard({ booking }: { booking: BookingItem }) {
   );
 }
 
-/*  Past Stays Table  */
-function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
-  const [reviews, setReviews] = useState<Record<string, BookingReview | undefined>>(() => {
-    const seeded: Record<string, BookingReview | undefined> = {};
-    bookings.forEach((b) => {
-      if (b.reviewed) seeded[b.id] = { rating: 5, comment: "", reviewedAt: "" };
-    });
-    return seeded;
-  });
+interface PastStaysTableProps {
+  bookings: BookingItemResponse[];
+}
+
+function PastStaysTable({ bookings }: PastStaysTableProps) {
+  const [reviews, setReviews] = useState<Record<string, BookingReview | undefined>>({});
+  const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadReviews = () => {
@@ -265,41 +199,66 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
       setReviews(map);
     };
     loadReviews();
-    window.addEventListener("booking-review-updated", loadReviews);
-    return () => window.removeEventListener("booking-review-updated", loadReviews);
   }, [bookings]);
+
+  const handleViewReceipt = async (id: string) => {
+    setLoadingReceiptId(id);
+    try {
+      const response = await getBookingReceipt(id);
+      if (response.status === "success") {
+        setSelectedReceipt(response.data);
+      }
+    } catch (err) {
+      alert("Failed to load receipt from backend API.");
+    } finally {
+      setLoadingReceiptId(null);
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm overflow-hidden">
-
       {/* Mobile: card list */}
       <div className="md:hidden divide-y divide-gray-50">
-        {bookings.map((booking) => (
-          <div key={booking.id} className="flex gap-3 p-4">
-            <div className="w-14 h-14 shrink-0 overflow-hidden rounded-xl border border-gray-100">
-              <img src={booking.image} alt={booking.propertyName} className="h-full w-full object-cover" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.propertyName}</p>
-              <p className="truncate text-xs text-[#9CA3AF] mb-1">{booking.location}</p>
-              <span className="text-xs text-[#5E6470]">{booking.checkIn} – {booking.checkOut}</span>
-              <div className="flex items-center justify-between mt-2">
-                <span className="text-sm font-semibold text-[#1A1A1A]">
-                  ${booking.totalPrice?.toLocaleString()}.00
-                </span>
-                <div className="flex gap-3">
-                  <Link
-                    href={`/renter/booking/review?id=${booking.id}`}
-                    className="text-xs font-semibold text-[#C5A572]"
-                  >
-                    {reviews[booking.id] ? "Edit Review" : "Write a Review"}
-                  </Link>
-                  <Link href={`/renter/booking/past?id=${booking.id}`} className="text-xs font-semibold text-[#1A1A1A]">View Receipt</Link>
+        {bookings.map((booking) => {
+          const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+          const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80";
+          const location = booking.location || property?.location.address || "North Coast, Egypt";
+          const checkInLabel = new Date(booking.check_in).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+          const checkOutLabel = new Date(booking.check_out).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+          return (
+            <div key={booking.id} className="flex gap-3 p-4">
+              <div className="w-14 h-14 shrink-0 overflow-hidden rounded-xl border border-gray-100">
+                <img src={image} alt={booking.property_name} className="h-full w-full object-cover" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.property_name}</p>
+                <p className="truncate text-xs text-[#9CA3AF] mb-1">{location}</p>
+                <span className="text-xs text-[#5E6470]">{checkInLabel} – {checkOutLabel}</span>
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-sm font-semibold text-[#1A1A1A]">
+                    {booking.currency} {booking.total_price.toLocaleString()}
+                  </span>
+                  <div className="flex gap-3">
+                    <Link
+                      href={`/renter/booking/review?id=${booking.id}`}
+                      className="text-xs font-semibold text-[#C5A572]"
+                    >
+                      {reviews[booking.id] ? "Edit Review" : "Write a Review"}
+                    </Link>
+                    <button
+                      onClick={() => handleViewReceipt(booking.id)}
+                      disabled={loadingReceiptId === booking.id}
+                      className="text-xs font-semibold text-[#1A1A1A] hover:underline"
+                    >
+                      {loadingReceiptId === booking.id ? "Loading..." : "View Receipt"}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Desktop: table */}
@@ -314,73 +273,103 @@ function PastStaysTable({ bookings }: { bookings: BookingItem[] }) {
             </tr>
           </thead>
           <tbody>
-            {bookings.map((booking, i) => (
-              <tr
-                key={booking.id}
-                className={`border-b border-gray-100 transition-colors hover:bg-[#FAFAF8] ${i % 2 === 1 ? "bg-gray-50/40" : ""}`}
-              >
-                <td className="w-2/5 px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-gray-100">
-                      <img src={booking.image} alt={booking.propertyName} className="h-full w-full object-cover" />
+            {bookings.map((booking, i) => {
+              const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+              const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80";
+              const location = booking.location || property?.location.address || "North Coast, Egypt";
+              const checkInLabel = new Date(booking.check_in).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+              const checkOutLabel = new Date(booking.check_out).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+              return (
+                <tr
+                  key={booking.id}
+                  className={`border-b border-gray-100 transition-colors hover:bg-[#FAFAF8] ${i % 2 === 1 ? "bg-gray-50/40" : ""}`}
+                >
+                  <td className="w-2/5 px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-gray-100">
+                        <img src={image} alt={booking.property_name} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.property_name}</p>
+                        <p className="truncate text-xs text-[#9CA3AF]">{location}</p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1A1A1A]">{booking.propertyName}</p>
-                      <p className="truncate text-xs text-[#9CA3AF]">{booking.location}</p>
+                  </td>
+                  <td className="w-1/5 px-5 py-4">
+                    <span className="text-sm text-[#5E6470]">{checkInLabel} – {checkOutLabel}</span>
+                  </td>
+                  <td className="w-1/5 px-5 py-4">
+                    <span className="text-sm font-semibold text-[#1A1A1A]">{booking.currency} {booking.total_price.toLocaleString()}</span>
+                  </td>
+                  <td className="w-2/5 px-5 py-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Link
+                        href={`/renter/booking/review?id=${booking.id}`}
+                        className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors"
+                      >
+                        {reviews[booking.id] ? "Edit Review" : "Write a Review"}
+                      </Link>
+                      <button
+                        onClick={() => handleViewReceipt(booking.id)}
+                        disabled={loadingReceiptId === booking.id}
+                        className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline cursor-pointer"
+                      >
+                        {loadingReceiptId === booking.id ? "Loading..." : "View Receipt"}
+                      </button>
                     </div>
-                  </div>
-                </td>
-                <td className="w-1/5 px-5 py-4">
-                  <span className="text-sm text-[#5E6470]">{booking.checkIn} – {booking.checkOut}</span>
-                </td>
-                <td className="w-1/5 px-5 py-4">
-                  <span className="text-sm font-semibold text-[#1A1A1A]">${booking.totalPrice?.toLocaleString()}.00</span>
-                </td>
-                <td className="w-2/5 px-5 py-4">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Link
-                      href={`/renter/booking/review?id=${booking.id}`}
-                      className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors"
-                    >
-                      {reviews[booking.id] ? "Edit Review" : "Write a Review"}
-                    </Link>
-                    <Link
-                      href="/renter/success"
-                      className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline transition-colors"
-                    >
-                      View Receipt
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {/* Footer */}
-      <div className="px-5 py-3 border-t border-gray-50 flex justify-center">
-        <Link
-          href="/renter/booking/past"
-          className="text-sm text-[#5E6470] font-medium hover:text-[#1A1A1A] flex items-center gap-1 transition-colors"
-        >
-          Show All History
-          <ChevronRight className="w-3.5 h-3.5" />
-        </Link>
-      </div>
+      {/* Receipt Modal */}
+      {selectedReceipt && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl border border-gray-100">
+            <div className="flex items-center justify-between mb-4 border-b pb-3">
+              <h3 className="text-lg font-bold text-[#1B2A41]">Booking Receipt</h3>
+              <button onClick={() => setSelectedReceipt(null)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between"><span className="text-[#5E6470]">Property</span><span className="font-semibold">{selectedReceipt.property_name}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Guest</span><span className="font-semibold">{selectedReceipt.guest_name}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Reference</span><span className="font-semibold">{selectedReceipt.booking_ref}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Check-In</span><span className="font-semibold">{new Date(selectedReceipt.check_in).toLocaleDateString()}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Check-Out</span><span className="font-semibold">{new Date(selectedReceipt.check_out).toLocaleDateString()}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Method</span><span className="font-semibold capitalize">{selectedReceipt.payment_method}</span></div>
+              <div className="border-t pt-2 my-2"></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Subtotal</span><span>{selectedReceipt.currency} {selectedReceipt.subtotal.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">Service Fee</span><span>{selectedReceipt.currency} {selectedReceipt.service_fee.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-[#5E6470]">VAT (14%)</span><span>{selectedReceipt.currency} {selectedReceipt.vat.toLocaleString()}</span></div>
+              <div className="border-t pt-2 flex justify-between font-bold text-[#1B2A41]">
+                <span>Total Paid</span>
+                <span>{selectedReceipt.currency} {selectedReceipt.total.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-/*  Stay Information Panel  */
-function StayInfoPanel({
-  booking,
-  onClose,
-}: {
-  booking: BookingItem;
+interface StayInfoPanelProps {
+  booking: BookingItemResponse;
   onClose: () => void;
-}) {
-  const info = booking.stayInfo;
+}
+
+function StayInfoPanel({ booking, onClose }: StayInfoPanelProps) {
+  const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+  const checkInDate = new Date(booking.check_in);
+  const checkOutDate = new Date(booking.check_out);
+  const checkInLabel = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const checkOutLabel = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   return (
     <div className="bg-[#1B2A41] rounded-2xl p-5">
@@ -396,13 +385,13 @@ function StayInfoPanel({
       <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
         <div>
           <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Check In</p>
-          <p className="text-white font-semibold text-lg leading-none">{info?.checkInTime ?? "—"}</p>
-          <p className="text-white/40 text-xs mt-0.5">{booking.checkIn}</p>
+          <p className="text-white font-semibold text-lg leading-none">3:00 PM</p>
+          <p className="text-white/40 text-xs mt-0.5">{checkInLabel}</p>
         </div>
         <div>
           <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Check-Out</p>
-          <p className="text-white font-semibold text-lg leading-none">{info?.checkOutTime ?? "—"}</p>
-          <p className="text-white/40 text-xs mt-0.5">{booking.checkOut}</p>
+          <p className="text-white font-semibold text-lg leading-none">11:00 AM</p>
+          <p className="text-white/40 text-xs mt-0.5">{checkOutLabel}</p>
         </div>
       </div>
 
@@ -410,20 +399,15 @@ function StayInfoPanel({
       <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
         <div>
           <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Guests</p>
-        
-          {booking.guests && (
-            <p className="text-white font-semibold text-md leading-none">{booking.guests}</p>
-          )}
+          <p className="text-white font-semibold text-md leading-none">{booking.number_of_guests} Guests</p>
         </div>
         <div>
           <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">Wifi Code</p>
           <p className="text-[#C5A572] font-bold text-sm tracking-wider">
-            {info?.wifiCode ?? "—"}
+            SAHELY_VILLA_FAST
           </p>
         </div>
       </div>
-
-   
 
       {/* Early checkout */}
       <div className="flex items-center justify-between">
@@ -436,7 +420,6 @@ function StayInfoPanel({
   );
 }
 
-/*  Empty State  */
 function EmptyState({ filter }: { filter: FilterTab }) {
   const messages: Record<FilterTab, { title: string; sub: string }> = {
     all: {
@@ -469,26 +452,43 @@ function EmptyState({ filter }: { filter: FilterTab }) {
   );
 }
 
-/*  Page  */
 export default function BookingsPage() {
   const router = useRouter();
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [showStayInfo, setShowStayInfo] = useState(true);
   const [checklist, setChecklist] = useState<ChecklistItem[]>(INITIAL_CHECKLIST);
 
-  /* Derived data */
-  const activeBooking = MOCK_BOOKINGS.find((b) => b.status === "active");
-  const upcomingBookings = MOCK_BOOKINGS.filter((b) => b.status === "upcoming");
-  const pastBookings = MOCK_BOOKINGS.filter((b) => b.status === "past");
+  const [bookings, setBookings] = useState<BookingItemResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const showActive =
-    (activeFilter === "all" || activeFilter === "active") && !!activeBooking;
-  const showUpcoming =
-    (activeFilter === "all" || activeFilter === "upcoming") &&
-    upcomingBookings.length > 0;
-  const showPast =
-    (activeFilter === "all" || activeFilter === "past") &&
-    pastBookings.length > 0;
+  const fetchBookings = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getMyBookings();
+      setBookings(response.data || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load bookings.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBookings();
+  }, []);
+
+  const nowStr = new Date().toISOString().split("T")[0]!;
+  
+  // Categorize bookings dynamically
+  const activeBooking = bookings.find((b) => b.status === "confirmed" && b.check_in <= nowStr && b.check_out >= nowStr);
+  const upcomingBookings = bookings.filter((b) => b.status === "confirmed" && b.check_in > nowStr);
+  const pastBookings = bookings.filter((b) => b.status === "completed" || (b.check_out < nowStr && b.status !== "cancelled"));
+
+  const showActive = (activeFilter === "all" || activeFilter === "active") && !!activeBooking;
+  const showUpcoming = (activeFilter === "all" || activeFilter === "upcoming") && upcomingBookings.length > 0;
+  const showPast = (activeFilter === "all" || activeFilter === "past") && pastBookings.length > 0;
   const isEmpty = !showActive && !showUpcoming && !showPast;
 
   const toggleChecklist = (id: number) =>
@@ -500,85 +500,95 @@ export default function BookingsPage() {
 
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
-
-      <main className="flex-1 flex flex-col bg-bg-[#F5F0E8] min-w-0">
+      <main className="flex-1 flex flex-col bg-[#F5F0E8] min-w-0">
         <Navbar />
 
         <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5">
-          {/* ── Page header + filter tabs ── */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
             <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-bold text-[#1A1A1A]">My Bookings</h1>
-            <p className="text-sm text-[#5E6470]">
-              Manage your luxury stays and planned escapes.
+              <h1 className="text-2xl font-bold text-[#1A1A1A]">My Bookings</h1>
+              <p className="text-sm text-[#5E6470]">
+                Manage your luxury stays and planned escapes.
               </p>
-</div>
+            </div>
 
             {/* Filter pills */}
-            <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto ">
+            <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto">
               {FILTER_TABS.map((tab) => (
-              <button
-  key={tab.value}
-  onClick={() => {
-    router.push(`/renter/booking/${tab.value}`);
-  }}
-  className={`shrink-0 px-5 py-1 cursor-pointer rounded-xl text-sm font-medium transition-all ${
-    activeFilter === tab.value
-      ? "bg-[#1B2A41] text-white shadow-sm"
-      : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
-  }`}
->
-  {tab.label}
-</button>
+                <button
+                  key={tab.value}
+                  onClick={() => setActiveFilter(tab.value)}
+                  className={`shrink-0 px-5 py-1 cursor-pointer rounded-xl text-sm font-medium transition-all ${
+                    activeFilter === tab.value
+                      ? "bg-[#1B2A41] text-white shadow-sm"
+                      : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
               ))}
             </div>
           </div>
 
-          {/* ──  main content + right panels ── */}
-          <div className="flex flex-col gap-5">
-            {/* ──  bookings list ── */}
-            <div className="flex flex-col gap-6 w-full">
-              {/* Active booking hero */}
-              {showActive && activeBooking && (
-                <ActiveBookingCard booking={activeBooking} />
-              )}
-
-              {/* Upcoming retreats */}
-              {showUpcoming && (
-                <section>
-                  <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
-                    Upcoming Retreats
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {upcomingBookings.map((b) => (
-                      <UpcomingBookingCard key={b.id} booking={b} />
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Past stays */}
-              {showPast && (
-                <section>
-                  <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
-                    Past Stays
-                  </h2>
-                  <PastStaysTable bookings={pastBookings} />
-                </section>
-              )}
-
-              {/* Empty state */}
-              {isEmpty && <EmptyState filter={activeFilter} />}
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-24 gap-3">
+              <Loader2 className="w-8 h-8 animate-spin text-[#C5A572]" />
+              <p className="text-xs text-[#5E6470]">Loading bookings...</p>
             </div>
-
-            {/* ── RIGHT: stay info + checklist panels ── */}
-            <div className="w-full flex flex-col gap-4">
-              {showStayInfo && activeBooking && (
-                <StayInfoPanel booking={activeBooking} onClose={() => setShowStayInfo(false)} />
-              )}
-              <ArrivalChecklist items={checklist} onToggle={toggleChecklist} />
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-24 text-center">
+              <p className="text-sm text-red-500 mb-3">{error}</p>
+              <button
+                onClick={fetchBookings}
+                className="px-4 py-2 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243552] transition-colors"
+              >
+                Try Again
+              </button>
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-6 w-full">
+                {/* Active booking */}
+                {showActive && activeBooking && (
+                  <ActiveBookingCard booking={activeBooking} />
+                )}
+
+                {/* Upcoming retreats */}
+                {showUpcoming && (
+                  <section>
+                    <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
+                      Upcoming Retreats
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {upcomingBookings.map((b) => (
+                        <UpcomingBookingCard key={b.id} booking={b} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Past stays */}
+                {showPast && (
+                  <section>
+                    <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
+                      Past Stays
+                    </h2>
+                    <PastStaysTable bookings={pastBookings} />
+                  </section>
+                )}
+
+                {isEmpty && <EmptyState filter={activeFilter} />}
+              </div>
+
+              {/* stay info + checklist panels */}
+              <div className="w-full flex flex-col gap-4">
+                {showStayInfo && activeBooking && (
+                  <StayInfoPanel booking={activeBooking} onClose={() => setShowStayInfo(false)} />
+                )}
+                <ArrivalChecklist items={checklist} onToggle={toggleChecklist} />
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>

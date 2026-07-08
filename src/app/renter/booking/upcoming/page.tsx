@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -13,11 +14,20 @@ import {
   Waves,
   Umbrella,
   MessageSquare,
+  Loader2,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 import { FaPlus } from "react-icons/fa6";
-
 import { MdLockOutline } from "react-icons/md";
 import { MOCK_PROPERTIES } from "@/src/constant/property";
+import {
+  getMyBookings,
+  cancelBooking,
+  disputeBooking,
+  type BookingItemResponse,
+} from "@/src/app/renter/booking/bookingService";
+
 type FilterTab = { label: string; href: string };
 
 const FILTER_TABS: FilterTab[] = [
@@ -25,66 +35,6 @@ const FILTER_TABS: FilterTab[] = [
   { label: "Upcoming", href: "/renter/booking/upcoming" },
   { label: "Active", href: "/renter/booking/active" },
   { label: "Past", href: "/renter/booking/past" },
-];
-
-interface UpcomingBooking {
-  id: string;
-  propertyId: string;
-  propertyName: string;
-  orderNumber: string;
-  checkIn: string;
-  checkOut: string;
-  checkInTime: string;
-  checkOutTime: string;
-  checkInNotice: string;
-  images: string[];
-  badge?: string;
-  guests: string;
-  guestCount: number;
-  beds: number;
-  baths: number;
-  about: string;
-  pricePerNight: number;
-  cleaningFee: number;
-  vat: number;
-  nights: number;
-  included: string[];
-  host: { name: string; avatar: string };
-}
-
-const MOCK_UPCOMING: UpcomingBooking[] = [
-  {
-    id: "b2",
-    propertyId: "4",
-    propertyName: "The Horizon Penthouse",
-    orderNumber: "SH17-84H2",
-    checkIn: "Jun 21",
-    checkOut: "Jun 26",
-    checkInTime: "3:00 PM",
-    checkOutTime: "11:00 AM",
-    checkInNotice: "Check-in in 6 days · passcode arrives within 24hr",
-    images: [
-      "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80",
-      "https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=600&q=80",
-      "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80",
-    ],
-    badge: "In 6 Days",
-    guests: "3 adults",
-    guestCount: 3,
-    beds: 2,
-    baths: 2,
-    about:
-      "Rounded villa with a private pool perfectly located near shopping and downtown shops. Relaxed on our 3-bedroom and 2-room areas.",
-    pricePerNight: 4200,
-    cleaningFee: 2500,
-    vat: 1390,
-    nights: 4,
-    included: ["Pool", "WiFi", "Beach", "Smart Lock", "Pets OK"],
-    host: {
-      name: "Ask Sahely AI",
-      avatar: "",
-    },
-  },
 ];
 
 const INCLUDED_ICONS: Record<string, React.ReactNode> = {
@@ -95,240 +45,331 @@ const INCLUDED_ICONS: Record<string, React.ReactNode> = {
   "Pets OK": <span className="w-1.5 h-1.5 rounded-full bg-green-500" />,
 };
 
+interface BookingDetailCardProps {
+  booking: BookingItemResponse;
+  onActionComplete: () => void;
+}
 
+function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps) {
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showDisputeModal, setShowDisputeModal] = useState(false);
+  const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-function BookingDetailCard({ booking }: { booking: UpcomingBooking }) {
-  const subtotal = booking.pricePerNight * booking.nights;
-  const cleaningPlusVat = booking.cleaningFee + booking.vat;
-  const total = subtotal + cleaningPlusVat;
+  const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
+  
+  // Standard fields mapped or fell back
+  const checkInDate = new Date(booking.check_in);
+  const checkOutDate = new Date(booking.check_out);
+  const checkInFormatted = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const checkOutFormatted = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const nights = Math.max(1, Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24)));
+  
+  const pricePerNight = property?.pricePerNight || Math.round(booking.total_price / nights);
+  const subtotal = pricePerNight * nights;
+  const cleaningPlusVat = booking.total_price - subtotal;
+  
+  const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
+  const extraImages = property?.images || [
+    "https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=600&q=80",
+    "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80"
+  ];
 
-  const property = MOCK_PROPERTIES.find((p) => p.id === booking.propertyId);
+  const handleCancelSubmit = async () => {
+    if (!reason.trim()) {
+      setActionError("Please provide a reason for cancellation.");
+      return;
+    }
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await cancelBooking(booking.id, { reason });
+      setActionSuccess("Booking cancelled successfully.");
+      setTimeout(() => {
+        setShowCancelModal(false);
+        setReason("");
+        setActionSuccess(null);
+        onActionComplete();
+      }, 2000);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to cancel booking.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDisputeSubmit = async () => {
+    if (!reason.trim()) {
+      setActionError("Please provide a reason for the dispute.");
+      return;
+    }
+    setIsSubmitting(true);
+    setActionError(null);
+    try {
+      await disputeBooking(booking.id, { reason });
+      setActionSuccess("Dispute submitted successfully.");
+      setTimeout(() => {
+        setShowDisputeModal(false);
+        setReason("");
+        setActionSuccess(null);
+        onActionComplete();
+      }, 2000);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to submit dispute.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
-    <div className=" overflow-hidden">
+    <div className="overflow-hidden bg-white border border-[#EDEBE6] rounded-2xl shadow-sm mb-6">
       {/* Image gallery */}
-      <div className="grid grid-cols-2 gap-1 " style={{ height: 260 }} >
+      <div className="grid grid-cols-2 gap-1" style={{ height: 260 }}>
         <div className="col-span-1 row-span-2 relative overflow-hidden" style={{ height: 260 }}>
-          <img
-            src={booking.images[0]}
-            alt={booking.propertyName}
-            className="w-full h-full object-cover"
-          />
-          {booking.badge && (
-            <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-[#1B2A41] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
-              {booking.badge}
-            </span>
-          )}
+          <img src={image} alt={booking.property_name} className="w-full h-full object-cover" />
+          <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-[#1B2A41] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
+            Ref: {booking.booking_ref}
+          </span>
         </div>
         <div className="overflow-hidden" style={{ height: 129 }}>
-          <img
-            src={booking.images[1]}
-            alt=""
-            className="w-full h-full object-cover"
-          />
+          <img src={extraImages[0] || image} alt="" className="w-full h-full object-cover" />
         </div>
         <div className="overflow-hidden" style={{ height: 129 }}>
-          <img
-            src={booking.images[2]}
-            alt=""
-            className="w-full h-full object-cover"
-          />
+          <img src={extraImages[1] || image} alt="" className="w-full h-full object-cover" />
         </div>
       </div>
 
       <div className="p-5 flex flex-col gap-5">
-        {/* About */}
+        {/* Title & Location */}
         <div>
-          <h2 className="font-semibold text-lg uppercase tracking-wider text-black mb-2">
+          <h2 className="font-bold text-xl text-[#1A1A1A] mb-1">{booking.property_name}</h2>
+          <p className="text-[#5E6470] text-sm flex items-center gap-1">
+            <MapPin className="w-4 h-4 shrink-0 text-[#C5A572]" />
+            {booking.location || property?.location.address || "North Coast, Egypt"}
+          </p>
+        </div>
+
+        <div className="border-t border-[#EDEBE6]" />
+
+        {/* Specs */}
+        <div>
+          <h2 className="font-semibold text-xs uppercase tracking-wider text-black mb-3">
             About This Place
           </h2>
-      
-          <p className="text-[#5E6470] text-sm leading-relaxed max-w-md">{booking.about}</p>
-
-          {/* Specs */}
-          <div className="flex items-center gap-4 mt-3">
+          <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <BedDouble className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{booking.beds} Beds</span>
+              <span>{property?.bedrooms || 3} Beds</span>
             </div>
-              <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
+            <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Bath className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{booking.baths} Baths</span>
+              <span>{property?.bathrooms || 2} Baths</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Users className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{booking.guestCount} Guests</span>
+              <span>{booking.number_of_guests} Guests</span>
             </div>
-           
           </div>
         </div>
 
-        {/* Divider */}
         <div className="border-t border-[#EDEBE6]" />
 
-        {/* Location */}
+        {/* Reservation Details */}
         <div>
-          <h2 className="font-bold uppercase tracking-widest text-black mb-2">
-            Location
-          </h2>
-          {property ? (
-            <>
-              <div className="relative w-full h-32 rounded-xl overflow-hidden">
-                <iframe
-                  title="Property location map"
-                  src={`https://www.openstreetmap.org/export/embed.html?bbox=${
-                    property.location.lng - 0.01
-                  },${property.location.lat - 0.01},${
-                    property.location.lng + 0.01
-                  },${property.location.lat + 0.01}&layer=mapnik&marker=${
-                    property.location.lat
-                  },${property.location.lng}`}
-                  className="w-full h-full border-0"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-                <span className="absolute bottom-3 left-3 max-w-[85%] inline-flex items-center gap-1.5 bg-[#1B2A41] text-white text-xs font-medium px-3 py-1.5 rounded-full shadow-sm">
-                  <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
-                  <span className="truncate">
-                    {property.location.address}, {property.location.city}
-                  </span>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#C9A04A] border border-gray-300 rounded-xl px-3 py-3 max-w-full">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>{booking.checkInNotice}</span>
-              </div>
-            </>
-          ) : (
-            <p className="text-sm text-[#5E6470]">Location unavailable</p>
-          )}
-        </div>
-
-        {/* Divider */}
-        <div className="border-t border-[#EDEBE6]" />
-
-        {/* Reservation */}
-        <div>
-          <h2 className="font-bold uppercase tracking-widest text-black mb-3">
+          <h2 className="font-bold uppercase tracking-widest text-black mb-3 text-xs">
             Reservation
           </h2>
-          <div className="rounded-xl border border-[#EDEBE6] divide-y divide-[#EDEBE6] overflow-hidden bg-white">
+          <div className="rounded-xl border border-[#EDEBE6] divide-y divide-[#EDEBE6] overflow-hidden bg-[#FAFAF8]">
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm text-[#5E6470]">Order no.</span>
-              <span className="text-sm font-semibold text-[#1A1A1A] tracking-wide">
-                {booking.orderNumber}
+              <span className="text-sm text-[#5E6470]">Status</span>
+              <span className="text-sm font-semibold capitalize text-[#1B2A41]">
+                {booking.status}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-[#5E6470]">Check-in</span>
               <span className="text-sm font-semibold text-[#1A1A1A]">
-                {booking.checkIn} - {booking.checkInTime}
+                {checkInFormatted} - 3:00 PM
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-[#5E6470]">Check-out</span>
               <span className="text-sm font-semibold text-[#1A1A1A]">
-                {booking.checkOut} - {booking.checkOutTime}
+                {checkOutFormatted} - 11:00 AM
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm text-[#5E6470]">Guests</span>
-              <span className="text-sm font-semibold text-[#1A1A1A]">{booking.guests}</span>
-            </div>
-            <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-[#5E6470]">Nights</span>
-              <span className="text-sm font-semibold text-[#1A1A1A]">{booking.nights}</span>
+              <span className="text-sm font-semibold text-[#1A1A1A]">{nights}</span>
             </div>
           </div>
         </div>
 
-        {/* Divider */}
         <div className="border-t border-[#EDEBE6]" />
 
         {/* What's included */}
         <div>
-          <h2 className="font-bold uppercase tracking-widest text-black mb-3">
+          <h2 className="font-bold uppercase tracking-widest text-black mb-3 text-xs">
             What&apos;s Included
           </h2>
           <div className="flex flex-wrap gap-2">
-            {booking.included.map((item) => (
+            {(property?.houseRules || ["Pool", "WiFi", "Beach", "Smart Lock"]).map((item) => (
               <span
                 key={item}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1A1A1A]
-                 px-3 py-1.5 rounded-full border border-gray-300 shadow-sm" 
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1A1A1A] px-3 py-1.5 rounded-full border border-gray-300 shadow-sm bg-white"
               >
-                {INCLUDED_ICONS[item]}
+                {INCLUDED_ICONS[item] || <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />}
                 {item}
               </span>
             ))}
           </div>
         </div>
 
-        {/* Divider */}
         <div className="border-t border-[#EDEBE6]" />
 
-        {/* Price */}
+        {/* Price Breakdown */}
         <div>
-          <h2 className="font-bold uppercase tracking-widest text-black mb-3">
+          <h2 className="font-bold uppercase tracking-widest text-black mb-3 text-xs">
             Price
           </h2>
-          <div className="flex flex-col gap-2 bg-white rounded-xl border border-[#EDEBE6] px-4 py-3">
+          <div className="flex flex-col gap-2 bg-[#FAFAF8] rounded-xl border border-[#EDEBE6] px-4 py-3">
             <div className="flex items-center justify-between text-sm py-2 px-2">
-              <span className="text-[#5E6470] ">
-                EGP {booking.pricePerNight.toLocaleString()} x {booking.nights}
+              <span className="text-[#5E6470]">
+                {booking.currency} {pricePerNight.toLocaleString()} x {nights} nights
               </span>
-                      
-
               <span className="text-[#1A1A1A] font-medium">
                 {subtotal.toLocaleString()}
               </span>
             </div>
-              {/* Divider */}
-        <div className="border-t border-[#EDEBE6]" />
-
-
-            <div className="flex items-center justify-between text-sm py-2 px-2">
-              <span className="text-[#5E6470]">Cleaning + VAT</span>
-              <span className="text-[#1A1A1A] font-medium">
-                {cleaningPlusVat.toLocaleString()}
-              </span>
-            </div>
-            <div className="border-t border-[#EDEBE6]  flex items-center justify-between px-4 py-3">
+            {cleaningPlusVat > 0 && (
+              <>
+                <div className="border-t border-[#EDEBE6]" />
+                <div className="flex items-center justify-between text-sm py-2 px-2">
+                  <span className="text-[#5E6470]">Fees & VAT</span>
+                  <span className="text-[#1A1A1A] font-medium">
+                    {cleaningPlusVat.toLocaleString()}
+                  </span>
+                </div>
+              </>
+            )}
+            <div className="border-t border-[#EDEBE6] flex items-center justify-between px-4 py-3 bg-[#FAFAF8]">
               <span className="text-[#1A1A1A] font-semibold text-sm">Total paid</span>
-              <span className="text-[#1A1A1A] font-bold text-sm">
-                EGP {total.toLocaleString()}
+              <span className="text-[#1B2A41] font-bold text-sm">
+                {booking.currency} {booking.total_price.toLocaleString()}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Divider */}
         <div className="border-t border-[#EDEBE6]" />
 
-        {/* Host / support */}
-        <div className="flex items-center justify-between bg-[#1B2A41] rounded-xl p-3.5 border border-[#EDEBE6]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-[#C5A572] flex items-center justify-center shrink-0">
-              <FaPlus />
-
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-white">Ask Sahely AI</p>
-              <p className="text-xs text-[#5E6470]">Questions about your stay — directions, parking, etc.</p>
-            </div>
+        {/* Action Row */}
+        {booking.status === "confirmed" && (
+          <div className="flex gap-3">
+            <button
+              onClick={() => setShowCancelModal(true)}
+              className="flex-1 py-2.5 rounded-full border border-[#A64A4A] text-[#A64A4A] text-sm font-semibold bg-white cursor-pointer hover:bg-red-50 transition-colors"
+            >
+              Cancel Booking
+            </button>
+            <button
+              onClick={() => setShowDisputeModal(true)}
+              className="flex-1 py-2.5 rounded-full border border-[#EDE8E0] text-[#1B2A41] text-sm font-semibold bg-[#EDE4D3] cursor-pointer hover:bg-[#E2D6C0] transition-colors"
+            >
+              Dispute Stay
+            </button>
           </div>
-          <button className="text-gray-300 shrink-0 hover:opacity-80 transition-opacity">
-            <MessageSquare className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Cancel */}
-        <button className="w-full py-2.5 rounded-full border border-[#A64A4A] text-[#A64A4A] text-sm font-semibold bg-white cursor-pointer">
-          Cancel booking
-        </button>
+        )}
       </div>
+
+      {/* Cancel Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-[#A64A4A]">Cancel Booking</h3>
+              <button onClick={() => setShowCancelModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {actionError && (
+              <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {actionError}
+              </div>
+            )}
+            {actionSuccess && (
+              <div className="mb-4 bg-green-50 border border-green-200 text-green-700 text-xs p-3 rounded-xl">
+                {actionSuccess}
+              </div>
+            )}
+            <p className="text-xs text-[#5E6470] mb-3">
+              Please let us know the reason you need to cancel this booking.
+            </p>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Cancellation reason..."
+              className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] resize-none mb-4"
+              rows={4}
+            />
+            <button
+              onClick={handleCancelSubmit}
+              disabled={isSubmitting}
+              className="w-full bg-[#A64A4A] text-white py-3 rounded-xl font-bold hover:bg-[#8F3B3B] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+            >
+              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              Confirm Cancellation
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Dispute Modal */}
+      {showDisputeModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-[#1B2A41]">Dispute Booking</h3>
+              <button onClick={() => setShowDisputeModal(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {actionError && (
+              <div className="mb-4 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {actionError}
+              </div>
+            )}
+            {actionSuccess && (
+              <div className="mb-4 bg-green-50 border border-green-200 text-green-700 text-xs p-3 rounded-xl">
+                {actionSuccess}
+              </div>
+            )}
+            <p className="text-xs text-[#5E6470] mb-3">
+              Provide a detailed reason for initiating this dispute. Our support team will review it.
+            </p>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Dispute reason..."
+              className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] resize-none mb-4"
+              rows={4}
+            />
+            <button
+              onClick={handleDisputeSubmit}
+              disabled={isSubmitting}
+              className="w-full bg-[#1B2A41] text-white py-3 rounded-xl font-bold hover:bg-[#243552] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+            >
+              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              Submit Dispute
+            </button>
+          </div>
+        </div>
+      )}
     </div>
-  
   );
 }
 
@@ -347,51 +388,96 @@ function EmptyState() {
 }
 
 export default function UpcomingBookingsPage() {
+  const [bookings, setBookings] = useState<BookingItemResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchBookings = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getMyBookings();
+      // Filter for upcoming bookings (confirmed status, check-in is in future)
+      const nowStr = new Date().toISOString().split("T")[0]!;
+      const upcoming = (response.data || []).filter(
+        (b) => b.status === "confirmed" && b.check_in >= nowStr
+      );
+      setBookings(upcoming);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load upcoming bookings.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBookings();
+  }, []);
+
   return (
     <main className="min-h-screen flex flex-col min-w-0 bg-[#F5F0E8]">
       <Navbar />
 
-        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5">
-          {/* Header + filter tabs */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-bold text-[#1A1A1A]">My Bookings</h1>
-              <p className="text-sm text-[#5E6470]">
-                Manage your luxury stays and planned escapes.
-              </p>
-            </div>
-
-            <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto">
-              {FILTER_TABS.map((tab) => {
-                const isActive = tab.label === "Upcoming";
-                return (
-                  <Link
-                    key={tab.label}
-                    href={tab.href}
-                    className={`shrink-0 px-5 py-1 rounded-xl text-sm font-medium transition-all ${
-                      isActive
-                        ? "bg-[#1B2A41] text-white shadow-sm"
-                        : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
-                    }`}
-                  >
-                    {tab.label}
-                  </Link>
-                );
-              })}
-            </div>
+      <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5">
+        {/* Header + filter tabs */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold text-[#1A1A1A]">My Bookings</h1>
+            <p className="text-sm text-[#5E6470]">
+              Manage your luxury stays and planned escapes.
+            </p>
           </div>
 
-          {/* Booking detail cards */}
-          {MOCK_UPCOMING.length > 0 ? (
-            <div className="flex flex-col gap-6 max-w-full ">
-              {MOCK_UPCOMING.map((booking) => (
-                <BookingDetailCard key={booking.id} booking={booking} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState />
-          )}
+          <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto">
+            {FILTER_TABS.map((tab) => {
+              const isActive = tab.label === "Upcoming";
+              return (
+                <Link
+                  key={tab.label}
+                  href={tab.href}
+                  className={`shrink-0 px-5 py-1 rounded-xl text-sm font-medium transition-all ${
+                    isActive
+                      ? "bg-[#1B2A41] text-white shadow-sm"
+                      : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
+                  }`}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </div>
         </div>
+
+        {/* Booking detail list */}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-24 gap-3">
+            <Loader2 className="w-8 h-8 animate-spin text-[#C5A572]" />
+            <p className="text-xs text-[#5E6470]">Loading stays...</p>
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center justify-center py-24 text-center">
+            <p className="text-sm text-red-500 mb-3">{error}</p>
+            <button
+              onClick={fetchBookings}
+              className="px-4 py-2 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243552] transition-colors"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : bookings.length > 0 ? (
+          <div className="flex flex-col gap-6 max-w-full">
+            {bookings.map((booking) => (
+              <BookingDetailCard
+                key={booking.id}
+                booking={booking}
+                onActionComplete={fetchBookings}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState />
+        )}
+      </div>
     </main>
   );
 }

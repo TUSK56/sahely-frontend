@@ -133,18 +133,21 @@ export default function OwnerPropertyDetailPage() {
         .owner-property-detail { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar mode="owner" />
+      <Sidebar  />
 
       <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
         <Navbar bgColor="bg-white" />
 
 <div className="w-full px-8 pb-12 pt-6">
-          <button
-            onClick={() => router.push("/owner/properties")}
-            className="flex items-center gap-1 text-sm font-semibold text-[#5E6470] hover:text-[#1A1A1A] transition-colors mb-4"
-          >
-            <ChevronLeft className="w-4 h-4" /> Back to properties
-          </button>
+<button
+  onClick={() => router.push("/owner/properties")}
+  className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#1A1A1A] transition-colors mb-4"
+>
+  <span className="w-8 h-8 rounded-full border border-gray-200 bg-white flex items-center justify-center hover:bg-gray-50 transition-colors">
+    <ChevronLeft className="w-4 h-4" />
+  </span>
+  Back to properties
+</button>
 
           {/* Hero */}
           <div className="relative w-full h-[320px] rounded-[24px] overflow-hidden mb-6">
@@ -245,7 +248,7 @@ export default function OwnerPropertyDetailPage() {
           </div>
 
           {/* Smart Lock */}
-          <div className="bg-[#1B2A41] rounded-2xl px-6 py-5 mb-6">
+          <div className="bg-[#1B2A41] rounded-2xl px-6 py-11 mb-6">
             <div className="flex items-center justify-between mb-4">
               <p className="text-white font-bold text-base">Smart Lock</p>
               <span className="flex items-center gap-1.5 text-[#4ADE80] text-xs font-semibold">
