@@ -1,0 +1,125 @@
+import Image from "next/image";
+import { MoreVertical, SlidersHorizontal, Star } from "lucide-react";
+import type { PropertyPerformanceRow } from "../data/types";
+import { IoFilter } from "react-icons/io5";
+
+interface PropertyPerformanceTableProps {
+  rows: PropertyPerformanceRow[];
+}
+
+const GRID_COLUMNS = "minmax(0,2.2fr) minmax(0,1.3fr) 90px 140px 70px 24px";
+
+function formatUsd(value: number): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps) {
+  return (
+    <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 sm:p-6">
+      <div className="flex items-center justify-between mb-5">
+        <div>
+  <p
+    className="mb-1 text-[12px] font-normal leading-[16px] tracking-[1.8px] text-[#44474C] uppercase"
+  >
+    Portfolio Leaderboard
+  </p>
+
+  <span
+    className=" text-[20px] font-normal leading-[32px] tracking-[0] text-[#0F1E2D]"
+  >
+    Best Performing Properties
+  </span>
+</div>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#5E6470] border border-[#EDEBE6] rounded-full px-3 py-1.5 hover:border-[#C5A572] hover:text-[#1B2A41] transition-colors cursor-pointer"
+        >
+          <IoFilter className="w-3.5 h-3.5" />
+          Filter Assets
+        </button>
+      </div>
+
+      <div
+        className="hidden sm:grid gap-4 pb-3 px-5 border-b border-[#F3F1EC]"
+        style={{ gridTemplateColumns: GRID_COLUMNS }}
+      >
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#44474C]">
+          Property Name
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#44474C]">
+          Location
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#44474C]">
+          Revenue
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#44474C]">
+          Occupancy
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#44474C]">
+          Rating
+        </span>
+        <span />
+      </div>
+
+      <div className="flex flex-col divide-y divide-[#F3F1EC]">
+        {rows.map((row) => (
+          <div
+            key={row.id}
+            className="grid grid-cols-1 sm:gap-4 items-center py-3.5 px-5"
+            style={{ gridTemplateColumns: GRID_COLUMNS }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0">
+                <Image src={row.imageUrl} alt={row.name} fill className="object-cover" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#0F1E2D] truncate">{row.name}</p>
+                <p className="text-xs text-[#44474C] truncate">{row.assetId}</p>
+              </div>
+            </div>
+
+            <div className="hidden sm:block text-sm text-[#44474C] truncate">
+              {row.location}
+            </div>
+
+            <div className="hidden sm:block text-sm  text-[#0F1E2D]">
+              {formatUsd(row.revenue)}
+            </div>
+
+            <div className="hidden sm:flex items-center gap-2">
+              <div className="flex-1 h-1.5 rounded-full bg-[#EFE7D8] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#C5A572]"
+                  style={{ width: `${row.occupancyPercent}%` }}
+                />
+              </div>
+              <span className="text-xs font-semibold text-[#5E6470] w-9 text-right">
+                {row.occupancyPercent}%
+              </span>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-1">
+              <Star className="w-3.5 h-3.5 text-[#C9A04A] fill-[#C5A572]" />
+              <span className="text-sm  text-[#C9A04A]">
+                {row.rating.toFixed(2)}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Row actions"
+              className="text-[#44474C] hover:text-[#1B2A41] transition-colors cursor-pointer shrink-0 justify-self-end"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

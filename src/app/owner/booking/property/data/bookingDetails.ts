@@ -1,0 +1,80 @@
+import type { BookingDetail } from "./types";
+
+// Replace with GET /api/owner/bookings/:id when the endpoint is available.
+export const MOCK_BOOKING_DETAILS: BookingDetail[] = [
+  {
+    id: "b1",
+    images: [
+      "https://images.unsplash.com/photo-1602002418082-a4443e081dd1?w=1200&q=80",
+      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80",
+      "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1200&q=80",
+    ],
+    badgeLabel: "Upcoming",
+    propertyName: "Azure Beach Villa",
+    location: "North Coast",
+    quickFacts: [
+      { icon: "villa", label: "Villa" },
+      { icon: "area", label: "320 m²" },
+      { icon: "beds", label: "4 Beds" },
+      { icon: "baths", label: "3 Baths" },
+      { icon: "guests", label: "6 Guests" },
+      { icon: "floors", label: "3 Floors" },
+    ],
+    guest: {
+      name: "Omar Khalil",
+      avatarUrl: "https://randomuser.me/api/portraits/men/32.jpg",
+      rating: 4.9,
+      trips: 12,
+      joinedYear: 2024,
+    },
+    orderNo: "SHLY-6842",
+    checkIn: "Jun 21 · 3:00 PM",
+    checkOut: "Jun 25 · 11:00 AM",
+    guestsBreakdown: "2 adults, 2 children (7 & 4)",
+    payout: 16800,
+    checklistNote: "Can be completed 24h to 4h before check-in — clean & verify",
+    checklist: [
+      { id: "c1", label: "Pool clean & filled", done: true },
+      { id: "c2", label: "AC working in all rooms", done: true },
+      { id: "c3", label: "Fresh linens & towels", done: false },
+      { id: "c4", label: "Welcome basket placed", done: false },
+    ],
+  },
+  {
+    id: "b2",
+    images: [
+      "https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=1200&q=80",
+      "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1200&q=80",
+    ],
+    badgeLabel: "Upcoming",
+    propertyName: "Golden Dunes",
+    location: "Marassi",
+    quickFacts: [
+      { icon: "villa", label: "Chalet" },
+      { icon: "area", label: "180 m²" },
+      { icon: "beds", label: "2 Beds" },
+      { icon: "baths", label: "2 Baths" },
+      { icon: "guests", label: "3 Guests" },
+      { icon: "floors", label: "1 Floor" },
+    ],
+    guest: {
+      name: "Sara Mansour",
+      avatarUrl: "https://randomuser.me/api/portraits/women/44.jpg",
+      rating: 4.8,
+      trips: 8,
+      joinedYear: 2023,
+    },
+    orderNo: "SHLY-6851",
+    checkIn: "Jun 24 · 4:00 PM",
+    checkOut: "Jun 27 · 12:00 PM",
+    guestsBreakdown: "3 adults",
+    payout: 13200,
+    checklistNote: "Can be completed 24h to 4h before check-in — clean & verify the home.",
+    checklist: [
+      { id: "c1", label: "Pool clean & filled", done: false },
+      { id: "c2", label: "AC working in all rooms", done: true },
+      { id: "c3", label: "Fresh linens & towels", done: false },
+      { id: "c4", label: "Welcome basket placed", done: false },
+    ],
+  },
+];
