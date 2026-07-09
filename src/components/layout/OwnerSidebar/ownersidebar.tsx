@@ -2,21 +2,21 @@
 
 import {
   Home, Heart, CalendarDays, Wallet, HelpCircle, User, Waves,
-  LogOut, Building2, Briefcase
+  LogOut, Building2, Briefcase, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
 import { logoutUser } from "@/src/lib/api/auth";
 
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleLogout = async () => {
@@ -29,12 +29,18 @@ export default function Sidebar() {
     }
   };
 
- 
+  useEffect(() => {
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
+
   const ownerItems = [
     { icon: <Home className="w-5 h-5" />, label: "Home", href: "/owner/dashboard" },
     { icon: <Building2 className="w-5 h-5" />, label: "My Properties", href: "/owner/properties" },
-    { icon: <CalendarDays className="w-5 h-5" />, label: "Bookings", href: "/owner/bookings" },
-    { icon: <Briefcase className="w-5 h-5" />, label: "Portfolio", href: "/owner/portfolio" },
+    { icon: <CalendarDays className="w-5 h-5" />, label: "Bookings", href: "/owner/booking" },
+    { icon: <Briefcase className="w-5 h-5" />, label: "Portfolio", href: "/owner/Portfolio" },
     { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/owner/wallet" },
     { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/owner/support" },
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/owner/profile" },
@@ -50,6 +56,7 @@ export default function Sidebar() {
     const isActive = pathname === item.href;
     return (
       <Link key={item.label} href={item.href}
+        onClick={() => setIsOpen(false)}
         className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
           isActive
             ? "bg-[#C5A572] text-[#1B2A41] font-semibold"
@@ -65,11 +72,48 @@ export default function Sidebar() {
 
   return (
     <div>
-      <aside className="fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col z-40 border-r border-gray-100">
+      {/* Mobile top bar */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 z-40">
+        <div className="flex items-center gap-2">
+          <Image src={sahelyLogo} alt="Sahely logo" width={28} height={28} className="object-contain" />
+          <span className="text-sm font-semibold tracking-[0.15em] uppercase text-[#C5A572]">Sahely</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open menu"
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-[#1B2A41] hover:bg-gray-50 transition-colors"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Mobile backdrop */}
+      {isOpen && (
+        <div
+          className="md:hidden fixed inset-0 bg-black/40 z-40"
+          onClick={() => setIsOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`fixed left-0 top-0 h-screen w-[260px] bg-white flex flex-col border-r border-gray-100 transform transition-transform duration-300 ease-in-out z-50 md:z-40 md:translate-x-0 ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         {/* Logo */}
         <div className="px-6 pt-6 pb-5 flex items-center gap-3">
           <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
           <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            aria-label="Close menu"
+            className="md:hidden ml-auto text-[#5E6470] hover:text-[#1A1A1A] transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Welcome card */}
@@ -107,16 +151,16 @@ export default function Sidebar() {
 
         {/* Logout */}
         <div className="px-4 pb-6 pt-2">
-         <button
-  onClick={handleLogout}
-  disabled={isLoggingOut}
-  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed"
->
-  <LogOut className="w-5 h-5" />
-  <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
-</button>
+          <button
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <LogOut className="w-5 h-5" />
+            <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
+          </button>
         </div>
       </aside>
     </div>
-  )
+  );
 }

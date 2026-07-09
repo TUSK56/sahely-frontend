@@ -16,72 +16,39 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { getFeaturedProperties } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem } from "@/src/lib/wishlistStore";
 
-const properties: WishlistItem[] = [
-  {
-    id: "figma-s6",
-    title: "Villa Azur",
-    location: "North Coast, Alexandria",
-    price: 12500,
-    rating: 4.9,
-    beds: 4,
-    baths: 3,
-    pool: true,
-    image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    badge: "PREMIUM SELECTION",
-    availability: "Aug 1 - Aug 8",
-    availabilityStatus: "normal",
-    comment: "Farida: \"Lovely architecture\"",
-    category: "Summer '24 Retreats",
-  },
-  {
-    id: "figma-s4",
-    title: "CyanVilla",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 15500,
-    rating: 4.8,
-    beds: 5,
-    baths: 4,
-    pool: true,
-    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
-    availability: "Aug 20 - Aug 27",
-    availabilityStatus: "normal",
-    comment: "Habiba: \"Beautiful beachfront property\"",
-    category: "Summer '24 Retreats",
-  },
-  {
-    id: "figma-s5",
-    title: "The Marassi Loft",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 9200,
-    rating: 5.0,
-    beds: 2,
-    baths: 2,
-    pool: true,
-    image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
+const defaultImage = "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
+
+function mapPropertyToWishlistItem(p: Property): WishlistItem {
+  // Extract bed/bath counts from highlights
+  const bedsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bed") || h.title.toLowerCase().includes("bedroom"));
+  const bathsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bath") || h.title.toLowerCase().includes("bathroom"));
+  
+  const bedsCount = bedsHighlight ? parseInt(bedsHighlight.title) || 2 : 2;
+  const bathsCount = bathsHighlight ? parseInt(bathsHighlight.title) || 2 : 2;
+
+  const price = p.pricePerNight ?? (p as any).price_per_night ?? (p as any).price ?? 0;
+
+  return {
+    id: p.id,
+    title: p.title,
+    location: p.location ? `${p.location.city}, ${p.location.address}` : "North Coast, Egypt",
+    price: price,
+    rating: p.rating ?? 5.0,
+    beds: bedsCount,
+    baths: bathsCount,
+    pool: p.amenities?.some(a => a.label.toLowerCase().includes("pool")) ?? false,
+    image: p.images?.[0] ?? defaultImage,
+    badge: p.type?.toUpperCase() ?? "PREMIUM",
     availability: "Available Anytime",
     availabilityStatus: "anytime",
-    comment: "Youssef: \"Highly recommended!\"",
-    category: "Summer '24 Retreats",
-  },
-];
-
-const cyanRetreatItem: WishlistItem = {
-  id: "figma-s4-cyan",
-  title: "Cyan Retreat",
-  location: "Almaza Bay, Marina Matrouh",
-  price: 18000,
-  rating: 4.8,
-  beds: 6,
-  baths: 4,
-  pool: true,
-  image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-  availability: "Available Anytime",
-  availabilityStatus: "anytime",
-  comment: "Youssef: \"Highly recommended!\"",
-  category: "Summer '24 Retreats",
-};
+    comment: p.description ? `${p.description.slice(0, 50)}...` : undefined,
+    category: "Summer '24 Retreats"
+  };
+}
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
@@ -105,7 +72,6 @@ function PropertyCard({ property }: { property: WishlistItem }) {
       router.push("/renter/wishlist");
     }
   };
-
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
       <div className="relative h-40 overflow-hidden">
@@ -166,6 +132,32 @@ export default function HomePage() {
   const [searchLocation, setSearchLocation] = useState("");
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
+
+  const [featuredProperties, setFeaturedProperties] = useState<Property[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadFeatured() {
+      try {
+        setLoading(true);
+        const res = await getFeaturedProperties();
+        if (res.data) {
+          setFeaturedProperties(res.data);
+        }
+      } catch (err) {
+        console.error("Failed to load featured properties:", err);
+        setError("Could not load featured properties.");
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadFeatured();
+  }, []);
+
+  const items = featuredProperties.map(mapPropertyToWishlistItem);
+  const displayProperties = items.slice(0, 3);
+  const cyanRetreatItem = items[3] || items[0] || null;
 
   return (
     <main className="min-h-screen flex flex-col premium-dashboard bg-[#F4EBE1]">
@@ -345,17 +337,31 @@ export default function HomePage() {
                 Featured Properties
               </h2>
               <Link
-                href="/renter/properties"
+                href="/renter/search"
                 className="text-[#C5A572] text-sm font-semibold hover:underline"
               >
                 See All
               </Link>
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              {properties.map((p) => (
-                <PropertyCard key={p.id} property={p} />
-              ))}
-            </div>
+            {loading ? (
+              <div className="flex items-center justify-center py-12 text-sm text-[#5E6470]">
+                Loading featured properties...
+              </div>
+            ) : error ? (
+              <div className="flex items-center justify-center py-12 text-sm text-red-500">
+                {error}
+              </div>
+            ) : displayProperties.length === 0 ? (
+              <div className="flex items-center justify-center py-12 text-sm text-[#5E6470]">
+                No featured properties found.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-4">
+                {displayProperties.map((p) => (
+                  <PropertyCard key={p.id} property={p} />
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Exclusive Partnership + Cyan Retreat */}
@@ -387,7 +393,7 @@ export default function HomePage() {
             </div>
 
             <div className="flex-1 flex flex-col">
-              <PropertyCard property={cyanRetreatItem} />
+              {cyanRetreatItem && <PropertyCard property={cyanRetreatItem} />}
             </div>
           </div>
 

@@ -198,3 +198,24 @@ export async function disputeBooking(
     body: JSON.stringify(payload),
   });
 }
+
+export interface UseMawsemTokenPayload {
+  booking_id: string;
+}
+
+export interface UseMawsemTokenResponse {
+  status: string;
+  message: string;
+}
+
+/**
+ * Use MAWSEM Token for a booking
+ */
+export async function useMawsemToken(
+  payload: UseMawsemTokenPayload
+): Promise<UseMawsemTokenResponse> {
+  return apiFetch<UseMawsemTokenResponse>("/mawsem/tokens/use", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

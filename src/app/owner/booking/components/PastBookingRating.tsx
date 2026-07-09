@@ -40,7 +40,7 @@ export function PastBookingRating({
     <div className="flex items-center justify-between pt-3 sm:pt-4">
       <div className="flex items-center gap-1.5">
         <span className="text-xs font-semibold text-[#15803D]">You rated</span>
-        <RatingStars rating={guestRating ?? 0} size={12} color="text-[#15803D]" />
+        <RatingStars rating={guestRating ?? 0} size={12} />
       </div>
       {typeof starsEarned === "number" && (
         <span className="text-[11px] font-semibold text-[#15803D]">

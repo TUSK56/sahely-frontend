@@ -20,7 +20,6 @@ import {
   Tag,
 } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
-import OwnerSidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 
 type BadgeType = "gold" | "dark" | "red";
 type TopRightBadgeType = "white-green" | "white-gold";
@@ -181,21 +180,18 @@ export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("ALL SERVICES");
 
   return (
-    <div className="min-h-screen flex flex-row premium-dashboard bg-[rgb(245,240,232)] overflow-hidden h-screen">
+    <div className="min-h-screen flex bg-[rgb(245,240,232)] owner-services w-full">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-        .premium-dashboard {
+        .owner-services {
           font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
       `}</style>
 
-      <OwnerSidebar />
-
-     <main className="flex-1 flex flex-col overflow-hidden h-screen md:ml-[260px] pt-16 md:pt-0">
-
+      <main className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-[#FAF9F6]" />
 
-        <div className="flex-1 overflow-y-auto px-8 lg:px-10 pt-2 pb-16">
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
           {/* Promotional Banner */}
           {showBanner && (
            <div className="bg-[rgb(236,227,210)] rounded-2xl px-6 py-3.5 mb-8 flex items-center justify-between ">

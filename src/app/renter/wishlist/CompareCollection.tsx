@@ -1,13 +1,15 @@
 "use client";
 
 import React from "react";
-import { Star, X } from "lucide-react";
+import { Star, X, Loader2 } from "lucide-react";
 import { WishlistItem } from "@/src/lib/wishlistStore";
 
 interface CompareCollectionProps {
   properties: WishlistItem[];
   onClose: () => void;
   collectionName?: string;
+  isLoading?: boolean;
+  error?: string | null;
 }
 
 interface CommentItem {
@@ -58,6 +60,8 @@ export default function CompareCollection({
   properties,
   onClose,
   collectionName = "BEACH TRIP 2026",
+  isLoading = false,
+  error = null,
 }: CompareCollectionProps) {
   // Merge comments from all selected properties
   const comparedComments: CommentItem[] = [];
@@ -193,7 +197,32 @@ export default function CompareCollection({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+          {isLoading && (
+            <div className="absolute inset-0 bg-[#FAFAF8]/85 backdrop-blur-[2px] z-50 flex flex-col items-center justify-center gap-3">
+              <Loader2 className="w-10 h-10 animate-spin text-[#C5A572]" />
+              <p className="text-sm font-semibold text-[#1B2A41]">Comparing stays...</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="absolute inset-0 bg-[#FAFAF8]/95 z-50 flex flex-col items-center justify-center p-6 text-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+                <X className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-bold text-[#1B2A41]">Comparison Failed</h4>
+                <p className="text-xs text-[#5E6470] max-w-xs">{error}</p>
+              </div>
+              <button
+                onClick={onClose}
+                className="px-5 py-2.5 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243652] transition-colors"
+              >
+                Go Back
+              </button>
+            </div>
+          )}
+
           {/* Main Comparison Table Area */}
           <div className="flex-1 overflow-x-auto overflow-y-auto p-8">
             <div className="min-w-max">

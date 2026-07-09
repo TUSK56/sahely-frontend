@@ -1,12 +1,14 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { Suspense } from "react";
-import { Lock } from "lucide-react";
+import { useState, Suspense } from "react";
+import { Lock, Award, Loader2, Sparkles, CheckCircle } from "lucide-react";
 import { FaStar } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
 import { MOCK_PROPERTIES } from "@/src/constant/property";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
+import { useMawsemToken } from "@/src/app/renter/booking/bookingService";
+import { ApiError } from "@/src/lib/api/client";
 
 const CHECK_IN_TIME = "3:00 PM";
 const CHECK_OUT_TIME = "11:00 AM";
@@ -53,6 +55,36 @@ function SuccessPageContent() {
   const infants = Number(searchParams.get("infants") ?? 0);
   const total = Number(searchParams.get("total") ?? 0);
   const bookingRef = searchParams.get("ref") ?? "SHLY-0000";
+  const bookingId = searchParams.get("bookingId") ?? "";
+
+  const [tokenApplied, setTokenApplied] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [tokenSuccessMessage, setTokenSuccessMessage] = useState<string | null>(null);
+
+  const handleApplyMawsemToken = async () => {
+    if (!bookingId) return;
+    setIsApplying(true);
+    setTokenError(null);
+    setTokenSuccessMessage(null);
+    try {
+      const response = await useMawsemToken({ booking_id: bookingId });
+      if (response.status === "success") {
+        setTokenApplied(true);
+        setTokenSuccessMessage(response.message || "MAWSEM Token applied successfully!");
+      } else {
+        throw new Error(response.message || "Failed to use MAWSEM Token.");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setTokenError(err.message);
+      } else {
+        setTokenError(err instanceof Error ? err.message : "Failed to use MAWSEM Token. Please try again.");
+      }
+    } finally {
+      setIsApplying(false);
+    }
+  };
 
   const property =
     MOCK_PROPERTIES.find((p) => p.id === propertyId) ?? MOCK_PROPERTIES[0]!;
@@ -145,6 +177,70 @@ function SuccessPageContent() {
                 You earned {starsEarned} Sahel Stars on this booking!
               </p>
             </div>
+
+            {/* AL MAWSEM Token Section */}
+            {bookingId && (
+              <div className="w-full bg-[#1B2A41] text-white rounded-2xl border border-white/10 p-5 flex flex-col gap-4 shadow-lg overflow-hidden relative text-left">
+                {/* Background glow decorator */}
+                <div className="absolute -right-10 -bottom-10 w-32 h-32 rounded-full bg-[#C5A572]/15 blur-xl pointer-events-none" />
+
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#C5A572]/15 border border-[#C5A572]/20 flex items-center justify-center shrink-0">
+                      <Award className="w-5 h-5 text-[#C9A04A]" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold tracking-wide uppercase text-[#C9A04A]">
+                        AL MAWSEM Benefit
+                      </h3>
+                      <p className="text-[11px] text-white/50 mt-0.5">
+                        Redeem a cancellation token for this stay
+                      </p>
+                    </div>
+                  </div>
+                  <Sparkles className="w-4 h-4 text-[#C9A04A] animate-pulse" />
+                </div>
+
+                <div className="text-xs text-white/80 leading-relaxed font-medium">
+                  Use one of your 3 free cancellation tokens to secure full refund flexibility on this booking, regardless of the compound policies.
+                </div>
+
+                {tokenError && (
+                  <div className="bg-red-950/40 border border-red-500/30 text-red-200 text-xs px-4 py-2.5 rounded-xl flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
+                    <span>{tokenError}</span>
+                  </div>
+                )}
+
+                {tokenSuccessMessage && (
+                  <div className="bg-emerald-950/40 border border-emerald-500/30 text-emerald-200 text-xs px-4 py-2.5 rounded-xl flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>{tokenSuccessMessage}</span>
+                  </div>
+                )}
+
+                {!tokenApplied && !tokenSuccessMessage ? (
+                  <button
+                    onClick={handleApplyMawsemToken}
+                    disabled={isApplying}
+                    className="w-full bg-[#C9A04A] hover:bg-[#b08b3e] disabled:opacity-50 text-[#1B2A41] font-bold text-xs py-3 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {isApplying ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Applying Token...
+                      </>
+                    ) : (
+                      "Apply Free Cancellation Token"
+                    )}
+                  </button>
+                ) : (
+                  <div className="text-center py-2 text-[#C9A04A] text-xs font-bold flex items-center justify-center gap-1.5">
+                    <span>✨ Token Applied & Active</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Smart lock banner */}
             <div className="w-full flex items-center gap-3 rounded-xl bg-[#1B2A41] px-5 py-3.5">

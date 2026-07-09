@@ -5,12 +5,13 @@ import {
   LogOut, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/src/lib/api/auth";
+import { apiFetch } from "@/src/lib/api/client";
 
 
 function isSectionActive(pathname: string, href: string) {
@@ -22,6 +23,8 @@ export default function Sidebar() {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -32,6 +35,33 @@ export default function Sidebar() {
       router.push("/login");
     }
   };
+
+  const fetchUnreadSupportCount = useCallback(async () => {
+    try {
+      const data = await apiFetch(`/chat/unread-count`, { cache: "no-store" });
+      const count = data?.data?.count ?? data?.count ?? 0;
+      setUnreadSupportCount(count);
+    } catch (e) {
+      console.error("fetchUnreadSupportCount error", e);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadSupportCount();
+    unreadPollRef.current = setInterval(fetchUnreadSupportCount, 10000);
+    return () => {
+      if (unreadPollRef.current) clearInterval(unreadPollRef.current);
+    };
+  }, [fetchUnreadSupportCount]);
+
+  // Clear the badge immediately on entering the support page,
+  // don't wait for the next poll tick
+  useEffect(() => {
+    if (isSectionActive(pathname, "/renter/support")) {
+      setUnreadSupportCount(0);
+      fetchUnreadSupportCount();
+    }
+  }, [pathname, fetchUnreadSupportCount]);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";
@@ -47,7 +77,7 @@ export default function Sidebar() {
     { icon: <FaConciergeBell className="w-5 h-5" />, label: "Services", href: "/renter/services" },
     { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
      { icon: <Waves className="w-5 h-5" />, label: "AL MAWSEM", href: "/renter/mawsem" },
-    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support" },
+    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support", badge: unreadSupportCount },
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
   ];
   return (
@@ -65,6 +95,9 @@ export default function Sidebar() {
           className="w-9 h-9 flex items-center justify-center rounded-lg text-[#1B2A41] hover:bg-gray-50 transition-colors"
         >
           <Menu className="w-5 h-5" />
+          {unreadSupportCount > 0 && (
+            <span className="absolute top-2.5 right-3.5 w-2 h-2 rounded-full bg-[#D6392E]" />
+          )}
         </button>
       </div>
 
@@ -127,7 +160,16 @@ export default function Sidebar() {
                 <div className={isActive ? "text-[#1B2A41]" : "text-[#5E6470]"}>
                   {item.icon}
                 </div>
-                <span className="text-sm">{item.label}</span>
+                <span className="text-sm flex-1">{item.label}</span>
+                {!!item.badge && item.badge > 0 && (
+                  <span
+                    className={`min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full text-[10px] font-bold ${
+                      isActive ? "bg-[#1B2A41] text-white" : "bg-[#D6392E] text-white"
+                    }`}
+                  >
+                    {item.badge > 9 ? "9+" : item.badge}
+                  </span>
+                )}
               </Link>
             );
           })}

@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   FileText,
 } from "lucide-react";
-import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
 
 /* ───────── types ───────── */
@@ -282,18 +281,16 @@ export default function OwnerWalletPage() {
 
   if (view === "withdraw") {
     return (
-      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page w-full">
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
           .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         `}</style>
 
-        <Sidebar />
-
-        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <div className="flex-1 flex flex-col min-w-0">
           <Navbar bgColor="bg-[#F4EBE1]" />
 
-          <div className="w-full px-8 pb-12 pt-6">
+          <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
             {/* Header row */}
             <div className="flex items-center gap-4 mb-6">
               <button 
@@ -455,18 +452,16 @@ export default function OwnerWalletPage() {
 
   if (view === "success") {
     return (
-      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page w-full">
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
           .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         `}</style>
 
-        <Sidebar />
-
-        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <div className="flex-1 flex flex-col min-w-0">
           <Navbar bgColor="bg-[#F4EBE1]" />
 
-          <div className="w-full px-8 pb-12 pt-6">
+          <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
             {/* Header row */}
             <div className="flex items-center gap-4 mb-6">
               <button 
@@ -588,18 +583,16 @@ export default function OwnerWalletPage() {
   if (view === "txDetail") {
     const txData = getTxDetailData(selectedTxId);
     return (
-      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+      <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page w-full">
         <style>{`
           @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
           .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
         `}</style>
 
-        <Sidebar />
-
-        <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+        <div className="flex-1 flex flex-col min-w-0">
           <Navbar bgColor="bg-[#F4EBE1]" />
 
-          <div className="w-full px-8 pb-12 pt-6">
+          <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
             {/* Cover Image card */}
             <div className="relative w-full h-80 rounded-3xl overflow-hidden mb-6 shadow-sm animate-in fade-in zoom-in-95 duration-200">
               <img 
@@ -705,18 +698,16 @@ export default function OwnerWalletPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page">
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page w-full">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .owner-wallet-page { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar />
-
-      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+      <div className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-[#F4EBE1]" />
 
-        <div className="w-full px-8 pb-12 pt-6">
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
           {/* Header row */}
           <div className="flex items-center justify-between mb-5">
             <h1 className="text-[#1A1A1A] font-bold text-2xl">Wallet</h1>

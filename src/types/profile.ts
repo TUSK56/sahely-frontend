@@ -15,6 +15,10 @@ export interface UserProfile {
   isSuspended?: boolean;
   isBanned?: boolean;
   dateOfBirth?: string;
+  about_you?: string;
+  instagram_url?: string;
+  facebook_url?: string;
+  tiktok_url?: string;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: unknown;
@@ -29,8 +33,11 @@ export interface UpdateProfilePayload {
   firstName?: string;
   lastName?: string;
   phone?: string;
+  aboutYou?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  tiktokUrl?: string;
 }
-
 export interface UpdateProfileResponse {
   success: boolean;
   data: UserProfile;

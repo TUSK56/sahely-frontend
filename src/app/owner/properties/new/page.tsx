@@ -3,7 +3,6 @@
 import { useState, useId } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Bed,
@@ -489,7 +488,7 @@ export default function AddNewPropertyPage() {
     setCoverPhoto(URL.createObjectURL(file));
   };
 
-  const handleCoverDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleCoverDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setIsDraggingCover(false);
     const file = e.dataTransfer.files?.[0];
@@ -516,7 +515,7 @@ export default function AddNewPropertyPage() {
   const uploadedGalleryCount = galleryPhotos.filter(Boolean).length;
 
   return (
-    <div className="min-h-screen flex bg-[#F4EBE1] owner-add-property">
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-add-property w-full">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .owner-add-property { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
@@ -539,21 +538,19 @@ export default function AddNewPropertyPage() {
         }
       `}</style>
 
-      <Sidebar />
-
-      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+      <div className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-white" />
 
-<div className="w-full px-8 pb-12 pt-6">
-  {!isSubmitted && (
-    <div className="mb-6">
-      <h1 className="text-[#1A1A1A] font-bold text-2xl mb-1.5">Add New Property</h1>
-      <p className="text-[#5E6470] text-sm max-w-xl">
-        Let your Mediterranean escape become a curated horizon for others. Start sharing
-        your luxury property with our exclusive community.
-      </p>
-    </div>
-  )}
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
+          {!isSubmitted && (
+            <div className="mb-6">
+              <h1 className="text-[#1A1A1A] font-bold text-2xl mb-1.5">Add New Property</h1>
+              <p className="text-[#5E6470] text-sm max-w-xl">
+                Let your Mediterranean escape become a curated horizon for others. Start sharing
+                your luxury property with our exclusive community.
+              </p>
+            </div>
+          )}
 
   {isSubmitted ? (
     <SubmittedPanel

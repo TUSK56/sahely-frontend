@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Star,
@@ -232,18 +231,16 @@ export default function OwnerPropertiesPage() {
   });
 
   return (
-    <div className="min-h-screen flex bg-[#F4EBE1] owner-properties">
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-properties w-full">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .owner-properties { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar />
-
-      <div className="flex-1 flex flex-col min-w-0 ml-[260px]">
+      <div className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-white" />
 
-        <div className="w-full px-8 pb-12 pt-6">
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
           {/* Breadcrumb */}
           <p className="text-xs text-[#5E6470] mb-4">
             <span className="text-[#5E6470]">Portfolio</span>
@@ -295,7 +292,7 @@ export default function OwnerPropertiesPage() {
 
           {/* Bookings quick-access bar */}
           <button
-            onClick={() => router.push("/owner/bookings")}
+            onClick={() => router.push("/owner/booking")}
             className="relative w-full bg-[#1B2A41] hover:bg-[#243652] transition-colors rounded-2xl px-6 py-7 flex items-center justify-center gap-2 mb-8"
           >
             <CalendarDays className="w-5 h-5 text-white" />
@@ -310,7 +307,7 @@ export default function OwnerPropertiesPage() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-[#1A1A1A] font-bold text-lg">Pending Requests</h2>
               <button
-                onClick={() => router.push("/owner/bookings/pending")}
+                onClick={() => router.push("/owner/requests")}
                 className="text-[#C5A572] text-sm font-semibold hover:underline"
               >
                 View all · 2
