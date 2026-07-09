@@ -10,3 +10,15 @@ export interface GetReferralResponse {
   success: boolean;
   data: ReferralInfo;
 }
+
+export interface ReferPropertyPayload {
+  ownerName: string;
+  phone: string;
+  propertyName: string;
+  locationArea: string;
+}
+
+export interface ReferPropertyResponse {
+  success: boolean;
+  message?: string;
+}
