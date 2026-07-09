@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getMyProfile, updateMyProfile, uploadMyAvatar } from "@/src/lib/api/profile";
+import type { UpdateProfileApiPayload } from "@/src/lib/api/profile";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
 import type { UpdateProfilePayload, UserProfile } from "@/src/types/profile";
 
@@ -17,6 +18,29 @@ interface UseProfileReturn {
   isUploadingAvatar: boolean;
   avatarUploadError: string | null;
   uploadAvatar: (file: File) => Promise<boolean>;
+}
+
+/**
+ * Builds a full social media URL from either a bare username or an already-complete URL.
+ * Returns undefined if the input is empty, so callers can skip sending the field.
+ */
+function buildSocialUrl(
+  platform: "instagram" | "tiktok" | "facebook",
+  value: string
+): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed; // already a full URL
+
+  const username = trimmed.replace(/^@/, "");
+  switch (platform) {
+    case "instagram":
+      return `https://instagram.com/${username}`;
+    case "tiktok":
+      return `https://tiktok.com/@${username}`;
+    case "facebook":
+      return `https://facebook.com/${username}`;
+  }
 }
 
 function useProfileState(): UseProfileReturn {
@@ -72,7 +96,28 @@ function useProfileState(): UseProfileReturn {
       setIsUpdating(true);
       setUpdateError(null);
       try {
-        const response = await updateMyProfile(payload);
+        // Map camelCase (from UI) -> snake_case (backend DTO), building full
+        // social URLs from bare usernames where needed.
+        const mappedPayload: UpdateProfileApiPayload = {};
+
+        if (payload.firstName !== undefined) mappedPayload.first_name = payload.firstName;
+        if (payload.lastName !== undefined) mappedPayload.last_name = payload.lastName;
+        if (payload.aboutYou !== undefined) mappedPayload.about_you = payload.aboutYou;
+
+        if (payload.instagramUrl !== undefined) {
+          const url = buildSocialUrl("instagram", payload.instagramUrl);
+          if (url) mappedPayload.instagram_url = url;
+        }
+        if (payload.tiktokUrl !== undefined) {
+          const url = buildSocialUrl("tiktok", payload.tiktokUrl);
+          if (url) mappedPayload.tiktok_url = url;
+        }
+        if (payload.facebookUrl !== undefined) {
+          const url = buildSocialUrl("facebook", payload.facebookUrl);
+          if (url) mappedPayload.facebook_url = url;
+        }
+
+        const response = await updateMyProfile(mappedPayload);
         setProfile(response.data);
         return true;
       } catch (err) {

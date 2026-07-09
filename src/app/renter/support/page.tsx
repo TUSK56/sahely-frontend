@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Phone, Paperclip, Image as ImageIcon, Send, Trash2, Search, X } from "lucide-react";
+import { ChevronLeft, Phone, Paperclip, Image as ImageIcon, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/src/lib/api/client";
 
 interface ChatMessage {
@@ -11,6 +11,7 @@ interface ChatMessage {
   text?: string;
   attachment?: { type: "image"; url: string; label: string };
   createdAt: string;
+  isRead: boolean;
 }
 
 async function chatFetch(path: string, options: RequestInit = {}) {
@@ -25,12 +26,15 @@ async function chatFetch(path: string, options: RequestInit = {}) {
 function normalizeMessage(raw: any): ChatMessage {
   return {
     id: raw.id || raw._id || crypto.randomUUID(),
-    sender: raw.senderRole === "USER" ? "user" : "support",
+    // senderRole ممكن يكون USER/ADMIN/OWNER/BROKER/RENTER
+    // أي حاجة مش ADMIN معناها إنها رسالتي أنا، مش رسالة الـ support
+    sender: raw.senderRole === "ADMIN" ? "support" : "user",
     text: raw.message || raw.text || raw.content,
     attachment: raw.attachmentUrl
       ? { type: "image", url: raw.attachmentUrl, label: raw.attachmentLabel || "Photo" }
       : undefined,
     createdAt: raw.createdAt || new Date().toISOString(),
+    isRead: raw.isRead ?? true,
   };
 }
 
@@ -44,30 +48,10 @@ export default function SOSLiveSupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // --- search state ---
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<ChatMessage[] | null>(null);
-  const [searching, setSearching] = useState(false);
-
   const scrollRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
-
-  const fetchMessages = useCallback(async (id: string) => {
-    try {
-      const data = await chatFetch(`/conversations/${id}/messages`);
-      let list = Array.isArray(data)
-        ? data
-        : data?.data?.data || data?.data?.messages || data?.messages || [];
-      list = [...list].reverse();
-      if (list.length) {
-        setMessages(list.map(normalizeMessage));
-      }
-    } catch (e) {
-      console.error("fetchMessages error", e);
-    }
-  }, []);
+  const markedReadRef = useRef<Set<string>>(new Set());
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -78,6 +62,49 @@ export default function SOSLiveSupportPage() {
       console.error("fetchUnreadCount error", e);
     }
   }, []);
+
+  // Mark any not-yet-read support messages as read on the backend,
+  // so the Sidebar's unread badge reflects reality instead of just being cleared locally
+  const markMessagesAsRead = useCallback(async (list: ChatMessage[]) => {
+    const idsToMark = list
+      .filter((m) => m.sender === "support" && !m.isRead && !markedReadRef.current.has(m.id))
+      .map((m) => m.id);
+
+    if (!idsToMark.length) return;
+
+    // Mark optimistically first to avoid duplicate calls if this fires again quickly
+    idsToMark.forEach((id) => markedReadRef.current.add(id));
+
+    try {
+      await apiFetch(`/chat/messages/read`, {
+        method: "PUT",
+        cache: "no-store",
+        body: JSON.stringify({ messageIds: idsToMark }),
+      });
+      fetchUnreadCount();
+    } catch (e) {
+      // Revert so we retry on the next poll if the call failed
+      idsToMark.forEach((id) => markedReadRef.current.delete(id));
+      console.error("markMessagesAsRead error", e);
+    }
+  }, [fetchUnreadCount]);
+
+  const fetchMessages = useCallback(async (id: string) => {
+    try {
+      const data = await chatFetch(`/conversations/${id}/messages`);
+      let list = Array.isArray(data)
+        ? data
+        : data?.data?.data || data?.data?.messages || data?.messages || [];
+      list = [...list].reverse();
+      if (list.length) {
+        const normalized = list.map(normalizeMessage);
+        setMessages(normalized);
+        markMessagesAsRead(normalized);
+      }
+    } catch (e) {
+      console.error("fetchMessages error", e);
+    }
+  }, [markMessagesAsRead]);
 
   // Create a new conversation as soon as the page loads
   useEffect(() => {
@@ -186,33 +213,6 @@ export default function SOSLiveSupportPage() {
     }
   };
 
-  // --- Search messages inside this conversation ---
-  const handleSearch = async () => {
-    if (!searchQuery.trim() || !conversationId) return;
-    setSearching(true);
-    try {
-      const data = await chatFetch(
-        `/conversations/${conversationId}/messages/search?query=${encodeURIComponent(searchQuery)}&page=1`
-      );
-      const list = Array.isArray(data)
-        ? data
-        : data?.data?.data || data?.data?.messages || data?.messages || [];
-      setSearchResults(list.map(normalizeMessage));
-    } catch (e: any) {
-      setError(e.message || "Search failed");
-    } finally {
-      setSearching(false);
-    }
-  };
-
-  const clearSearch = () => {
-    setSearchOpen(false);
-    setSearchQuery("");
-    setSearchResults(null);
-  };
-
-  const displayedMessages = searchResults ?? messages;
-
   return (
     <div className="min-h-screen flex flex-col bg-[#F4EBE1]">
       <style>{`
@@ -220,13 +220,13 @@ export default function SOSLiveSupportPage() {
         .sos-chat { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <div className="sos-chat flex flex-col flex-1 max-w-[900px] w-full mx-auto bg-[#F4EBE1]">
+      <div className="sos-chat flex flex-col flex-1 w-full px-8 bg-[#F4EBE1]">
         {/* Header */}
         <div className="bg-[#D6392E] px-6 py-4 flex items-center justify-between shadow-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.back()}
-              className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
+              className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
             >
               <ChevronLeft className="w-5 h-5 text-white" />
               {unreadCount > 0 && (
@@ -248,48 +248,13 @@ export default function SOSLiveSupportPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSearchOpen((v) => !v)}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            >
-              <Search className="w-4 h-4 text-white" />
-            </button>
-            <button className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors">
-              <Phone className="w-4 h-4 text-white" />
-            </button>
-          </div>
         </div>
-
-        {/* Search bar */}
-        {searchOpen && (
-          <div className="bg-white border-b border-gray-100 px-4 py-2.5 flex items-center gap-2 sticky top-[73px] z-10">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              placeholder="Search messages in this conversation..."
-              className="flex-1 bg-[#F4EBE1]/60 rounded-full px-4 py-2 text-sm outline-none text-[#1A1A1A] placeholder-[#5E6470]/60"
-            />
-            <button
-              onClick={handleSearch}
-              disabled={!searchQuery.trim() || searching}
-              className="text-sm text-[#D6392E] font-medium px-2 disabled:opacity-50"
-            >
-              {searching ? "..." : "Search"}
-            </button>
-            <button onClick={clearSearch} className="text-[#5E6470] p-1">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <span className="bg-white text-[#5E6470] text-[11px] font-medium px-4 py-1.5 rounded-full shadow-sm">
-              {searchResults ? `Search results for "${searchQuery}"` : "Priority line for property owners"}
+              Priority line for property owners
             </span>
           </div>
 
@@ -301,11 +266,7 @@ export default function SOSLiveSupportPage() {
             <p className="text-center text-[#D64545] text-sm">{error}</p>
           )}
 
-          {searchResults && searchResults.length === 0 && (
-            <p className="text-center text-[#5E6470] text-sm">No messages found.</p>
-          )}
-
-          {displayedMessages.map((msg) =>
+          {messages.map((msg) =>
             msg.sender === "support" ? (
               <div key={msg.id} className="flex items-start gap-2.5 max-w-[75%]">
                 <div className="w-8 h-8 rounded-full bg-[#D6392E] flex items-center justify-center shrink-0">
@@ -347,7 +308,7 @@ export default function SOSLiveSupportPage() {
                   </div>
                   <button
                     onClick={() => handleDeleteMessage(msg.id)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-[#5E6470] hover:text-[#D64545] p-1"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity text-[#5E6470] hover:text-[#D64545] p-1 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
                     title="Delete message"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -360,10 +321,10 @@ export default function SOSLiveSupportPage() {
 
         {/* Input */}
         <div className="bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-2 sticky bottom-0">
-          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0">
+          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <Paperclip className="w-4.5 h-4.5" />
           </button>
-          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0">
+          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <ImageIcon className="w-4.5 h-4.5" />
           </button>
           <input
@@ -378,7 +339,7 @@ export default function SOSLiveSupportPage() {
           <button
             onClick={handleSend}
             disabled={!input.trim() || sending}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#D6392E] text-white shrink-0 hover:bg-[#B8302A] transition-colors disabled:opacity-50"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#D6392E] text-white shrink-0 hover:bg-[#B8302A] transition-colors disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
           >
             <Send className="w-4 h-4" />
           </button>

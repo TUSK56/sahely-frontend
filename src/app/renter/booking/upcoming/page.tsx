@@ -25,8 +25,11 @@ import {
   getMyBookings,
   cancelBooking,
   disputeBooking,
+  useMawsemToken,
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
+import { ApiError } from "@/src/lib/api/client";
+import { Award, Sparkles, CheckCircle2 } from "lucide-react";
 
 type FilterTab = { label: string; href: string };
 
@@ -57,6 +60,34 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const [tokenApplied, setTokenApplied] = useState(false);
+  const [isApplyingToken, setIsApplyingToken] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [tokenSuccessMessage, setTokenSuccessMessage] = useState<string | null>(null);
+
+  const handleApplyMawsemToken = async () => {
+    setIsApplyingToken(true);
+    setTokenError(null);
+    setTokenSuccessMessage(null);
+    try {
+      const response = await useMawsemToken({ booking_id: booking.id });
+      if (response.status === "success") {
+        setTokenApplied(true);
+        setTokenSuccessMessage(response.message || "MAWSEM Token applied successfully! Free cancellation unlocked.");
+      } else {
+        throw new Error(response.message || "Failed to apply MAWSEM Token.");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setTokenError(err.message);
+      } else {
+        setTokenError(err instanceof Error ? err.message : "Failed to apply MAWSEM Token. Please try again.");
+      }
+    } finally {
+      setIsApplyingToken(false);
+    }
+  };
 
   const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
   
@@ -161,11 +192,11 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <BedDouble className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{property?.bedrooms || 3} Beds</span>
+              <span>{(property as any)?.bedrooms || 3} Beds</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Bath className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{property?.bathrooms || 2} Baths</span>
+              <span>{(property as any)?.bathrooms || 2} Baths</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Users className="w-3.5 h-3.5 text-[#9CA3AF]" />
@@ -215,7 +246,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
             What&apos;s Included
           </h2>
           <div className="flex flex-wrap gap-2">
-            {(property?.houseRules || ["Pool", "WiFi", "Beach", "Smart Lock"]).map((item) => (
+            {(property?.houseRules?.map(r => r.label) || ["Pool", "WiFi", "Beach", "Smart Lock"]).map((item) => (
               <span
                 key={item}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1A1A1A] px-3 py-1.5 rounded-full border border-gray-300 shadow-sm bg-white"
@@ -264,6 +295,73 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
         </div>
 
         <div className="border-t border-[#EDEBE6]" />
+
+        {/* MAWSEM Token Section */}
+        {booking.status === "confirmed" && (
+          <>
+            <div className="bg-[#1B2A41] text-white rounded-xl border border-white/10 p-5 flex flex-col gap-4 shadow-md overflow-hidden relative">
+              <div className="absolute -right-8 -bottom-8 w-24 h-24 rounded-full bg-[#C5A572]/10 blur-xl pointer-events-none" />
+
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#C5A572]/15 border border-[#C5A572]/20 flex items-center justify-center shrink-0">
+                    <Award className="w-4.5 h-4.5 text-[#C9A04A]" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold tracking-wide uppercase text-[#C9A04A]">
+                      AL MAWSEM Loyalty Program
+                    </h3>
+                    <p className="text-[10px] text-white/50 mt-0.5">
+                      Redeem cancellation token
+                    </p>
+                  </div>
+                </div>
+                <Sparkles className="w-3.5 h-3.5 text-[#C9A04A] animate-pulse" />
+              </div>
+
+              <p className="text-xs text-white/80 leading-relaxed font-medium">
+                Redeem a MAWSEM token on this booking to bypass standard compound policies and activate full cancellation flexibility.
+              </p>
+
+              {tokenError && (
+                <div className="bg-red-950/40 border border-red-500/30 text-red-200 text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
+                  <span>{tokenError}</span>
+                </div>
+              )}
+
+              {tokenSuccessMessage && (
+                <div className="bg-emerald-950/40 border border-emerald-500/30 text-emerald-200 text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{tokenSuccessMessage}</span>
+                </div>
+              )}
+
+              {!tokenApplied && !tokenSuccessMessage ? (
+                <button
+                  onClick={handleApplyMawsemToken}
+                  disabled={isApplyingToken}
+                  className="w-full bg-[#C9A04A] hover:bg-[#b08b3e] disabled:opacity-50 text-[#1B2A41] font-bold text-xs py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  {isApplyingToken ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin animate-pulse" />
+                      Applying...
+                    </>
+                  ) : (
+                    "Apply MAWSEM Cancellation Token"
+                  )}
+                </button>
+              ) : (
+                <div className="text-center py-1 text-[#C9A04A] text-xs font-bold flex items-center justify-center gap-1.5">
+                  <span>✨ Token Active (Flexible Cancellation)</span>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-[#EDEBE6]" />
+          </>
+        )}
 
         {/* Action Row */}
         {booking.status === "confirmed" && (

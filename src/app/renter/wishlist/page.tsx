@@ -24,13 +24,19 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
-import {
-  getWishlist,
-  removeFromWishlist,
-  WishlistItem,
-} from "@/src/lib/wishlistStore";
+import type { WishlistItem } from "@/src/lib/wishlistStore";
 import CompareCollection from "./CompareCollection";
 import Sidebar from "@/src/components/layout/sidebar/sidebar";
+import {
+  getMyWishlists,
+  createWishlist,
+  getWishlistById,
+  removePropertyFromWishlist,
+  compareWishlistProperties,
+  WishlistSummary,
+} from "@/src/lib/api/wishlists";
+import { ApiError } from "@/src/lib/api/client";
+import { Loader2, Plus, AlertCircle, RefreshCw } from "lucide-react";
 
 const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
   <svg
@@ -59,10 +65,39 @@ const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572"
   </svg>
 );
 
+function mapBackendPropertyToWishlistItem(p: any, wishlistName: string): WishlistItem {
+  return {
+    id: p.id,
+    title: p.title || p.property_name || "Luxury Stay",
+    location: p.location?.address || p.location || "North Coast, Egypt",
+    price: p.pricePerNight || p.price || 12000,
+    rating: p.rating || 4.8,
+    image: p.images?.[0] || p.property_image || "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    beds: p.bedrooms || p.beds || 3,
+    baths: p.bathrooms || p.baths || 2,
+    pool: p.pool ?? p.amenities?.some((a: any) => a.label?.toLowerCase().includes("pool") || a.toString().toLowerCase().includes("pool")) ?? true,
+    badge: p.badge || undefined,
+    availability: p.availability || undefined,
+    availabilityStatus: p.availabilityStatus || "normal",
+    comment: p.comment || undefined,
+    category: wishlistName,
+  };
+}
+
 export default function WishlistPage() {
   const router = useRouter();
-  const [items, setItems] = useState<WishlistItem[]>([]);
   const [removingId, setRemovingId] = useState<string | number | null>(null);
+
+  // Wishlist Backend States
+  const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
+  const [loadingWishlists, setLoadingWishlists] = useState(true);
+  const [wishlistsError, setWishlistsError] = useState<string | null>(null);
+
+  const [activeWishlistId, setActiveWishlistId] = useState<string | null>(null);
+  const [activeWishlistName, setActiveWishlistName] = useState<string>("");
+  const [wishlistProperties, setWishlistProperties] = useState<WishlistItem[]>([]);
+  const [loadingProperties, setLoadingProperties] = useState(false);
+  const [propertiesError, setPropertiesError] = useState<string | null>(null);
 
   // Card Selection & Compare State
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
@@ -90,6 +125,17 @@ export default function WishlistPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Comparison Backend States
+  const [comparedProperties, setComparedProperties] = useState<WishlistItem[]>([]);
+  const [loadingCompare, setLoadingCompare] = useState(false);
+  const [compareError, setCompareError] = useState<string | null>(null);
+
+  // Create Wishlist States
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newWishlistName, setNewWishlistName] = useState("");
+  const [isCreatingWishlist, setIsCreatingWishlist] = useState(false);
+  const [createWishlistError, setCreateWishlistError] = useState<string | null>(null);
+
   const handleToggleSelect = (id: string | number) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -102,13 +148,35 @@ export default function WishlistPage() {
     });
   };
 
-  const handleCompareClick = () => {
+  const handleCompareClick = async () => {
     if (selectedIds.size < 2) {
       setToastMessage("Please select at least 2 properties to compare.");
       setTimeout(() => setToastMessage(null), 3000);
       return;
     }
+    if (!activeWishlistId) return;
+
+    setLoadingCompare(true);
+    setCompareError(null);
     setCompareOpen(true);
+    try {
+const response = await compareWishlistProperties(
+  activeWishlistId,
+  Array.from(selectedIds) as string[]
+);
+if (response.success && response.data?.properties) {
+  const mapped = response.data.properties.map((p: any) =>
+    mapBackendPropertyToWishlistItem(p, activeWishlistName)
+  );
+  setComparedProperties(mapped);
+} else {
+  throw new Error("Failed to fetch comparison data.");
+}
+    } catch (err) {
+      setCompareError(err instanceof Error ? err.message : "Failed to compare properties.");
+    } finally {
+      setLoadingCompare(false);
+    }
   };
 
   const shareUrl = "https://sahely.app/c/beach-trip-2026";
@@ -139,34 +207,89 @@ export default function WishlistPage() {
     }
   ]);
 
-  const categories = [
-    "Summer '24 Retreats",
-    "Honeymoon Villas",
-    "Beachfront Lofts",
-    "Family Reunions"
-  ];
+  const fetchWishlists = async (selectFirst = true) => {
+    setLoadingWishlists(true);
+    setWishlistsError(null);
+    try {
+      const list = await getMyWishlists();
+      setWishlists(list);
+      if (list.length > 0) {
+        if (selectFirst) {
+          setActiveWishlistId(list[0].id);
+          setActiveWishlistName(list[0].name);
+        }
+      } else {
+        setActiveWishlistId(null);
+        setActiveWishlistName("");
+        setWishlistProperties([]);
+      }
+    } catch (err) {
+      setWishlistsError(err instanceof Error ? err.message : "Failed to load wishlists.");
+    } finally {
+      setLoadingWishlists(false);
+    }
+  };
 
-  const [activeCategory, setActiveCategory] = useState<string>("Summer '24 Retreats");
+  const fetchActiveWishlistProperties = async () => {
+    if (!activeWishlistId) return;
+    setLoadingProperties(true);
+    setPropertiesError(null);
+    try {
+      const detail = await getWishlistById(activeWishlistId);
+      const mapped = (detail.properties || []).map((p: any) =>
+        mapBackendPropertyToWishlistItem(p, detail.name)
+      );
+      setWishlistProperties(mapped);
+    } catch (err) {
+      setPropertiesError(err instanceof Error ? err.message : "Failed to load properties.");
+    } finally {
+      setLoadingProperties(false);
+    }
+  };
 
   useEffect(() => {
-    const loadWishlist = () => {
-      const wishlist = getWishlist();
-      setItems(wishlist);
-    };
-
-    loadWishlist();
-    window.addEventListener("wishlist-updated", loadWishlist);
-    return () => {
-      window.removeEventListener("wishlist-updated", loadWishlist);
-    };
+    fetchWishlists();
   }, []);
 
-  const handleRemove = (id: string | number) => {
+  useEffect(() => {
+    if (activeWishlistId) {
+      fetchActiveWishlistProperties();
+      setSelectedIds(new Set());
+    }
+  }, [activeWishlistId]);
+
+  const handleCreateWishlist = async () => {
+    if (!newWishlistName.trim()) return;
+    setIsCreatingWishlist(true);
+    setCreateWishlistError(null);
+    try {
+      const newWL = await createWishlist(newWishlistName.trim());
+      setCreateModalOpen(false);
+      setNewWishlistName("");
+      await fetchWishlists(false);
+      setActiveWishlistId(newWL.id);
+      setActiveWishlistName(newWL.name);
+    } catch (err) {
+      setCreateWishlistError(err instanceof Error ? err.message : "Failed to create wishlist.");
+    } finally {
+      setIsCreatingWishlist(false);
+    }
+  };
+
+  const handleRemove = async (id: string | number) => {
+    if (!activeWishlistId) return;
     setRemovingId(id);
-    setTimeout(() => {
-      removeFromWishlist(id);
+    try {
+      await removePropertyFromWishlist(activeWishlistId, String(id));
+      await fetchActiveWishlistProperties();
+      setToastMessage("Property removed from wishlist.");
+      setTimeout(() => setToastMessage(null), 3000);
+    } catch (err) {
+      setToastMessage("Failed to remove property.");
+      setTimeout(() => setToastMessage(null), 3000);
+    } finally {
       setRemovingId(null);
-    }, 300);
+    }
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -176,8 +299,7 @@ export default function WishlistPage() {
     setNewMessageText("");
   };
 
-  const getCategoryCount = (category: string) => items.filter(item => item.category === category).length;
-  const filteredItems = items.filter(item => item.category === activeCategory);
+  const filteredItems = wishlistProperties;
 
   const parseComment = (commentString?: string) => {
     if (!commentString) return null;
@@ -215,18 +337,52 @@ export default function WishlistPage() {
           <Navbar bgColor="bg-[#F4EBE1]" />
 
           <div className="flex-1 overflow-y-auto px-8 pt-8 pb-16 transition-all duration-300">
-            
-            <div className="space-y-4 mb-8">
-              <div className="space-y-2">
-                <h1 className="serif-title text-[38px] font-semibold text-[#1B2A41] leading-tight transition-all duration-300">
-                  {chatOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
-                </h1>
-                <p className="text-[#5E6470] text-[14px]">
-                  {chatOpen 
-                    ? "Curated collection for: You, Omar, Nour, and Sara" 
-                    : "Manage your saved Mediterranean retreats and seasonal collections."}
-                </p>
+            {loadingWishlists ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-32 text-center">
+                <Loader2 className="w-10 h-10 animate-spin text-[#C5A572] mb-4" />
+                <p className="text-sm font-semibold text-[#1B2A41]">Curating your wishlists...</p>
               </div>
+            ) : wishlistsError ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-32 text-center">
+                <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
+                <h3 className="text-lg font-bold text-[#1B2A41] mb-1">Failed to load wishlists</h3>
+                <p className="text-sm text-red-500 mb-6">{wishlistsError}</p>
+                <button
+                  onClick={() => fetchWishlists()}
+                  className="px-6 py-2.5 bg-[#1B2A41] text-white rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer flex items-center gap-1.5 mx-auto"
+                >
+                  <RefreshCw className="w-4 h-4" /> Try Again
+                </button>
+              </div>
+            ) : wishlists.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-32 text-center">
+                <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
+                  <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
+                </div>
+                <h3 className="text-lg font-bold text-[#1B2A41] mb-1">No wishlists found</h3>
+                <p className="text-sm text-[#5E6470] max-w-sm mb-6">
+                  Create a wishlist collection to organize and share your favorite Mediterranean retreats.
+                </p>
+                <button
+                  onClick={() => setCreateModalOpen(true)}
+                  className="bg-[#1B2A41] text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" /> Create Wishlist
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-4 mb-8">
+                  <div className="space-y-2">
+                    <h1 className="serif-title text-[38px] font-semibold text-[#1B2A41] leading-tight transition-all duration-300">
+                      {chatOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
+                    </h1>
+                    <p className="text-[#5E6470] text-[14px]">
+                      {chatOpen 
+                        ? "Curated collection for: You, Omar, Nour, and Sara" 
+                        : "Manage your saved Mediterranean retreats and seasonal collections."}
+                    </p>
+                  </div>
               
               <div className="flex items-center gap-3 pt-1">
                 <button 
@@ -256,6 +412,13 @@ export default function WishlistPage() {
                   }`}
                 >
                   Compare {selectedIds.size > 0 && `(${selectedIds.size})`}
+                </button>
+                <button 
+                  onClick={() => setCreateModalOpen(true)}
+                  className="flex items-center gap-2 px-5 py-2 bg-white border border-[#C5A572] text-[#C5A572] rounded-full text-[13px] font-semibold hover:bg-amber-50/40 transition-colors shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-4.5 h-4.5 text-[#C5A572]" />
+                  Create Wishlist
                 </button>
               </div>
             </div>
@@ -382,20 +545,22 @@ export default function WishlistPage() {
               <>
                 <div className="mb-8">
                   <div className="flex items-center overflow-x-auto scrollbar-none gap-8 border-b border-[#1B2A41]/10 pb-0.5">
-                    {categories.map((cat) => {
-                      const count = getCategoryCount(cat);
-                      const isActive = activeCategory === cat;
+                    {wishlists.map((wl) => {
+                      const isActive = activeWishlistId === wl.id;
                       return (
                         <button
-                          key={cat}
-                          onClick={() => setActiveCategory(cat)}
+                          key={wl.id}
+                          onClick={() => {
+                            setActiveWishlistId(wl.id);
+                            setActiveWishlistName(wl.name);
+                          }}
                           className={`pb-4 text-[14px] font-semibold transition-all relative shrink-0 cursor-pointer ${
                             isActive
                               ? "text-[#1B2A41]"
                               : "text-[#5E6470] hover:text-[#1B2A41]"
                           }`}
                         >
-                          {cat} <span className="opacity-70 text-xs font-normal">({count})</span>
+                          {wl.name}
                           {isActive && (
                             <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#C5A572] rounded-full" />
                           )}
@@ -405,7 +570,23 @@ export default function WishlistPage() {
                   </div>
                 </div>
 
-                {filteredItems.length === 0 ? (
+                {loadingProperties ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-20">
+                    <Loader2 className="w-8 h-8 animate-spin text-[#C5A572] mb-3" />
+                    <p className="text-sm text-[#5E6470]">Loading properties...</p>
+                  </div>
+                ) : propertiesError ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+                    <AlertCircle className="w-8 h-8 text-red-500 mb-3" />
+                    <p className="text-sm text-red-500 mb-3">{propertiesError}</p>
+                    <button
+                      onClick={fetchActiveWishlistProperties}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243652] transition-colors mx-auto"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Retry
+                    </button>
+                  </div>
+                ) : filteredItems.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
                     <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
                       <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
@@ -571,14 +752,16 @@ export default function WishlistPage() {
                       );
                     })}
                   </div>
-                )}
+            )}
+              </>
+            )}
               </>
             )}
 
           </div>
         </div>
 
-        {/* ─────────────── COLLABORATIVE CHAT PANEL (RIGHT SIDEBAR) ─────────────── */}
+       
           <div 
             className={`w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
               chatOpen ? "mr-0 opacity-100" : "-mr-[400px] opacity-0 pointer-events-none"
@@ -873,10 +1056,80 @@ export default function WishlistPage() {
 
       {compareOpen && (
         <CompareCollection
-          properties={items.filter((item) => selectedIds.has(item.id))}
-          collectionName={activeCategory}
+          properties={comparedProperties}
+          collectionName={activeWishlistName}
           onClose={() => setCompareOpen(false)}
+          isLoading={loadingCompare}
+          error={compareError}
         />
+      )}
+
+      {/* Create Wishlist Modal */}
+      {createModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center animate-fade-in"
+          style={{
+            backgroundColor: "rgba(26, 28, 29, 0.17)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)"
+          }}
+          onClick={() => setCreateModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-[28px] w-[370px] p-6 shadow-[0_12px_40px_rgba(0,0,0,0.06)] border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-5">
+              <div>
+                <h3 className="font-bold text-[#1B2A41] text-[17px] leading-tight">
+                  Create New Wishlist
+                </h3>
+                <p className="text-[#5E6470] text-[11px] font-semibold mt-0.5">
+                  Organize your curated stays
+                </p>
+              </div>
+              <button
+                onClick={() => setCreateModalOpen(false)}
+                className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4.5 h-4.5 text-[#5E6470]" />
+              </button>
+            </div>
+
+            {createWishlistError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl mb-4">
+                {createWishlistError}
+              </div>
+            )}
+
+            <input
+              type="text"
+              placeholder="e.g. Summer 2026, Honeymoon"
+              value={newWishlistName}
+              onChange={(e) => setNewWishlistName(e.target.value)}
+              className="w-full text-sm border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] mb-5 text-[#1B2A41]"
+              disabled={isCreatingWishlist}
+            />
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setCreateModalOpen(false)}
+                className="flex-1 border border-gray-200 text-[#5E6470] font-bold py-3.5 rounded-2xl text-[13px] transition-colors cursor-pointer"
+                disabled={isCreatingWishlist}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCreateWishlist}
+                className="flex-1 bg-[#1B2A41] hover:bg-[#243652] text-white font-bold py-3.5 rounded-2xl text-[13px] transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5"
+                disabled={isCreatingWishlist || !newWishlistName.trim()}
+              >
+                {isCreatingWishlist && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Create
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toastMessage && (

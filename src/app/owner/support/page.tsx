@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Phone, Paperclip, Image as ImageIcon, Send, Trash2, Search, X } from "lucide-react";
+import { ChevronLeft, Headset, Paperclip, Image as ImageIcon, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/src/lib/api/client";
 
 interface ChatMessage {
@@ -44,11 +44,7 @@ export default function SOSLiveSupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // --- search state ---
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<ChatMessage[] | null>(null);
-  const [searching, setSearching] = useState(false);
+
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<NodeJS.Timeout | null>(null);
@@ -186,41 +182,16 @@ export default function SOSLiveSupportPage() {
     }
   };
 
-  // --- Search messages inside this conversation ---
-  const handleSearch = async () => {
-    if (!searchQuery.trim() || !conversationId) return;
-    setSearching(true);
-    try {
-      const data = await chatFetch(
-        `/conversations/${conversationId}/messages/search?query=${encodeURIComponent(searchQuery)}&page=1`
-      );
-      const list = Array.isArray(data)
-        ? data
-        : data?.data?.data || data?.data?.messages || data?.messages || [];
-      setSearchResults(list.map(normalizeMessage));
-    } catch (e: any) {
-      setError(e.message || "Search failed");
-    } finally {
-      setSearching(false);
-    }
-  };
 
-  const clearSearch = () => {
-    setSearchOpen(false);
-    setSearchQuery("");
-    setSearchResults(null);
-  };
-
-  const displayedMessages = searchResults ?? messages;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4EBE1]">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#F4EBE1] overflow-hidden">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .sos-chat { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <div className="sos-chat flex flex-col flex-1 max-w-[900px] w-full mx-auto bg-[#F4EBE1]">
+      <div className="sos-chat flex flex-col flex-1 max-w-[900px] w-full mx-auto bg-[#F4EBE1] overflow-hidden">
         {/* Header */}
         <div className="bg-[#D6392E] px-6 py-4 flex items-center justify-between shadow-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
@@ -248,48 +219,16 @@ export default function SOSLiveSupportPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSearchOpen((v) => !v)}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            >
-              <Search className="w-4 h-4 text-white" />
-            </button>
-            <button className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors">
-              <Phone className="w-4 h-4 text-white" />
-            </button>
-          </div>
+
         </div>
 
-        {/* Search bar */}
-        {searchOpen && (
-          <div className="bg-white border-b border-gray-100 px-4 py-2.5 flex items-center gap-2 sticky top-[73px] z-10">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              placeholder="Search messages in this conversation..."
-              className="flex-1 bg-[#F4EBE1]/60 rounded-full px-4 py-2 text-sm outline-none text-[#1A1A1A] placeholder-[#5E6470]/60"
-            />
-            <button
-              onClick={handleSearch}
-              disabled={!searchQuery.trim() || searching}
-              className="text-sm text-[#D6392E] font-medium px-2 disabled:opacity-50"
-            >
-              {searching ? "..." : "Search"}
-            </button>
-            <button onClick={clearSearch} className="text-[#5E6470] p-1">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+
 
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4 min-h-0">
           <div className="flex justify-center">
             <span className="bg-white text-[#5E6470] text-[11px] font-medium px-4 py-1.5 rounded-full shadow-sm">
-              {searchResults ? `Search results for "${searchQuery}"` : "Priority line for property owners"}
+              Priority line for property owners
             </span>
           </div>
 
@@ -301,15 +240,13 @@ export default function SOSLiveSupportPage() {
             <p className="text-center text-[#D64545] text-sm">{error}</p>
           )}
 
-          {searchResults && searchResults.length === 0 && (
-            <p className="text-center text-[#5E6470] text-sm">No messages found.</p>
-          )}
 
-          {displayedMessages.map((msg) =>
+
+          {messages.map((msg) =>
             msg.sender === "support" ? (
               <div key={msg.id} className="flex items-start gap-2.5 max-w-[75%]">
                 <div className="w-8 h-8 rounded-full bg-[#D6392E] flex items-center justify-center shrink-0">
-                  <Phone className="w-3.5 h-3.5 text-white" />
+                  <Headset className="w-3.5 h-3.5 text-white" />
                 </div>
                 <div>
                   <div className="bg-white rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">

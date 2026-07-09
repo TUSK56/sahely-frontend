@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import Loader from "@/src/components/ui/loader";
@@ -27,7 +27,19 @@ export default function EditBioPage() {
   const [instagram, setInstagram] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [facebook, setFacebook] = useState("");
+  const [initialized, setInitialized] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize form fields from profile data once loaded
+  useEffect(() => {
+  if (profile && !initialized) {
+    setBio(profile.about_you || "");
+    setInstagram(profile.instagram_url || "");
+    setTiktok(profile.tiktok_url || "");
+    setFacebook(profile.facebook_url || "");
+    setInitialized(true);
+  }
+}, [profile, initialized]);
   const avatar = profile?.avatarUrl || DEFAULT_AVATAR_URL;
   const handleAvatarButtonClick = () => {
     fileInputRef.current?.click();
@@ -38,12 +50,13 @@ export default function EditBioPage() {
     if (!file) return;
     await uploadAvatar(file);
   };
-  const handleSave = async () => {
+const handleSave = async () => {
     if (!profile) return;
     const saved = await updateProfile({
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      phone: profile.phone,
+      aboutYou: bio,
+      instagramUrl: instagram,
+      facebookUrl: facebook,
+      tiktokUrl: tiktok,
     });
     if (saved) {
       router.push("/renter/profile");
@@ -145,12 +158,11 @@ export default function EditBioPage() {
     <div className="bg-white rounded-[20px] border border-[#C5A572]/40 transition-colors shadow-sm">
       <textarea
         value={bio}
-        disabled
         onChange={(e) => {
           if (e.target.value.length <= MAX_BIO_LENGTH) setBio(e.target.value);
         }}
         rows={3}
-        className="w-full px-5 py-4 bg-transparent outline-none resize-none text-[13.5px] text-[#1B2A41] placeholder-gray-400 leading-relaxed disabled:opacity-60 disabled:cursor-not-allowed"
+        className="w-full px-5 py-4 bg-transparent outline-none resize-none text-[13.5px] text-[#1B2A41] placeholder-gray-400 leading-relaxed"
         placeholder="Tell us a bit about yourself..."
       />
       <div className="flex justify-end px-5 pb-3">
@@ -159,9 +171,6 @@ export default function EditBioPage() {
         </span>
       </div>
     </div>
-    <p className="text-[11px] text-[#5E6470] mt-2">
-      This field is currently unavailable for editing.
-    </p>
   </div>
  <div className="mb-8">
   <div className="flex items-center gap-2 mb-4">
@@ -176,15 +185,22 @@ export default function EditBioPage() {
           <FaInstagram className="w-4 h-4 text-[#D5BE92]" />
           <span className="text-[13px] font-bold text-[#1B2A41]">Instagram</span>
         </div>
-        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#E3F3E6] text-[#2F8B4A]">
-          Linked
-        </span>
+        {instagram.trim() ? (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#E3F3E6] text-[#2F8B4A]">
+            Linked
+          </span>
+        ) : (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#F4EBE1] text-[#C5A572]">
+            Optional
+          </span>
+        )}
       </div>
       <input
         type="text"
         value={instagram}
         onChange={(e) => setInstagram(e.target.value)}
-        className="w-full bg-white border border-[#C5A572]/40 focus:border-[#C5A572] rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] outline-none transition-colors"
+        placeholder="Add your Instagram"
+        className={`w-full border rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] outline-none transition-colors ${instagram.trim() ? 'bg-white border-[#C5A572]/40 focus:border-[#C5A572]' : 'bg-gray-50 border-[#1B2A41]/5 placeholder-gray-400 focus:border-[#C5A572] focus:bg-white'}`}
       />
     </div>
     {/* TikTok */}
@@ -194,16 +210,22 @@ export default function EditBioPage() {
           <FaTiktok className="w-4 h-4 text-[#D5BE92]" />
           <span className="text-[13px] font-bold text-[#1B2A41]">TikTok</span>
         </div>
-        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#F4EBE1] text-[#C5A572]">
-          Optional
-        </span>
+        {tiktok.trim() ? (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#E3F3E6] text-[#2F8B4A]">
+            Linked
+          </span>
+        ) : (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#F4EBE1] text-[#C5A572]">
+            Optional
+          </span>
+        )}
       </div>
       <input
         type="text"
         value={tiktok}
         onChange={(e) => setTiktok(e.target.value)}
         placeholder="Add your TikTok"
-        className="w-full bg-gray-50 border border-[#1B2A41]/5 rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] placeholder-gray-400 outline-none focus:border-[#C5A572] focus:bg-white transition-colors"
+        className={`w-full border rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] outline-none transition-colors ${tiktok.trim() ? 'bg-white border-[#C5A572]/40 focus:border-[#C5A572]' : 'bg-gray-50 border-[#1B2A41]/5 placeholder-gray-400 focus:border-[#C5A572] focus:bg-white'}`}
       />
     </div>
     {/* Facebook */}
@@ -213,16 +235,22 @@ export default function EditBioPage() {
           <FaFacebook className="w-4 h-4 text-[#D5BE92]" />
           <span className="text-[13px] font-bold text-[#1B2A41]">Facebook</span>
         </div>
-        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#F4EBE1] text-[#C5A572]">
-          Optional
-        </span>
+        {facebook.trim() ? (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#E3F3E6] text-[#2F8B4A]">
+            Linked
+          </span>
+        ) : (
+          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full tracking-wider bg-[#F4EBE1] text-[#C5A572]">
+            Optional
+          </span>
+        )}
       </div>
       <input
         type="text"
         value={facebook}
         onChange={(e) => setFacebook(e.target.value)}
         placeholder="Add your Facebook"
-        className="w-full bg-gray-50 border border-[#1B2A41]/5 rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] placeholder-gray-400 outline-none focus:border-[#C5A572] focus:bg-white transition-colors"
+        className={`w-full border rounded-xl px-4 py-3 text-[13px] text-[#1B2A41] outline-none transition-colors ${facebook.trim() ? 'bg-white border-[#C5A572]/40 focus:border-[#C5A572]' : 'bg-gray-50 border-[#1B2A41]/5 placeholder-gray-400 focus:border-[#C5A572] focus:bg-white'}`}
       />
     </div>
   </div>

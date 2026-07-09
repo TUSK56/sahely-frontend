@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Search,
@@ -194,16 +193,13 @@ export default function OwnerDashboardPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F4EBE1] owner-dashboard">
+    <div className="min-h-screen flex bg-[#F4EBE1] owner-dashboard w-full">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .owner-dashboard { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      {/* Sidebar - existing shared component */}
-      <Sidebar />
-
-      <div className="flex-1 flex flex-col min-w-0 md:ml-[260px] pt-16 md:pt-0">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <Navbar bgColor="bg-white" />
 
@@ -451,7 +447,7 @@ export default function OwnerDashboardPage() {
                 Pending Requests
               </h2>
               <Link
-                href="/owner/bookings/pending"
+                href="/owner/requests"
                 className="text-[#C5A572] text-sm font-semibold hover:underline"
               >
                 View all · {requests.length}
@@ -514,7 +510,7 @@ export default function OwnerDashboardPage() {
           {/* Portfolio Insights */}
           <div
             className="mb-8 bg-[#1B2A41] rounded-2xl px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-[#243652] transition-colors"
-            onClick={() => router.push("/owner/portfolio")}
+            onClick={() => router.push("/owner/Portfolio")}
           >
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 rounded-full bg-[#C5A572]/20 flex items-center justify-center shrink-0">

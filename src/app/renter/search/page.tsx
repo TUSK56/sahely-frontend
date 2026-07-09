@@ -8,6 +8,8 @@ import {
   BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
 } from "lucide-react";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
+import { searchProperties } from "@/src/app/renter/propertyService";
+import type { Property as BackendProperty } from "@/src/types/property";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -36,147 +38,6 @@ interface Property {
   guestFavourite?: boolean;
 }
 
-/* ─────────────── Property data matching Figma ─────────────── */
-const properties: Property[] = [
-  {
-    id: "figma-s7",
-    title: "Lagoon Retreat",
-    area: "Marassi",
-    distTo: "3 min to beach",
-    type: "Villa",
-    beds: 3,
-    guests: 6,
-    badges: [
-      { label: "Pool", variant: "default" },
-      { label: "Pets OK", variant: "green" },
-    ],
-    price: 6200,
-    rating: 4.9,
-    reviews: 68,
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
-    guestFavourite: true,
-  },
-  {
-    id: "figma-s8",
-    title: "Golden Dunes",
-    area: "Hacienda Bay",
-    distTo: "7 min to beach",
-    type: "Chalet",
-    beds: 2,
-    guests: 4,
-    badges: [
-      { label: "Dune View", variant: "default" },
-      { label: "No pets", variant: "pink" },
-    ],
-    price: 3800,
-    rating: 4.7,
-    reviews: 53,
-    image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
-  },
-  {
-    id: "figma-s9",
-    realId: 5,
-    title: "Azure Oasis",
-    area: "Almaza Bay",
-    distTo: "Front Row",
-    type: "Luxury Villa",
-    beds: 5,
-    guests: 10,
-    badges: [
-      { label: "Private Beach", variant: "default" },
-    ],
-    price: 12500,
-    rating: 5.0,
-    reviews: 120,
-    image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    guestFavourite: true,
-  },
-  {
-    id: "figma-s10",
-    title: "Sunset Loft",
-    area: "Telal",
-    distTo: "5 min walk",
-    type: "Loft",
-    beds: 1,
-    guests: 2,
-    badges: [
-      { label: "Pets OK", variant: "green" },
-    ],
-    price: 2400,
-    rating: 4.5,
-    reviews: 41,
-    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
-  },
-  {
-    id: "figma-s11",
-    title: "Royal Palms Villa",
-    area: "Sidi Heneish",
-    distTo: "2 min walk",
-    type: "Villa",
-    beds: 4,
-    guests: 8,
-    badges: [
-      { label: "Beachfront", variant: "default" },
-      { label: "Pool", variant: "default" },
-    ],
-    price: 8500,
-    rating: 4.9,
-    reviews: 72,
-    image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-    guestFavourite: true,
-  },
-  {
-    id: "figma-s12",
-    title: "Coral Cove Chalet",
-    area: "Fouka Bay",
-    distTo: "4 min to beach",
-    type: "Chalet",
-    beds: 2,
-    guests: 5,
-    badges: [
-      { label: "Garden View", variant: "default" },
-      { label: "Pets OK", variant: "green" },
-    ],
-    price: 4100,
-    rating: 4.7,
-    reviews: 38,
-    image: "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80",
-  },
-  {
-    id: "figma-f2",
-    title: "The White House",
-    area: "Cesar",
-    distTo: "Front Row",
-    type: "Villa",
-    beds: 6,
-    guests: 12,
-    badges: [
-      { label: "Infinity Pool", variant: "default" },
-    ],
-    price: 15200,
-    rating: 4.8,
-    reviews: 115,
-    image: "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
-  },
-  {
-    id: "figma-b1-silver",
-    title: "Silver Sands Penthouse",
-    area: "Almaza Bay",
-    distTo: "1 min walk",
-    type: "Penthouse",
-    beds: 3,
-    guests: 8,
-    badges: [
-      { label: "Sea View", variant: "default" },
-      { label: "Jacuzzi", variant: "default" },
-    ],
-    price: 9800,
-    rating: 5.0,
-    reviews: 84,
-    image: "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=800&q=80",
-    guestFavourite: true,
-  },
-];
 
 /* ─────────────── Badge color map ─────────────── */
 const badgeStyles: Record<string, React.CSSProperties> = {
@@ -460,7 +321,7 @@ function FiltersPanel({
 }: {
   open: boolean;
   onClose: () => void;
-  onApply: (count: number) => void;
+  onApply: (filters: any) => void;
 }) {
   const [bedrooms, setBedrooms] = useState<string>("Any");
   const [adults, setAdults] = useState(2);
@@ -876,7 +737,20 @@ function FiltersPanel({
           }}
         >
           <button
-            onClick={() => { onApply(24); onClose(); }}
+            onClick={() => {
+              onApply({
+                bedrooms,
+                adults,
+                children,
+                minPrice,
+                maxPrice,
+                partyAllowed,
+                petsAllowed,
+                mixedGroups,
+                selectedAmenities,
+              });
+              onClose();
+            }}
             className="show-results-btn"
             style={{
               width: "100%",
@@ -894,7 +768,7 @@ function FiltersPanel({
               boxShadow: "0 4px 16px rgba(27,42,65,0.28)",
             }}
           >
-            Show 24 Results
+            Apply Filters
           </button>
         </div>
       </div>
@@ -908,32 +782,173 @@ const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
 function SearchPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const locationParam = searchParams.get("location") ?? "";
+  const guestsParam = searchParams.get("guests") ?? "";
+  const datesParam = searchParams.get("dates") ?? "";
   const initialQuery = searchParams.get("q") ?? "";
 
   const [activeFilter, setActiveFilter] = useState("Top rated");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  /* ── Keep the input in sync if the URL's ?q= changes (e.g. searching again from the Navbar) ── */
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+
+  const [filters, setFilters] = useState<any>({
+    bedrooms: "Any",
+    adults: 0,
+    children: 0,
+    minPrice: 0,
+    maxPrice: 20000,
+    partyAllowed: undefined,
+    petsAllowed: undefined,
+    mixedGroups: undefined,
+    selectedAmenities: [],
+  });
+
+  const handleApplyFilters = (newFilters: any) => {
+    setFilters(newFilters);
+  };
+
+
+  // Map backend property to local property structure
+  function mapBackendPropertyToLocal(p: BackendProperty): Property {
+    const bedsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bed") || h.title.toLowerCase().includes("bedroom"));
+    const bedsCount = bedsHighlight ? parseInt(bedsHighlight.title) || 2 : 2;
+
+    const price = p.pricePerNight ?? (p as any).price_per_night ?? (p as any).price ?? 0;
+    const guests = p.maxGuests ?? (p as any).max_guests ?? 4;
+    const reviews = p.reviewCount ?? (p as any).review_count ?? 0;
+
+    return {
+      id: p.id,
+      realId: p.id,
+      title: p.title,
+      area: p.location?.city ?? "North Coast",
+      distTo: p.location?.address ? `${p.location.address.slice(0, 15)}...` : "Near Beach",
+      type: p.type ?? "Villa",
+      beds: bedsCount,
+      guests: guests,
+      badges: p.amenities?.slice(0, 3).map(a => ({
+        label: a.label,
+        variant: "default" as const
+      })) ?? [],
+      price: price,
+      rating: p.rating ?? 5.0,
+      reviews: reviews,
+      image: p.images?.[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
+      guestFavourite: (p.rating ?? 5) >= 4.8
+    };
+  }
+
+  const fetchPropertiesData = async (pageNum: number, isLoadMore = false) => {
+    try {
+      if (isLoadMore) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setError(null);
+      }
+
+      const params: Record<string, string | number | boolean> = {
+        page: pageNum,
+        per_page: 8,
+      };
+
+      if (searchQuery.trim() !== "") params.q = searchQuery;
+      if (locationParam) params.location = locationParam;
+      if (guestsParam) params.guests = guestsParam;
+
+      // Map filter states
+      if (filters.bedrooms && filters.bedrooms !== "Any") {
+        params.bedrooms = filters.bedrooms.replace("+", "");
+      }
+      if (filters.adults) {
+        params.guests = Number(filters.adults) + (Number(filters.children) || 0);
+      }
+      if (filters.minPrice) {
+        params.min_price = filters.minPrice;
+      }
+      if (filters.maxPrice && filters.maxPrice < 20000) {
+        params.max_price = filters.maxPrice;
+      }
+      if (filters.partyAllowed !== undefined && filters.partyAllowed !== null) {
+        params.party_allowed = filters.partyAllowed;
+      }
+      if (filters.petsAllowed !== undefined && filters.petsAllowed !== null) {
+        params.pets_allowed = filters.petsAllowed;
+      }
+      if (filters.mixedGroups !== undefined && filters.mixedGroups !== null) {
+        params.mixed_groups = filters.mixedGroups;
+      }
+      if (filters.selectedAmenities && filters.selectedAmenities.length > 0) {
+        params.amenities = filters.selectedAmenities.join(",");
+      }
+
+      if (activeFilter === "Top rated") {
+        params.sort = "rating";
+      } else if (activeFilter === "Price") {
+        params.sort = "price_asc";
+      } else if (activeFilter === "Newest") {
+        params.sort = "newest";
+      } else if (activeFilter === "Beachfront") {
+        params.type = "chalet";
+      }
+
+      const response = await searchProperties(params);
+      let fetchedList: BackendProperty[] = [];
+      let totalCount = 0;
+
+      if (response && response.data) {
+        if (Array.isArray(response.data)) {
+          fetchedList = response.data;
+          totalCount = response.data.length;
+        } else {
+          fetchedList = response.data.properties ?? [];
+          totalCount = response.data.total ?? fetchedList.length;
+        }
+      }
+
+      const mapped = fetchedList.map(mapBackendPropertyToLocal);
+
+      if (isLoadMore) {
+        setProperties(prev => [...prev, ...mapped]);
+      } else {
+        setProperties(mapped);
+      }
+
+      setHasMore((isLoadMore ? properties.length : 0) + mapped.length < totalCount && mapped.length > 0);
+    } catch (err) {
+      console.error("Failed to load search properties:", err);
+      setError("Failed to fetch properties. Please try again.");
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  };
+
+  /* ── Keep the input in sync if the URL's ?q= changes ── */
   useEffect(() => {
     setSearchQuery(searchParams.get("q") ?? "");
   }, [searchParams]);
 
-  /* ── Filter properties by search query ── */
-  const filteredProperties = searchQuery.trim() === ""
-    ? properties
-    : properties.filter((p) => {
-        const q = searchQuery.toLowerCase();
-        return (
-          p.title.toLowerCase().includes(q) ||
-          p.area.toLowerCase().includes(q) ||
-          p.type.toLowerCase().includes(q) ||
-          p.badges.some((b) => b.label.toLowerCase().includes(q)) ||
-          p.distTo.toLowerCase().includes(q)
-        );
-      });
+  useEffect(() => {
+    setPage(1);
+    fetchPropertiesData(1, false);
+  }, [searchQuery, activeFilter, locationParam, guestsParam, filters]);
 
-  /* ── "Clear Filters" now navigates to the dedicated filters page instead of clearing the query ── */
+  const handleLoadMore = () => {
+    const nextPage = page + 1;
+    setPage(nextPage);
+    fetchPropertiesData(nextPage, true);
+  };
+
+  const filteredProperties = properties;
+
   const clearFilters = () => {
     router.push("/renter/search/filters");
   };
@@ -1020,7 +1035,6 @@ function SearchPageContent() {
           box-shadow: 0 2px 8px rgba(197,165,114,0.45);
           cursor: pointer;
         }
-        .show-results-btn:hover { opacity: 0.88 !important; }
       `}</style>
 
       <div
@@ -1036,7 +1050,7 @@ function SearchPageContent() {
         <FiltersPanel
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
-          onApply={(count) => console.log(`${count} results`)}
+          onApply={handleApplyFilters}
         />
 
         {/* ══════════════ MAIN (plain flex:1, no manual marginLeft anymore) ══════════════ */}
@@ -1266,7 +1280,16 @@ function SearchPageContent() {
             )}
 
             {/* ── Empty state ── */}
-            {filteredProperties.length === 0 ? (
+            {loading ? (
+              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 340 }}>
+                <span style={{ fontSize: 14, color: "#5E6470", fontWeight: 600 }}>Loading properties...</span>
+              </div>
+            ) : error ? (
+              <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: 340, color: "#DC2626" }}>
+                <p style={{ fontSize: 14, fontWeight: 600 }}>{error}</p>
+                <button onClick={() => fetchPropertiesData(1, false)} style={{ marginTop: 12, background: "#1B2A41", color: "white", border: "none", borderRadius: 8, padding: "8px 16px", cursor: "pointer" }}>Retry</button>
+              </div>
+            ) : filteredProperties.length === 0 ? (
               <div
                 style={{
                   background: "white",
@@ -1322,18 +1345,41 @@ function SearchPageContent() {
                 </button>
               </div>
             ) : (
-            
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-                  gap: 18,
-                }}
-              >
-                {filteredProperties.map((p) => (
-                  <PropertyCard key={p.id} property={p} />
-                ))}
-              </div>
+              <>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
+                    gap: 18,
+                  }}
+                >
+                  {filteredProperties.map((p) => (
+                    <PropertyCard key={p.id} property={p} />
+                  ))}
+                </div>
+                {hasMore && (
+                  <div style={{ display: "flex", justifyContent: "center", marginTop: 32 }}>
+                    <button
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                      style={{
+                        background: "#1B2A41",
+                        color: "white",
+                        border: "none",
+                        borderRadius: 12,
+                        padding: "12px 32px",
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: "inherit",
+                        transition: "background 0.15s",
+                      }}
+                    >
+                      {loadingMore ? "Loading more..." : "Load More"}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </main>

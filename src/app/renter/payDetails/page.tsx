@@ -244,6 +244,7 @@ function PayDetailsPageContent() {
       infants: String(infants),
       total: String(priceBreakdown?.total ?? 0),
       ref: bookingResponse.bookingRef,
+      bookingId: bookingResponse.id,
     });
     router.push(`/renter/success?${params.toString()}`);
   }, [bookingSuccess, bookingResponse, router]);

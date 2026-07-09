@@ -16,7 +16,7 @@ export interface UserProfile {
 export interface UpdateProfilePayload {
   first_name?: string;
   last_name?: string;
-  bio?: string;
+  about_you?: string;    
   instagram_url?: string; 
   tiktok_url?: string;    
   facebook_url?: string; 

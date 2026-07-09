@@ -1,9 +1,5 @@
-import React from 'react'
+import { redirect } from "next/navigation";
 
-export default function page() {
-  return (
-    <div>
-      broker home
-    </div>
-  )
+export default function BrokerPage() {
+  redirect("/broker/dashboard");
 }

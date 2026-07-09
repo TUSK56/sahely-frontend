@@ -67,3 +67,21 @@ export async function removePropertyFromWishlist(
     method: "DELETE",
   });
 }
+
+export interface ComparePropertiesResponse {
+  success: boolean;
+  data: {
+    properties: any[];
+  };
+}
+
+/**
+ * Compare Wishlist Properties
+ */
+export async function compareWishlistProperties(
+  wishlistId: string,
+  propertyIds: string[]
+): Promise<ComparePropertiesResponse> {
+  const query = new URLSearchParams({ ids: propertyIds.join(",") }).toString();
+  return apiFetch<ComparePropertiesResponse>(`/wishlists/${wishlistId}/compare?${query}`);
+}

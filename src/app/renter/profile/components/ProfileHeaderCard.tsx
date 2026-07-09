@@ -11,6 +11,7 @@ interface ProfileHeaderCardProps {
   email: string;
   phone: string;
   avatarUrl: string;
+  instagramUrl?: string;
   onEditProfile?: () => void;
 }
 
@@ -21,8 +22,15 @@ export default function ProfileHeaderCard({
   email,
   phone,
   avatarUrl,
+  instagramUrl,
   onEditProfile,
 }: ProfileHeaderCardProps) {
+  // Extract a display-friendly @username from the full instagram URL if present,
+  // otherwise fall back to the account handle.
+  const instagramDisplay = instagramUrl
+    ? `@${instagramUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/$/, "")}`
+    : handle;
+
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] p-5 flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
       <div className="relative w-20 h-20 shrink-0">
@@ -64,10 +72,17 @@ export default function ProfileHeaderCard({
         </p>
 
         <div className="flex items-center gap-4 mt-3">
-          <div className="flex items-center gap-1.5 text-[#5E6470]">
-            <FiInstagram className="w-3.5 h-3.5 text-[#C5A572]" />
-            <span className="text-xs font-medium">{handle}</span>
-          </div>
+          {instagramUrl && (
+            <a
+              href={instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-[#5E6470] hover:text-[#C5A572] transition-colors"
+            >
+              <FiInstagram className="w-3.5 h-3.5 text-[#C5A572]" />
+              <span className="text-xs font-medium">{instagramDisplay}</span>
+            </a>
+          )}
           <div className="flex items-center gap-1.5 text-[#5E6470]">
             <Phone className="w-3.5 h-3.5 text-[#C5A572]" />
             <span className="text-xs font-medium">{phone}</span>
