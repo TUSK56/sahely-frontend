@@ -789,6 +789,7 @@ function SearchPageContent() {
 
   const [activeFilter, setActiveFilter] = useState("Top rated");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery.trim());
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [properties, setProperties] = useState<Property[]>([]);
@@ -815,22 +816,46 @@ function SearchPageContent() {
   };
 
 
-  // Map backend property to local property structure
+  // Map backend property to local property structure.
+  // The real API returns a flat shape (propertyType, nightlyRate/price_per_night_egp,
+  // bedrooms, averageRating, totalReviews, city/governorate, no images/highlights/
+  // location object) rather than the fully-normalized `Property` shape used
+  // elsewhere in the app, so every field below falls back through the actual
+  // backend field names before defaulting.
   function mapBackendPropertyToLocal(p: BackendProperty): Property {
-    const bedsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bed") || h.title.toLowerCase().includes("bedroom"));
-    const bedsCount = bedsHighlight ? parseInt(bedsHighlight.title) || 2 : 2;
+    const raw = p as unknown as Record<string, unknown>;
 
-    const price = p.pricePerNight ?? (p as any).price_per_night ?? (p as any).price ?? 0;
-    const guests = p.maxGuests ?? (p as any).max_guests ?? 4;
-    const reviews = p.reviewCount ?? (p as any).review_count ?? 0;
+    const bedsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bed") || h.title.toLowerCase().includes("bedroom"));
+    const bedsFromHighlight = bedsHighlight ? parseInt(bedsHighlight.title) || undefined : undefined;
+    const bedsCount = (raw.bedrooms as number) ?? bedsFromHighlight ?? 2;
+
+    const priceFromEgpField = parseFloat(raw.price_per_night_egp as string);
+    const priceFromNightlyRate = parseFloat(raw.nightlyRate as string);
+    const priceFromBasePrice =
+      typeof raw.basePricePerNight === "number" ? raw.basePricePerNight / 100 : undefined;
+    const price =
+      p.pricePerNight ??
+      (!Number.isNaN(priceFromEgpField) ? priceFromEgpField : undefined) ??
+      (!Number.isNaN(priceFromNightlyRate) ? priceFromNightlyRate : undefined) ??
+      priceFromBasePrice ??
+      0;
+
+    const guests = p.maxGuests ?? (raw.max_guests as number) ?? 4;
+    const reviews = p.reviewCount ?? (raw.totalReviews as number) ?? 0;
+
+    const ratingFromAverage = parseFloat(raw.averageRating as string);
+    const rating = p.rating ?? (!Number.isNaN(ratingFromAverage) ? ratingFromAverage : undefined) ?? 5.0;
+
+    const area = p.location?.city ?? (raw.city as string) ?? (raw.governorate as string) ?? "North Coast";
+    const propertyType = p.type ?? (raw.propertyType as string) ?? "Villa";
 
     return {
       id: p.id,
       realId: p.id,
       title: p.title,
-      area: p.location?.city ?? "North Coast",
+      area,
       distTo: p.location?.address ? `${p.location.address.slice(0, 15)}...` : "Near Beach",
-      type: p.type ?? "Villa",
+      type: propertyType,
       beds: bedsCount,
       guests: guests,
       badges: p.amenities?.slice(0, 3).map(a => ({
@@ -838,10 +863,10 @@ function SearchPageContent() {
         variant: "default" as const
       })) ?? [],
       price: price,
-      rating: p.rating ?? 5.0,
+      rating: rating,
       reviews: reviews,
       image: p.images?.[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
-      guestFavourite: (p.rating ?? 5) >= 4.8
+      guestFavourite: rating >= 4.8
     };
   }
 
@@ -854,13 +879,20 @@ function SearchPageContent() {
         setError(null);
       }
 
+      // Param names must match the backend's `/search/properties` endpoint
+      // exactly (see its Swagger doc) — camelCase `minPrice`/`maxPrice`, and
+      // `keyword` for free-text search. The old `/properties` list endpoint
+      // this used to call has no text-search support at all, and snake_case
+      // param names (`q`, `min_price`, `party_allowed`, ...) are silently
+      // ignored by this endpoint rather than erroring, which is what made
+      // search look like it was "connected" while actually filtering nothing.
       const params: Record<string, string | number | boolean> = {
         page: pageNum,
-        per_page: 8,
+        limit: 8,
       };
 
-      if (searchQuery.trim() !== "") params.q = searchQuery;
-      if (locationParam) params.location = locationParam;
+      if (debouncedQuery !== "") params.keyword = debouncedQuery;
+      if (locationParam) params.compound = locationParam;
       if (guestsParam) params.guests = guestsParam;
 
       // Map filter states
@@ -871,26 +903,20 @@ function SearchPageContent() {
         params.guests = Number(filters.adults) + (Number(filters.children) || 0);
       }
       if (filters.minPrice) {
-        params.min_price = filters.minPrice;
+        params.minPrice = filters.minPrice;
       }
       if (filters.maxPrice && filters.maxPrice < 20000) {
-        params.max_price = filters.maxPrice;
-      }
-      if (filters.partyAllowed !== undefined && filters.partyAllowed !== null) {
-        params.party_allowed = filters.partyAllowed;
-      }
-      if (filters.petsAllowed !== undefined && filters.petsAllowed !== null) {
-        params.pets_allowed = filters.petsAllowed;
-      }
-      if (filters.mixedGroups !== undefined && filters.mixedGroups !== null) {
-        params.mixed_groups = filters.mixedGroups;
+        params.maxPrice = filters.maxPrice;
       }
       if (filters.selectedAmenities && filters.selectedAmenities.length > 0) {
         params.amenities = filters.selectedAmenities.join(",");
       }
+      // Note: partyAllowed/petsAllowed/mixedGroups have no corresponding
+      // filter on the search API (not in its documented parameter list), so
+      // they aren't sent — there is currently no backend support for them.
 
       if (activeFilter === "Top rated") {
-        params.sort = "rating";
+        params.sort = "rating_desc";
       } else if (activeFilter === "Price") {
         params.sort = "price_asc";
       } else if (activeFilter === "Newest") {
@@ -908,7 +934,7 @@ function SearchPageContent() {
           fetchedList = response.data;
           totalCount = response.data.length;
         } else {
-          fetchedList = response.data.properties ?? [];
+          fetchedList = response.data.data ?? [];
           totalCount = response.data.total ?? fetchedList.length;
         }
       }
@@ -936,10 +962,16 @@ function SearchPageContent() {
     setSearchQuery(searchParams.get("q") ?? "");
   }, [searchParams]);
 
+  /* ── Debounce the live-typed query so we don't fire a request on every keystroke ── */
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   useEffect(() => {
     setPage(1);
     fetchPropertiesData(1, false);
-  }, [searchQuery, activeFilter, locationParam, guestsParam, filters]);
+  }, [debouncedQuery, activeFilter, locationParam, guestsParam, filters]);
 
   const handleLoadMore = () => {
     const nextPage = page + 1;

@@ -6,9 +6,10 @@ import type {
 } from "@/src/types/profile";
 
 /**
- * Payload shape expected by the BACKEND (snake_case, matches the NestJS DTO).
- * The UI/hook layer is responsible for mapping camelCase form fields into this shape
- * before calling updateMyProfile.
+ * Payload shape expected by the BACKEND's UpdateUserProfileDto (snake_case).
+ * The GET /users/me response is serialized as camelCase, but this update DTO
+ * validates the raw request body in snake_case — confirmed against the live
+ * OpenAPI schema, so don't "fix" this to camelCase again.
  */
 export interface UpdateProfileApiPayload {
   first_name?: string;

@@ -1,4 +1,3 @@
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import { ProfileProvider } from "@/src/features/hooks/useProfile";
 import { MOCK_BROKER_ISSUES } from "./data/mockIssueData";
@@ -10,6 +9,7 @@ import { IssueAIInsight } from "./components/IssueAIInsight";
 import { IssueWhyNotListed } from "./components/IssueWhyNotListed";
 import { IssueStatsRow } from "./components/IssueStatsRow";
 import { IssueContactBanner } from "./components/IssueContactBanner";
+import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
 
 export default function BrokerIssuePage() {
   const issue = MOCK_BROKER_ISSUES[0];
@@ -17,7 +17,7 @@ export default function BrokerIssuePage() {
   return (
     <ProfileProvider>
       <div className="min-h-screen flex bg-[#F5F0E8]">
-        <Sidebar />
+        <BrokerSidebar />
 
         <main className="flex-1 flex flex-col min-w-0 pt-16 md:pt-0 md:ml-[260px]">
           <Navbar />

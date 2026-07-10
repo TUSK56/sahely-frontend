@@ -107,8 +107,10 @@ export default function ProfilePage() {
                 email={profile.email}
                 phone={profile.phone || "Not provided"}
                 avatarUrl={profile.avatarUrl || DEFAULT_AVATAR_URL}
-                bio={profile.about_you}
-                instagramUrl={profile.instagram_url}
+                aboutYou={profile.aboutYou}
+                instagramUrl={profile.instagramUrl}
+                tiktokUrl={profile.tiktokUrl}
+                facebookUrl={profile.facebookUrl}
                 onEditProfile={() => router.push("/renter/profile/editbio")}
               />
 

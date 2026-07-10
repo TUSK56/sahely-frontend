@@ -44,6 +44,8 @@ export interface BrokerTierInfo {
   avgCommission: number;
   currency: string;
   nextTierEta: string;
+  progressPercent: number; // 0-100, progress toward the next tier
+  progressCaption: string; // e.g. "45 properties to Elite (5%)"
 }
 
 export type BrokerWalletPeriod = "thisMonth" | "lastMonth";
@@ -79,4 +81,14 @@ export interface BrokerWalletHistoryTransaction {
   date: string; // ISO datetime string
   amount: number; // positive = credit, negative = debit
   status?: CommissionStatus;
+}
+
+export interface BrokerWithdrawalRequest {
+  amount: number;
+  currency: string;
+  bankName: string;
+  maskedAccountNumber: string; // e.g. "••4821"
+  referenceNumber: string;
+  requestedAt: string; // ISO datetime
+  estimatedArrival: string; // ISO date
 }

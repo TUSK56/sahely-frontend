@@ -15,10 +15,10 @@ export interface UserProfile {
   isSuspended?: boolean;
   isBanned?: boolean;
   dateOfBirth?: string;
-  about_you?: string;
-  instagram_url?: string;
-  facebook_url?: string;
-  tiktok_url?: string;
+  aboutYou?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  tiktokUrl?: string;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: unknown;

@@ -3,16 +3,28 @@ import { ChevronRight, LucideIcon } from "lucide-react";
 export interface SettingsListItem {
   Icon: LucideIcon;
   label: string;
+  description?: string;
   value?: string;
+  valueClassName?: string;
+  actionLabel?: string;
   onClick?: () => void;
 }
 
 interface SettingsListCardProps {
   title?: string;
   items: SettingsListItem[];
+  className?: string;
 }
 
-function SettingsRow({ Icon, label, value, onClick }: SettingsListItem) {
+function SettingsRow({
+  Icon,
+  label,
+  description,
+  value,
+  valueClassName,
+  actionLabel,
+  onClick,
+}: SettingsListItem) {
   return (
     <button
       onClick={onClick}
@@ -22,11 +34,21 @@ function SettingsRow({ Icon, label, value, onClick }: SettingsListItem) {
         <div className=" flex items-center justify-center shrink-0">
           <Icon className="w-5 h-5 text-[#C5A572]" />
         </div>
-        <span className="text-sm font-medium text-[#1A1A1A]">{label}</span>
+        <div className="flex flex-col">
+          <span className="text-sm font-medium text-[#1A1A1A]">{label}</span>
+          {description && (
+            <span className="text-xs text-[#9AA1AC] mt-0.5">{description}</span>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {value && <span className="text-xs text-[#5E6470]">{value}</span>}
+        {value && (
+          <span className={`text-xs ${valueClassName || "text-[#5E6470]"}`}>{value}</span>
+        )}
+        {actionLabel && (
+          <span className="text-sm font-semibold text-[#C5A572]">{actionLabel}</span>
+        )}
         <ChevronRight className="w-4 h-4 text-[#C5A572]" />
       </div>
     </button>

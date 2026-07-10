@@ -5,10 +5,13 @@ export interface PropertyListResponse {
   status?: string;
   success?: boolean;
   data: {
-    properties: Property[];
+    data: Property[];
     total: number;
     page: number;
-    per_page: number;
+    limit: number;
+    totalPages?: number;
+    hasNextPage?: boolean;
+    hasPreviousPage?: boolean;
   } | Property[];
 }
 
@@ -47,6 +50,12 @@ export interface SubmitReviewResponse {
 
 /**
  * 1. Search Properties (with filters)
+ *
+ * Hits the dedicated search endpoint (`/search/properties`), not the plain
+ * `/properties` list endpoint — the latter has no keyword/text-search support
+ * at all (confirmed against the live API: it silently ignores any `q`/
+ * `search`/`keyword` param and always returns the unfiltered list). Only
+ * `/search/properties` implements text search, via its `keyword` param.
  */
 export async function searchProperties(params: Record<string, string | number | boolean>): Promise<PropertyListResponse> {
   const queryParams = new URLSearchParams();
@@ -55,7 +64,7 @@ export async function searchProperties(params: Record<string, string | number | 
       queryParams.set(key, String(val));
     }
   });
-  return apiFetch<PropertyListResponse>(`/properties?${queryParams.toString()}`, {
+  return apiFetch<PropertyListResponse>(`/search/properties?${queryParams.toString()}`, {
     auth: false,
   });
 }

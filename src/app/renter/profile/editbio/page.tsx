@@ -33,10 +33,10 @@ export default function EditBioPage() {
   // Initialize form fields from profile data once loaded
   useEffect(() => {
   if (profile && !initialized) {
-    setBio(profile.about_you || "");
-    setInstagram(profile.instagram_url || "");
-    setTiktok(profile.tiktok_url || "");
-    setFacebook(profile.facebook_url || "");
+    setBio(profile.aboutYou || "");
+    setInstagram(profile.instagramUrl || "");
+    setTiktok(profile.tiktokUrl || "");
+    setFacebook(profile.facebookUrl || "");
     setInitialized(true);
   }
 }, [profile, initialized]);
@@ -107,7 +107,7 @@ const handleSave = async () => {
   <p className="text-[13px] text-[#5E6470] ml-[42px] mb-10">
     Update your photo and how others see you
   </p>
-  {/* Avatar - يفضل في النص لوحده */}
+  {/* Avatar */}
   <div className="flex flex-col items-center mb-10">
     <div className="relative shrink-0">
       <div className="relative w-24 h-24 rounded-full overflow-hidden border border-white shadow-sm">
@@ -152,7 +152,7 @@ const handleSave = async () => {
       <p className="text-xs text-red-500 mt-2 text-center max-w-xs">{avatarUploadError}</p>
     )}
   </div>
-  {/* About You - عرض كامل */}
+  {/* About You */}
   <div className="mb-8">
     <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">About you</p>
     <div className="bg-white rounded-[20px] border border-[#C5A572]/40 transition-colors shadow-sm">

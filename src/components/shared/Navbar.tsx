@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Search, Settings } from "lucide-react";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
@@ -13,8 +13,12 @@ interface NavbarProps {
   bgColor?: string;
 }
 
+const APP_ROLES = ["renter", "broker", "owner"] as const;
+
 export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const currentRole = APP_ROLES.find((role) => pathname?.startsWith(`/${role}`)) || "renter";
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const { profile, isLoading } = useProfile();
@@ -131,7 +135,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
               e.currentTarget.onerror = null;
               e.currentTarget.src = DEFAULT_AVATAR_URL;
             }}
-            onClick={() => router.push("/renter/profile")}
+            onClick={() => router.push(`/${currentRole}/profile`)}
           />
         </div>
       </div>

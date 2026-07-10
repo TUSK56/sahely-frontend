@@ -4,7 +4,11 @@ import { useState } from "react";
 import { Copy, Check } from "lucide-react";
 import { useReferral } from "@/src/features/hooks/useReferral";
 
-export function ReferralCodeBar() {
+interface ReferralCodeBarProps {
+  codeClassName?: string;
+}
+
+export function ReferralCodeBar({ codeClassName }: ReferralCodeBarProps = {}) {
   const { referral, isLoading, error } = useReferral();
   const [copied, setCopied] = useState(false);
 
@@ -26,7 +30,9 @@ export function ReferralCodeBar() {
         ) : error ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : (
-          <p className="text-[#785A00] text-xl sm:text-2xl uppercase font-bold tracking-wide">
+          <p
+            className={`${codeClassName || "text-[#785A00]"} text-xl sm:text-2xl uppercase font-bold tracking-wide`}
+          >
             {referral?.referral_code || "No referral code available"}
           </p>
         )}

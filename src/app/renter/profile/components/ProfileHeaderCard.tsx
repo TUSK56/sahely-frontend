@@ -1,106 +1,108 @@
 "use client";
 
-import { BadgeCheck, Camera, Mail, Phone } from "lucide-react";
-import { FiInstagram } from "react-icons/fi";
-import Button from "@/src/components/ui/Button";
+import { BadgeCheck, Camera, Heart, Plus } from "lucide-react";
+import Link from "next/link";
+import SocialLinks from "./SocialLinks";
 
 interface ProfileHeaderCardProps {
   name: string;
   handle: string;
-  bio?: string;
+  aboutYou?: string;
   email: string;
   phone: string;
   avatarUrl: string;
   instagramUrl?: string;
+  tiktokUrl?: string;
+  facebookUrl?: string;
   onEditProfile?: () => void;
 }
 
 export default function ProfileHeaderCard({
   name,
   handle,
-  bio = "No bio added yet.",
-  email,
-  phone,
+  aboutYou,
   avatarUrl,
   instagramUrl,
+  tiktokUrl,
+  facebookUrl,
   onEditProfile,
 }: ProfileHeaderCardProps) {
-  // Extract a display-friendly @username from the full instagram URL if present,
-  // otherwise fall back to the account handle.
-  const instagramDisplay = instagramUrl
-    ? `@${instagramUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/\/$/, "")}`
-    : handle;
+  const hasSocialLinks = Boolean(instagramUrl || tiktokUrl || facebookUrl);
 
-  return (
-    <div className="bg-white rounded-2xl border border-[#EDEBE6] p-5 flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
-      <div className="relative w-20 h-20 shrink-0">
-        <img
-          src={avatarUrl}
-          alt={name}
-          className="w-20 h-20 rounded-full object-cover"
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = "/images/profileInfo.jpg";
-          }}
-        />
+return (
+  <div className="space-y-4">
+    {/* Header Card */}
+    <div className="rounded-[24px] border border-[#EDEBE6] px-6 py-5">
+      <div className="flex items-start gap-4">
         <button
-          className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1B2A41] flex items-center justify-center border-2 border-white cursor-pointer"
-          aria-label="Change photo"
+          type="button"
+          onClick={onEditProfile}
+          className="relative h-20 w-20 shrink-0 cursor-pointer"
+          aria-label="Edit profile"
         >
-          <Camera className="w-3 h-3 text-white" />
+          <img
+            src={avatarUrl}
+            alt={name}
+            className="h-20 w-20 rounded-full object-cover"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "/images/profileInfo.jpg";
+            }}
+          />
+
+          <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
+            <Camera className="h-3 w-3 " />
+          </span>
         </button>
-      </div>
 
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[#1A1A1A] font-bold text-lg mb-0">{name}</h1>
-              <BadgeCheck className="w-5 h-5 text-[#C5A572] fill-[#C5A572]/15 shrink-0 " />
-            </div>
+        <div className="flex-1 pt-2">
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-[18px] font-semibold text-[#1A1A1A]">
+              {name}
+            </h1>
 
-          <Button
-            variant="secondary"
+            <BadgeCheck className="h-4 w-4 fill-[#C5A572]/15 text-[#C5A572]" />
+          </div>
+
+          <p className="mt-0.5 text-[11px] text-[#9A9A9A]">
+            {handle}
+          </p>
+
+          <button
+            type="button"
             onClick={onEditProfile}
-            className="hidden sm:inline-flex shrink-0 !px-4 !py-2 !text-xs border-[#C5A572]/40 text-[#1B2A41]"
+            className="mt-1 text-[12px] font-medium text-[#C5A572] underline cursor-pointer"
           >
             Edit Profile
-          </Button>
+          </button>
         </div>
-
-        <p className="text-[#5E6470] text-xs leading-relaxed  max-w-md">
-          {bio}
-        </p>
-
-        <div className="flex items-center gap-4 mt-3">
-          {instagramUrl && (
-            <a
-              href={instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-[#5E6470] hover:text-[#C5A572] transition-colors"
-            >
-              <FiInstagram className="w-3.5 h-3.5 text-[#C5A572]" />
-              <span className="text-xs font-medium">{instagramDisplay}</span>
-            </a>
-          )}
-          <div className="flex items-center gap-1.5 text-[#5E6470]">
-            <Phone className="w-3.5 h-3.5 text-[#C5A572]" />
-            <span className="text-xs font-medium">{phone}</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-[#5E6470]">
-            <Mail className="w-3.5 h-3.5 text-[#C5A572]" />
-            <span className="text-xs font-medium">{email}</span>
-          </div>
-        </div>
-
-        <Button
-          variant="secondary"
-          onClick={onEditProfile}
-          className="sm:hidden w-full mt-4 !py-2 !text-xs border-[#C5A572]/40 text-[#1B2A41]"
-        >
-          Edit Profile
-        </Button>
       </div>
     </div>
-  );
-}
+
+    {/* Bio Card */}
+    <div className="rounded-[18px] border border-[#EDEBE6] bg-white px-5 py-4">
+      <p className="max-w-xl text-[13px] leading-6 text-[#5E6470]">
+        {aboutYou}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {hasSocialLinks ? (
+          <SocialLinks
+            instagramUrl={instagramUrl}
+            tiktokUrl={tiktokUrl}
+            facebookUrl={facebookUrl}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={onEditProfile}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E2CF] bg-[#F8F1E8] px-3 py-1.5 text-[11px] font-medium text-[#C5A572]"
+          >
+            <Plus className="h-3 w-3" />
+            Add social
+          </button>
+        )}
+      </div>
+    </div>
+  </div>
+)}

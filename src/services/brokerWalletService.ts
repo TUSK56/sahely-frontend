@@ -3,6 +3,7 @@ import type {
   BrokerHistoryFilter,
   BrokerWalletHistoryTransaction,
   BrokerWalletSummary,
+  BrokerWithdrawalRequest,
 } from "@/src/types/broker";
 
 function delay(ms: number) {
@@ -30,6 +31,8 @@ const mockSummary: BrokerWalletSummary = {
     avgCommission: 1500,
     currency: "EGP",
     nextTierEta: "45 to Elite",
+    progressPercent: 45,
+    progressCaption: "45 properties to Elite (5%)",
   },
   stats: {
     thisMonth: { earned: 18200, pending: 5400, bookings: 14 },
@@ -55,6 +58,16 @@ const mockCommissions: BrokerCommissionTransaction[] = [
     status: "pending",
   },
 ];
+
+const mockWithdrawalRequest: BrokerWithdrawalRequest = {
+  amount: 20000,
+  currency: "EGP",
+  bankName: "CIB",
+  maskedAccountNumber: "••4821",
+  referenceNumber: "PO-4471-2026",
+  requestedAt: "2026-06-18T09:41:00",
+  estimatedArrival: "2026-06-20",
+};
 
 const mockHistoryTransactions: BrokerWalletHistoryTransaction[] = [
   {
@@ -133,4 +146,10 @@ export async function getBrokerWalletHistory(
   await delay(400);
   const sorted = sortedByDateDesc(mockHistoryTransactions);
   return filter === "all" ? sorted : sorted.filter((t) => t.category === filter);
+}
+
+// Replace with GET /api/broker/wallet/withdrawals/latest when the endpoint is available
+export async function getLatestWithdrawalRequest(): Promise<BrokerWithdrawalRequest> {
+  await delay(400);
+  return { ...mockWithdrawalRequest };
 }

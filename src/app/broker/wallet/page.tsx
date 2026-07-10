@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
+import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { ProfileProvider } from "@/src/features/hooks/useProfile";
@@ -14,15 +14,17 @@ import { CommissionStatsRow } from "./components/CommissionStatsRow";
 import { TierBanner } from "./components/TierBanner";
 import { RecentCommissionsList } from "./components/RecentCommissionsList";
 import { BrokerWalletSkeleton } from "./components/BrokerWalletSkeleton";
+import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
 
 export default function BrokerWalletPage() {
+  const router = useRouter();
   const { summary, commissions, isLoading, error, refetch } = useBrokerWallet();
   const [period, setPeriod] = useState<BrokerWalletPeriod>("thisMonth");
 
   return (
     <ProfileProvider>
       <div className="min-h-screen flex bg-[#F5F0E8]">
-        <Sidebar />
+        <BrokerSidebar />
 
         <main className="flex-1 flex flex-col min-w-0 pt-16 md:pt-0 md:ml-[260px]">
           <Navbar />
@@ -46,6 +48,7 @@ export default function BrokerWalletPage() {
                   currency={summary.currency}
                   clearanceNote={summary.clearanceNote}
                   isAccountVerified={summary.isAccountVerified}
+                  onWithdraw={() => router.push("/broker/WithdrawalRequested")}
                 />
 
                 <WalletPeriodToggle activePeriod={period} onChange={setPeriod} />
