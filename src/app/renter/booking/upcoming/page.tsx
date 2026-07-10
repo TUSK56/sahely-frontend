@@ -288,7 +288,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
             <div className="border-t border-[#EDEBE6] flex items-center justify-between px-4 py-3 bg-[#FAFAF8]">
               <span className="text-[#1A1A1A] font-semibold text-sm">Total paid</span>
               <span className="text-[#1B2A41] font-bold text-sm">
-                {booking.currency} {booking.total_price.toLocaleString()}
+                {booking.currency} {(booking.total_price ?? 0).toLocaleString()}
               </span>
             </div>
           </div>
