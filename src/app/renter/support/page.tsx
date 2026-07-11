@@ -64,47 +64,37 @@ export default function SOSLiveSupportPage() {
   }, []);
 
   // Mark any not-yet-read support messages as read on the backend,
-  // so the Sidebar's unread badge reflects reality instead of just being cleared locally
-  const markMessagesAsRead = useCallback(async (list: ChatMessage[]) => {
-    const idsToMark = list
-      .filter((m) => m.sender === "support" && !m.isRead && !markedReadRef.current.has(m.id))
-      .map((m) => m.id);
+// so the Sidebar's unread badge reflects reality instead of just being cleared locally
+const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) => {
+  const hasUnread = list.some((m) => m.sender === "support" && !m.isRead);
+  if (!hasUnread) return;
 
-    if (!idsToMark.length) return;
-
-    // Mark optimistically first to avoid duplicate calls if this fires again quickly
-    idsToMark.forEach((id) => markedReadRef.current.add(id));
-
-    try {
-      await apiFetch(`/chat/messages/read`, {
-        method: "PUT",
-        cache: "no-store",
-        body: JSON.stringify({ messageIds: idsToMark }),
-      });
-      fetchUnreadCount();
-    } catch (e) {
-      // Revert so we retry on the next poll if the call failed
-      idsToMark.forEach((id) => markedReadRef.current.delete(id));
-      console.error("markMessagesAsRead error", e);
-    }
-  }, [fetchUnreadCount]);
+  try {
+    await chatFetch(`/conversations/${id}/read`, { method: "PUT" });
+    fetchUnreadCount();
+    
+    window.dispatchEvent(new CustomEvent("support-chat-read"));
+  } catch (e) {
+    console.error("markMessagesAsRead error", e);
+  }
+}, [fetchUnreadCount]);
 
   const fetchMessages = useCallback(async (id: string) => {
-    try {
-      const data = await chatFetch(`/conversations/${id}/messages`);
-      let list = Array.isArray(data)
-        ? data
-        : data?.data?.data || data?.data?.messages || data?.messages || [];
-      list = [...list].reverse();
-      if (list.length) {
-        const normalized = list.map(normalizeMessage);
-        setMessages(normalized);
-        markMessagesAsRead(normalized);
-      }
-    } catch (e) {
-      console.error("fetchMessages error", e);
+  try {
+    const data = await chatFetch(`/conversations/${id}/messages`);
+    let list = Array.isArray(data)
+      ? data
+      : data?.data?.data || data?.data?.messages || data?.messages || [];
+    list = [...list].reverse();
+    if (list.length) {
+      const normalized = list.map(normalizeMessage);
+      setMessages(normalized);
+      markMessagesAsRead(id, normalized);
     }
-  }, [markMessagesAsRead]);
+  } catch (e) {
+    console.error("fetchMessages error", e);
+  }
+}, [markMessagesAsRead]);
 
   // Create a new conversation as soon as the page loads
   useEffect(() => {

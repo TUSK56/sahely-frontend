@@ -11,15 +11,17 @@ import {
   Star,
   ChevronRight,
   Bed,
-  Settings,
   Building2,
   CheckCircle2,
   XCircle,
   BarChart3,
 } from "lucide-react";
 import Link from "next/link";
+import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
+import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
+import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
 
-interface OwnerProperty {
+interface DashboardProperty {
   id: string;
   title: string;
   location: string;
@@ -32,45 +34,24 @@ interface OwnerProperty {
   guests?: number;
 }
 
-const properties: OwnerProperty[] = [
-  {
-    id: "s6",
-    title: "Villa Azur",
-    location: "North Coast, Alexandria",
-    price: 12500,
-    rating: 4.9,
-    beds: 4,
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    badge: "PREMIUM SELECTION",
-    tags: ["Beachfront", "Pool", "Pets OK"],
-  },
-  {
-    id: "s4",
-    title: "CyanVilla",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 15500,
-    rating: 4.8,
-    beds: 5,
-    image:
-      "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
-    tags: ["Beachfront", "Pool"],
-    guests: 6,
-  },
-  {
-    id: "s5",
-    title: "The Marassi Loft",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 9200,
-    rating: 5.0,
-    beds: 2,
-    image:
-      "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
-    tags: [],
-  },
-];
+function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
+  const location = [p.city, p.governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
+  const price = Number(p.nightlyRate) || p.basePricePerNight / 100 || 0;
 
-const cyanRetreat: OwnerProperty = {
+  return {
+    id: p.id,
+    title: p.title,
+    location,
+    price,
+    rating: p.totalReviews > 0 ? Number(p.averageRating) : 0,
+    beds: p.bedrooms,
+    image: p.coverImageUrl ?? "",
+    tags: [],
+    guests: p.maxGuests,
+  };
+}
+
+const cyanRetreat: DashboardProperty = {
   id: "s4-cyan",
   title: "Cyan Retreat",
   location: "Almaza Bay, Marsa Matrouh",
@@ -104,15 +85,25 @@ const initialRequests: PendingRequest[] = [
   },
 ];
 
-function PropertyCard({ property }: { property: OwnerProperty }) {
+function PropertyCard({ property }: { property: DashboardProperty }) {
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
-      <div className="relative h-40 overflow-hidden">
-        <img
-          src={property.image}
-          alt={property.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+      <div className="relative h-40 overflow-hidden bg-[#EAEAEA]">
+        {property.image ? (
+          <img
+            src={property.image}
+            alt={property.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </div>
+        )}
         {property.badge && (
           <span className="absolute bottom-3 left-3 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-1 rounded tracking-wider uppercase">
             {property.badge}
@@ -124,12 +115,14 @@ function PropertyCard({ property }: { property: OwnerProperty }) {
           <h3 className="font-semibold text-[#1A1A1A] text-sm">
             {property.title}
           </h3>
-          <div className="flex items-center gap-1">
-            <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
-            <span className="text-xs font-semibold text-[#1A1A1A]">
-              {property.rating.toFixed(1)}
-            </span>
-          </div>
+          {property.rating > 0 && (
+            <div className="flex items-center gap-1">
+              <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+              <span className="text-xs font-semibold text-[#1A1A1A]">
+                {property.rating.toFixed(1)}
+              </span>
+            </div>
+          )}
         </div>
         <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3">
           <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
@@ -171,25 +164,34 @@ function PropertyCard({ property }: { property: OwnerProperty }) {
 
 export default function OwnerDashboardPage() {
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
   const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
+  const { properties, isLoading, error } = useOwnerProperties();
+  const searchQuery = useOwnerSearchQuery();
 
-  const filteredProperties = properties.filter((p) => {
+  const activeProperties = properties
+    .filter((p) => p.status === "active")
+    .map(mapToDashboardProperty);
+
+  const filteredProperties = activeProperties.filter((p) => {
     if (filter === "all") return true;
     if (filter === "beachfront") return p.tags.includes("Beachfront");
     if (filter === "pool") return p.tags.includes("Pool");
     return true;
   });
 
+  const searchedProperties = filteredProperties.filter(
+    (p) =>
+      searchQuery.trim() === "" ||
+      p.title.toLowerCase().includes(searchQuery.trim().toLowerCase())
+  );
+
   const handleApprove = (id: string) => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
-    // TODO: call PUT /bookings/:id/approve هنا
   };
 
   const handleDecline = (id: string) => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
-    // TODO: call PUT /bookings/:id/decline هنا
   };
 
   return (
@@ -200,10 +202,8 @@ export default function OwnerDashboardPage() {
       `}</style>
 
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
         <Navbar bgColor="bg-white" />
 
-        {/* Hero - full width زي renter */}
         <div className="relative w-full h-[340px] overflow-hidden">
           <img
             src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
@@ -347,12 +347,34 @@ export default function OwnerDashboardPage() {
             ))}
           </div>
 
+          {searchQuery.trim() !== "" && (
+            <p className="text-[#5E6470] text-sm mb-3">
+              Showing results for{" "}
+              <span className="text-[#1A1A1A] font-medium">
+                &quot;{searchQuery.trim()}&quot;
+              </span>
+            </p>
+          )}
+
           {/* Properties Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
-            {filteredProperties.map((p) => (
-              <PropertyCard key={p.id} property={p} />
-            ))}
-          </div>
+          {isLoading && (
+            <p className="text-[#5E6470] text-sm mb-5">Loading your properties...</p>
+          )}
+          {error && !isLoading && (
+            <p className="text-[#D64545] text-sm mb-5">Couldn&apos;t load properties: {error}</p>
+          )}
+          {!isLoading && !error && searchedProperties.length === 0 && (
+            <p className="text-[#5E6470] text-sm mb-5">
+              No properties match &quot;{searchQuery.trim()}&quot;.
+            </p>
+          )}
+          {!isLoading && !error && searchedProperties.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+              {searchedProperties.map((p) => (
+                <PropertyCard key={p.id} property={p} />
+              ))}
+            </div>
+          )}
 
           {/* Exclusive Partnership + Cyan Retreat */}
           <div className="flex flex-col md:flex-row gap-4 mb-8">
@@ -393,7 +415,9 @@ export default function OwnerDashboardPage() {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 text-center">
-                <p className="text-[#1B2A41] font-bold text-3xl mb-1">3</p>
+                <p className="text-[#1B2A41] font-bold text-3xl mb-1">
+                  {properties.filter((p) => p.status !== "deleted").length}
+                </p>
                 <p className="text-[#5E6470] text-xs font-semibold uppercase tracking-wider">
                   Properties
                 </p>

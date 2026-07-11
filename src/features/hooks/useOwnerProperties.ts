@@ -1,0 +1,29 @@
+
+import { useEffect, useState, useCallback } from "react";
+import { getMyProperties } from "@/src/services/ownerPropertyService";
+import type { OwnerProperty } from "@/src/types/ownerProperty";
+
+export function useOwnerProperties() {
+  const [properties, setProperties] = useState<OwnerProperty[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchProperties = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await getMyProperties();
+      setProperties(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load properties");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchProperties();
+  }, [fetchProperties]);
+
+  return { properties, isLoading, error, refetch: fetchProperties };
+}

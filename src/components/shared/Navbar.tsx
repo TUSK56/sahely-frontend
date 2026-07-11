@@ -6,6 +6,7 @@ import { Search, Settings } from "lucide-react";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
 import { getSuggestionLabel } from "@/src/types/search";
+import { useOwnerSearchSetter } from "@/src/features/context/OwnerSearchContext";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -19,6 +20,8 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const currentRole = APP_ROLES.find((role) => pathname?.startsWith(`/${role}`)) || "renter";
+  const isOwner = currentRole === "owner";
+
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const { profile, isLoading } = useProfile();
@@ -26,15 +29,20 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
     suggestions,
     isLoading: isSuggestionsLoading,
     error: suggestionsError,
-  } = useSearchSuggestions(query);
-  const showSuggestions = isSearchFocused && query.trim().length > 0;
+  } = useSearchSuggestions(isOwner ? "" : query); // don't hit renter suggestions API on owner pages
+  const setOwnerQuery = useOwnerSearchSetter();
+
+  const showSuggestions = !isOwner && isSearchFocused && query.trim().length > 0;
   const displayName = profile
     ? [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
       profile.fullLegalName ||
       profile.email
     : "";
 
+  // Renter-only: live debounced navigation to /renter/search as the person types.
   useEffect(() => {
+    if (isOwner) return;
+
     const timer = setTimeout(() => {
       if (query.trim()) {
         router.push(`/renter/search?q=${encodeURIComponent(query.trim())}`);
@@ -42,9 +50,13 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [query, router]);
+  }, [query, router, isOwner]);
 
   const handleSearch = () => {
+    if (isOwner) {
+      setOwnerQuery(query.trim());
+      return;
+    }
     if (query.trim()) {
       router.push(`/renter/search?q=${encodeURIComponent(query.trim())}`);
     } else {
@@ -58,10 +70,11 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
     router.push(`/renter/search?q=${encodeURIComponent(label)}`);
   };
 
+  const placeholder = isOwner
+    ? "Search your properties, bookings…"
+    : "Search destinations, resorts, or villas";
+
   return (
-    // Solid, un-blurred background matching the page behind it so the bar
-    // reads as part of the page rather than a floating translucent panel.
-    // `sticky top-0` keeps it pinned to the top of its scrolling container.
     <header
       className={`sticky top-0 z-30 px-8 py-4 flex items-center gap-4 ${bgColor}`}
     >
@@ -72,7 +85,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
         />
         <input
           type="text"
-          placeholder="Search destinations, resorts, or villas"
+          placeholder={placeholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}

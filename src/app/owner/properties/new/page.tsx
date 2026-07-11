@@ -29,12 +29,20 @@ import {
   Rocket,
   Trash2,
   Check,
+  Loader2,
   type LucideIcon,
 } from "lucide-react";
-import type { LatLng } from "@/src/services/LocationMap"; // adjust path to wherever you place LocationMap.tsx
+import type { LatLng } from "@/src/services/LocationMap";
+import {
+  createProperty,
+  updateProperty,
+  addPropertyImage,
+  submitPropertyForReview,
+  deleteProperty,
+} from "@/src/services/ownerPropertyService";
+import { uploadPropertyImage } from "@/src/lib/api/uploads";
+import type { PropertyPayload } from "@/src/services/ownerPropertyService";
 
-// Leaflet touches `window`, so it must never render on the server.
-// This dynamic import disables SSR for this component only.
 const LocationMap = dynamic(() => import("@/src/services/LocationMap"), {
   ssr: false,
   loading: () => (
@@ -90,7 +98,6 @@ interface LocationInfo {
   coords: LatLng;
 }
 
-// Default center: North Coast, Egypt
 const initialLocationInfo: LocationInfo = {
   resortArea: "",
   unitNumber: "",
@@ -128,7 +135,6 @@ interface ChecklistItem {
   status: "done" | "warning";
 }
 
-// Left/right columns mirror the two-column layout in the design
 const checklistLeft: ChecklistItem[] = [
   { id: "layout", label: "Compound layout (unit marked)", status: "done" },
   { id: "balcony", label: "Main balcony view", status: "done" },
@@ -307,10 +313,12 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
 
 function GallerySlot({
   image,
+  isUploading,
   onUpload,
   onRemove,
 }: {
   image: string | null;
+  isUploading: boolean;
   onUpload: (file: File) => void;
   onRemove: () => void;
 }) {
@@ -321,7 +329,9 @@ function GallerySlot({
       htmlFor={inputId}
       className="relative aspect-square rounded-xl overflow-hidden cursor-pointer group bg-[#1B2A41] flex items-center justify-center"
     >
-      {image ? (
+      {isUploading ? (
+        <Loader2 className="w-5 h-5 text-white/80 animate-spin" />
+      ) : image ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="Gallery upload" className="w-full h-full object-cover" />
@@ -345,6 +355,7 @@ function GallerySlot({
         type="file"
         accept="image/*"
         className="hidden"
+        disabled={isUploading}
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) onUpload(file);
@@ -449,7 +460,6 @@ function SubmittedPanel({
   );
 }
 
-
 export default function AddNewPropertyPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -461,8 +471,18 @@ export default function AddNewPropertyPage() {
   const [galleryPhotos, setGalleryPhotos] = useState<(string | null)[]>(
     Array(GALLERY_SLOTS).fill(null)
   );
+  const [uploadingSlots, setUploadingSlots] = useState<boolean[]>(
+    Array(GALLERY_SLOTS).fill(false)
+  );
+  const [isCoverUploading, setIsCoverUploading] = useState(false);
   const [isDraggingCover, setIsDraggingCover] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+
+  const [propertyId, setPropertyId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isDiscarding, setIsDiscarding] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   const update = <K extends keyof BasicInfo>(key: K, value: BasicInfo[K]) =>
     setInfo((prev) => ({ ...prev, [key]: value }));
@@ -484,8 +504,35 @@ export default function AddNewPropertyPage() {
     setSuggestedAmenities((prev) => [...prev, item]);
   };
 
-  const handleCoverFile = (file: File) => {
-    setCoverPhoto(URL.createObjectURL(file));
+  const buildBasicPayload = (): Partial<PropertyPayload> => ({
+    title: info.title,
+    description: info.description,
+    property_type: info.type,
+    bedrooms: info.bedrooms,
+    bathrooms: info.bathrooms,
+    max_guests: info.maxGuests,
+    max_occupancy: info.maxGuests,
+    base_price_per_night: "0.00",
+  });
+
+  const buildLocationPayload = (): Partial<PropertyPayload> => ({
+    unit_number: locationInfo.unitNumber || undefined,
+    floor_number: locationInfo.floor || undefined,
+  });
+
+  const handleCoverFile = async (file: File) => {
+    if (!propertyId) return;
+    setIsCoverUploading(true);
+    setSaveError(null);
+    try {
+      const publicUrl = await uploadPropertyImage(file, propertyId);
+      await addPropertyImage(propertyId, publicUrl);
+      setCoverPhoto(publicUrl);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Failed to upload cover photo");
+    } finally {
+      setIsCoverUploading(false);
+    }
   };
 
   const handleCoverDrop = (e: React.DragEvent<HTMLLabelElement>) => {
@@ -495,13 +542,31 @@ export default function AddNewPropertyPage() {
     if (file) handleCoverFile(file);
   };
 
-  const handleGalleryUpload = (index: number, file: File) => {
-    const url = URL.createObjectURL(file);
-    setGalleryPhotos((prev) => {
+  const handleGalleryUpload = async (index: number, file: File) => {
+    if (!propertyId) return;
+    setUploadingSlots((prev) => {
       const next = [...prev];
-      next[index] = url;
+      next[index] = true;
       return next;
     });
+    setSaveError(null);
+    try {
+      const publicUrl = await uploadPropertyImage(file, propertyId);
+      await addPropertyImage(propertyId, publicUrl);
+      setGalleryPhotos((prev) => {
+        const next = [...prev];
+        next[index] = publicUrl;
+        return next;
+      });
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Failed to upload photo");
+    } finally {
+      setUploadingSlots((prev) => {
+        const next = [...prev];
+        next[index] = false;
+        return next;
+      });
+    }
   };
 
   const handleGalleryRemove = (index: number) => {
@@ -513,6 +578,61 @@ export default function AddNewPropertyPage() {
   };
 
   const uploadedGalleryCount = galleryPhotos.filter(Boolean).length;
+
+  const goToNextStep = async () => {
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      if (step === 1) {
+        if (!propertyId) {
+          const created = await createProperty(buildBasicPayload());
+          setPropertyId(created.id);
+        } else {
+          await updateProperty(propertyId, buildBasicPayload());
+        }
+      } else if (step === 2 && propertyId) {
+        await updateProperty(propertyId, buildLocationPayload());
+      }
+      setStep((s) => Math.min(steps.length, s + 1));
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Something went wrong while saving");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePublish = async () => {
+    if (!propertyId) {
+      setSaveError("Property wasn't created yet — go back to Basic Info.");
+      return;
+    }
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      await submitPropertyForReview(propertyId);
+      setIsSubmitted(true);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Failed to submit for review");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDiscard = async () => {
+    if (!propertyId) {
+      router.push("/owner/properties");
+      return;
+    }
+    setIsDiscarding(true);
+    try {
+      await deleteProperty(propertyId);
+      router.push("/owner/properties");
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Failed to discard draft");
+      setIsDiscarding(false);
+      setShowDiscardConfirm(false);
+    }
+  };
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1] owner-add-property w-full">
@@ -559,12 +679,18 @@ export default function AddNewPropertyPage() {
     />
   ) : (
     <div className="bg-white rounded-2xl px-8 py-8 shadow-sm border border-[#EDE8E0]">
-      
+
             <StepIndicator current={step} />
+
+            {saveError && (
+              <div className="flex items-center gap-2 bg-[#FBEAEA] border border-[#F0C4C4] text-[#D64545] text-sm rounded-xl px-4 py-3 mb-6">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                {saveError}
+              </div>
+            )}
 
             {step === 1 && (
               <>
-                {/* Title + Type */}
                 <div className="grid grid-cols-2 gap-5 mb-5">
                   <div>
                     <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Title</p>
@@ -590,7 +716,6 @@ export default function AddNewPropertyPage() {
                   </div>
                 </div>
 
-                {/* Description */}
                 <div className="mb-6">
                   <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Description</p>
                   <textarea
@@ -602,7 +727,6 @@ export default function AddNewPropertyPage() {
                   />
                 </div>
 
-                {/* Accommodations */}
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   Accommodations
                 </p>
@@ -633,7 +757,6 @@ export default function AddNewPropertyPage() {
                   />
                 </div>
 
-                {/* House Rules */}
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   House Rules
                 </p>
@@ -655,7 +778,6 @@ export default function AddNewPropertyPage() {
                   />
                 </div>
 
-                {/* Special instructions */}
                 <div className="mb-6">
                   <p className="text-xs font-bold text-[#1A1A1A] mb-2">
                     Special Instructions or House Rules
@@ -669,7 +791,6 @@ export default function AddNewPropertyPage() {
                   />
                 </div>
 
-                {/* Referral code */}
                 <div className="mb-2">
                   <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">
                     Referral code (optional)
@@ -701,7 +822,6 @@ export default function AddNewPropertyPage() {
                   </div>
                 </div>
 
-                {/* Real interactive OpenStreetMap / Leaflet map */}
                 <LocationMap
                   value={locationInfo.coords}
                   onChange={(coords) => updateLocation("coords", coords)}
@@ -753,7 +873,6 @@ export default function AddNewPropertyPage() {
 
             {step === 3 && (
               <>
-                {/* Info banner */}
                 <div className="flex items-start gap-3 bg-[#F4EBE1] rounded-2xl px-6 py-5 mb-8">
                   <Info className="w-4 h-4 text-[#C5A572] mt-0.5 shrink-0" />
                   <p className="text-sm text-[#8A6A2E] leading-relaxed">
@@ -763,7 +882,6 @@ export default function AddNewPropertyPage() {
                   </p>
                 </div>
 
-                {/* Added amenities */}
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   Added · {addedAmenities.length}
                 </p>
@@ -783,7 +901,6 @@ export default function AddNewPropertyPage() {
                   ))}
                 </div>
 
-                {/* Suggested amenities */}
                 {suggestedAmenities.length > 0 && (
                   <>
                     <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
@@ -806,7 +923,13 @@ export default function AddNewPropertyPage() {
 
             {step === 4 && (
               <>
-                {/* Section header */}
+                {!propertyId && (
+                  <div className="flex items-center gap-2 bg-[#FBEAEA] border border-[#F0C4C4] text-[#D64545] text-sm rounded-xl px-4 py-3 mb-6">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    Property wasn&apos;t saved yet — go back to Basic Info first.
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-bold text-[#1A1A1A]">Additional Gallery Photos</p>
@@ -819,7 +942,6 @@ export default function AddNewPropertyPage() {
                   </span>
                 </div>
 
-                {/* Main cover photo */}
                 <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Main Cover Photo</p>
                 <label
                   htmlFor="cover-photo-input"
@@ -835,7 +957,9 @@ export default function AddNewPropertyPage() {
                       : "border-[#E5E0D8] bg-[#FAFAF8] hover:bg-[#FAF6EF]"
                   }`}
                 >
-                  {coverPhoto ? (
+                  {isCoverUploading ? (
+                    <Loader2 className="w-6 h-6 text-[#C5A572] animate-spin" />
+                  ) : coverPhoto ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -872,6 +996,7 @@ export default function AddNewPropertyPage() {
                     type="file"
                     accept="image/*"
                     className="hidden"
+                    disabled={!propertyId || isCoverUploading}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) handleCoverFile(file);
@@ -879,7 +1004,6 @@ export default function AddNewPropertyPage() {
                   />
                 </label>
 
-                {/* Checklist status */}
                 <div className="bg-[#FAFAF8] rounded-2xl border border-[#EDE8E0] px-6 py-5 mb-8">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-4">
                     Checklist Status
@@ -898,7 +1022,6 @@ export default function AddNewPropertyPage() {
                   </div>
                 </div>
 
-                {/* Gallery grid */}
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-xs font-bold text-[#C5A572] tracking-wide">Additional Gallery Photos</p>
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#9AA1AC]">
@@ -910,6 +1033,7 @@ export default function AddNewPropertyPage() {
                     <GallerySlot
                       key={i}
                       image={photo}
+                      isUploading={uploadingSlots[i]}
                       onUpload={(file) => handleGalleryUpload(i, file)}
                       onRemove={() => handleGalleryRemove(i)}
                     />
@@ -921,27 +1045,30 @@ export default function AddNewPropertyPage() {
               </>
             )}
 
-            {/* Footer actions */}
             <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#EDE8E0]">
               <button
-                onClick={() => router.push("/owner/properties")}
-                className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors"
+                onClick={() => setShowDiscardConfirm(true)}
+                disabled={isDiscarding}
+                className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors disabled:opacity-50"
               >
                 <X className="w-4 h-4" /> Discard Draft
               </button>
               <button
                 onClick={() => {
                   if (step === steps.length) {
-                    // TODO: hook this up to your publish/submit API call
-                    console.log("Publishing property...", { info, locationInfo, addedAmenities, coverPhoto, galleryPhotos });
-                    setIsSubmitted(true);
+                    handlePublish();
                     return;
                   }
-                  setStep((s) => Math.min(steps.length, s + 1));
+                  goToNextStep();
                 }}
-                className="flex items-center gap-2 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-7 py-3 rounded-xl hover:bg-[#B49667] transition-all shadow-sm hover:shadow-md"
+                disabled={isSaving}
+                className="flex items-center gap-2 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-7 py-3 rounded-xl hover:bg-[#B49667] transition-all shadow-sm hover:shadow-md disabled:opacity-60"
               >
-                {step === steps.length ? (
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" /> Saving...
+                  </>
+                ) : step === steps.length ? (
                   <>
                     Publish Property &amp; Go Live
                     <Rocket className="w-4 h-4" />
@@ -958,6 +1085,36 @@ export default function AddNewPropertyPage() {
           )}
         </div>
       </div>
+
+      {showDiscardConfirm && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-2xl px-6 py-6 max-w-sm w-full shadow-xl">
+            <h3 className="text-[#1A1A1A] font-bold text-lg mb-2">Discard this draft?</h3>
+            <p className="text-[#5E6470] text-sm mb-6">
+              {propertyId
+                ? "This will permanently delete the property and everything you've added so far."
+                : "You haven't saved anything yet — this will just take you back."}
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setShowDiscardConfirm(false)}
+                disabled={isDiscarding}
+                className="flex-1 text-sm font-semibold text-[#5E6470] border border-gray-200 rounded-xl py-2.5 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                Keep editing
+              </button>
+              <button
+                onClick={handleDiscard}
+                disabled={isDiscarding}
+                className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-white bg-[#D64545] rounded-xl py-2.5 hover:bg-[#C23A3A] transition-colors disabled:opacity-60"
+              >
+                {isDiscarding && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

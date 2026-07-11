@@ -5,19 +5,25 @@ import {
   LogOut, Building2, Briefcase, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/src/lib/api/auth";
+import { apiFetch } from "@/src/lib/api/client";
 
+function isSectionActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -28,6 +34,48 @@ export default function Sidebar() {
       router.push("/login");
     }
   };
+
+  // Trusts the backend's unread count directly. The support chat page
+  // calls PUT /chat/conversations/:id/read whenever it opens or pulls in
+  // new messages, so this count reflects reality without any local
+  // workaround needed.
+  const fetchUnreadSupportCount = useCallback(async () => {
+    try {
+      const data = await apiFetch(`/chat/unread-count`, { cache: "no-store" });
+      const count = data?.data?.count ?? data?.count ?? 0;
+      setUnreadSupportCount(count);
+    } catch (e) {
+      console.error("fetchUnreadSupportCount error", e);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadSupportCount();
+    unreadPollRef.current = setInterval(fetchUnreadSupportCount, 10000);
+    return () => {
+      if (unreadPollRef.current) clearInterval(unreadPollRef.current);
+    };
+  }, [fetchUnreadSupportCount]);
+
+  // Updates instantly the moment the support chat page confirms it marked
+  // the conversation as read, instead of waiting for the next poll or a
+  // route-change effect to catch up.
+  useEffect(() => {
+    const handleChatRead = () => {
+      setUnreadSupportCount(0);
+      fetchUnreadSupportCount();
+    };
+    window.addEventListener("support-chat-read", handleChatRead);
+    return () => window.removeEventListener("support-chat-read", handleChatRead);
+  }, [fetchUnreadSupportCount]);
+
+  // Refresh immediately whenever navigation lands on the support page —
+  // catches the moment the chat page's own markAsRead call resolves.
+  useEffect(() => {
+    if (isSectionActive(pathname, "/owner/support")) {
+      fetchUnreadSupportCount();
+    }
+  }, [pathname, fetchUnreadSupportCount]);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";
@@ -42,7 +90,7 @@ export default function Sidebar() {
     { icon: <CalendarDays className="w-5 h-5" />, label: "Bookings", href: "/owner/booking" },
     { icon: <Briefcase className="w-5 h-5" />, label: "Portfolio", href: "/owner/Portfolio" },
     { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/owner/wallet" },
-    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/owner/support" },
+    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/owner/support", badge: unreadSupportCount },
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/owner/profile" },
   ];
 
@@ -52,8 +100,8 @@ export default function Sidebar() {
     { icon: <FaConciergeBell className="w-5 h-5" />, label: "Services", href: "/owner/services" },
   ];
 
-  const renderLink = (item: { icon: React.ReactNode; label: string; href: string }) => {
-    const isActive = pathname === item.href;
+  const renderLink = (item: { icon: React.ReactNode; label: string; href: string; badge?: number }) => {
+    const isActive = isSectionActive(pathname, item.href);
     return (
       <Link key={item.label} href={item.href}
         onClick={() => setIsOpen(false)}
@@ -65,7 +113,16 @@ export default function Sidebar() {
         <div className={isActive ? "text-[#1B2A41]" : "text-[#5E6470]"}>
           {item.icon}
         </div>
-        <span className="text-sm">{item.label}</span>
+        <span className="text-sm flex-1">{item.label}</span>
+        {!!item.badge && item.badge > 0 && (
+          <span
+            className={`min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full text-[10px] font-bold ${
+              isActive ? "bg-[#1B2A41] text-white" : "bg-[#D6392E] text-white"
+            }`}
+          >
+            {item.badge > 9 ? "9+" : item.badge}
+          </span>
+        )}
       </Link>
     );
   };
@@ -85,6 +142,9 @@ export default function Sidebar() {
           className="w-9 h-9 flex items-center justify-center rounded-lg text-[#1B2A41] hover:bg-gray-50 transition-colors"
         >
           <Menu className="w-5 h-5" />
+          {unreadSupportCount > 0 && (
+            <span className="absolute top-2.5 right-3.5 w-2 h-2 rounded-full bg-[#D6392E]" />
+          )}
         </button>
       </div>
 

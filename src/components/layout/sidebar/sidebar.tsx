@@ -13,7 +13,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/src/lib/api/auth";
 import { apiFetch } from "@/src/lib/api/client";
 
-
 function isSectionActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -36,6 +35,10 @@ export default function Sidebar() {
     }
   };
 
+  // Trusts the backend's unread count directly. The support chat page
+  // calls PUT /chat/conversations/:id/read whenever it opens or pulls in
+  // new messages, so this count reflects reality without any local
+  // workaround needed.
   const fetchUnreadSupportCount = useCallback(async () => {
     try {
       const data = await apiFetch(`/chat/unread-count`, { cache: "no-store" });
@@ -47,21 +50,21 @@ export default function Sidebar() {
   }, []);
 
   useEffect(() => {
-    fetchUnreadSupportCount();
-    unreadPollRef.current = setInterval(fetchUnreadSupportCount, 10000);
-    return () => {
-      if (unreadPollRef.current) clearInterval(unreadPollRef.current);
-    };
-  }, [fetchUnreadSupportCount]);
+  fetchUnreadSupportCount();
+  unreadPollRef.current = setInterval(fetchUnreadSupportCount, 10000);
+  return () => {
+    if (unreadPollRef.current) clearInterval(unreadPollRef.current);
+  };
+}, [fetchUnreadSupportCount]);
 
-  // Clear the badge immediately on entering the support page,
-  // don't wait for the next poll tick
-  useEffect(() => {
-    if (isSectionActive(pathname, "/renter/support")) {
-      setUnreadSupportCount(0);
-      fetchUnreadSupportCount();
-    }
-  }, [pathname, fetchUnreadSupportCount]);
+useEffect(() => {
+  const handleChatRead = () => {
+    setUnreadSupportCount(0);
+    fetchUnreadSupportCount();
+  };
+  window.addEventListener("support-chat-read", handleChatRead);
+  return () => window.removeEventListener("support-chat-read", handleChatRead);
+}, [fetchUnreadSupportCount]);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "";

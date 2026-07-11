@@ -14,8 +14,6 @@ interface ChatMessage {
 }
 
 async function chatFetch(path: string, options: RequestInit = {}) {
-  // apiFetch من client.ts بيتعامل مع الـ Authorization header
-  // وبيعمل auto-refresh للـ access token لو انتهت صلاحيته.
   return apiFetch(`/chat${path}`, {
     ...options,
     cache: "no-store",
@@ -44,26 +42,43 @@ export default function SOSLiveSupportPage() {
   const [error, setError] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
-
-
   const scrollRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
-  const fetchMessages = useCallback(async (id: string) => {
+  // Marks the whole conversation as read on the backend. Called right
+  // after opening it, and again after every poll that pulls in new
+  // messages, so the sidebar badge clears immediately for this device.
+  const markAsRead = useCallback(async (id: string) => {
     try {
-      const data = await chatFetch(`/conversations/${id}/messages`);
-      let list = Array.isArray(data)
-        ? data
-        : data?.data?.data || data?.data?.messages || data?.messages || [];
-      list = [...list].reverse();
-      if (list.length) {
-        setMessages(list.map(normalizeMessage));
-      }
+      await chatFetch(`/conversations/${id}/read`, { method: "PUT" });
+      setUnreadCount(0);
+      window.dispatchEvent(new CustomEvent("support-chat-read"));
     } catch (e) {
-      console.error("fetchMessages error", e);
+      console.error("markAsRead error", e);
     }
   }, []);
+
+  const fetchMessages = useCallback(
+    async (id: string) => {
+      try {
+        const data = await chatFetch(`/conversations/${id}/messages`);
+        let list = Array.isArray(data)
+          ? data
+          : data?.data?.data || data?.data?.messages || data?.messages || [];
+        list = [...list].reverse();
+        if (list.length) {
+          setMessages(list.map(normalizeMessage));
+        }
+        // Any time we successfully pull messages while this page is open,
+        // treat the conversation as read (covers new support replies too).
+        await markAsRead(id);
+      } catch (e) {
+        console.error("fetchMessages error", e);
+      }
+    },
+    [markAsRead]
+  );
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -104,6 +119,7 @@ export default function SOSLiveSupportPage() {
         ]);
 
         await fetchMessages(id);
+        await markAsRead(id);
       } catch (e: any) {
         if (mounted) setError(e.message || "Failed to start conversation");
       } finally {
@@ -131,7 +147,8 @@ export default function SOSLiveSupportPage() {
     };
   }, [conversationId, fetchMessages]);
 
-  // Poll unread count every 10 seconds
+  // Poll unread count every 10 seconds — mostly relevant for other
+  // conversations; this one gets marked read directly via markAsRead.
   useEffect(() => {
     unreadPollRef.current = setInterval(fetchUnreadCount, 10000);
     return () => {
@@ -170,34 +187,31 @@ export default function SOSLiveSupportPage() {
     }
   };
 
-  // --- Soft delete message ---
   const handleDeleteMessage = async (id: string) => {
     const prevMessages = messages;
     setMessages((prev) => prev.filter((m) => m.id !== id));
     try {
       await chatFetch(`/messages/${id}`, { method: "DELETE" });
     } catch (e: any) {
-      setMessages(prevMessages); // revert on failure
+      setMessages(prevMessages);
       setError(e.message || "Failed to delete message");
     }
   };
 
-
-
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#F4EBE1] overflow-hidden">
+    <div className="min-h-screen flex flex-col bg-[#F4EBE1]">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         .sos-chat { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <div className="sos-chat flex flex-col flex-1 max-w-[900px] w-full mx-auto bg-[#F4EBE1] overflow-hidden">
+      <div className="sos-chat flex flex-col flex-1 w-full px-8 bg-[#F4EBE1]">
         {/* Header */}
         <div className="bg-[#D6392E] px-6 py-4 flex items-center justify-between shadow-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
               onClick={() => router.back()}
-              className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
+              className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
             >
               <ChevronLeft className="w-5 h-5 text-white" />
               {unreadCount > 0 && (
@@ -219,13 +233,10 @@ export default function SOSLiveSupportPage() {
               </p>
             </div>
           </div>
-
         </div>
 
-
-
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4 min-h-0">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <span className="bg-white text-[#5E6470] text-[11px] font-medium px-4 py-1.5 rounded-full shadow-sm">
               Priority line for property owners
@@ -239,8 +250,6 @@ export default function SOSLiveSupportPage() {
           {error && (
             <p className="text-center text-[#D64545] text-sm">{error}</p>
           )}
-
-
 
           {messages.map((msg) =>
             msg.sender === "support" ? (
@@ -284,7 +293,7 @@ export default function SOSLiveSupportPage() {
                   </div>
                   <button
                     onClick={() => handleDeleteMessage(msg.id)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-[#5E6470] hover:text-[#D64545] p-1"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity text-[#5E6470] hover:text-[#D64545] p-1 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
                     title="Delete message"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -297,10 +306,10 @@ export default function SOSLiveSupportPage() {
 
         {/* Input */}
         <div className="bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-2 sticky bottom-0">
-          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0">
+          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <Paperclip className="w-4.5 h-4.5" />
           </button>
-          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0">
+          <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <ImageIcon className="w-4.5 h-4.5" />
           </button>
           <input
@@ -315,7 +324,7 @@ export default function SOSLiveSupportPage() {
           <button
             onClick={handleSend}
             disabled={!input.trim() || sending}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#D6392E] text-white shrink-0 hover:bg-[#B8302A] transition-colors disabled:opacity-50"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#D6392E] text-white shrink-0 hover:bg-[#B8302A] transition-colors disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]"
           >
             <Send className="w-4 h-4" />
           </button>
