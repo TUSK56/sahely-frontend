@@ -16,43 +16,61 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { getFeaturedProperties } from "@/src/app/renter/propertyService";
-import type { Property } from "@/src/types/property";
+import { searchProperties } from "@/src/app/renter/propertyService";
 import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem } from "@/src/lib/wishlistStore";
 
 const defaultImage = "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
 
-function mapPropertyToWishlistItem(p: Property): WishlistItem {
-  // Extract bed/bath counts from highlights
-  const bedsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bed") || h.title.toLowerCase().includes("bedroom"));
-  const bathsHighlight = p.highlights?.find(h => h.title.toLowerCase().includes("bath") || h.title.toLowerCase().includes("bathroom"));
-  
-  const bedsCount = bedsHighlight ? parseInt(bedsHighlight.title) || 2 : 2;
-  const bathsCount = bathsHighlight ? parseInt(bathsHighlight.title) || 2 : 2;
+const FALLBACK_IMAGES: Record<string, string> = {
+  chalet: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+  villa: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+  studio: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800&q=80",
+  apartment: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&q=80",
+  default: "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
+};
 
-  const price = p.pricePerNight ?? (p as any).price_per_night ?? (p as any).price ?? 0;
+// Maps the actual backend property shape to WishlistItem.
+// The real API returns: nightlyRate (string EGP), bedrooms/bathrooms (number),
+// city+governorate (strings at root), propertyType, averageRating (string).
+function mapApiPropertyToWishlistItem(p: any): WishlistItem {
+  const nightlyRate = parseFloat(p.nightlyRate ?? p.nightly_rate ?? "0") || 0;
+  const price = nightlyRate > 0 ? nightlyRate : (p.pricePerNight ?? p.price_per_night ?? 0);
+
+  const beds = p.bedrooms ?? p.beds ?? 2;
+  const baths = p.bathrooms ?? p.baths ?? 1;
+
+  const city = p.city ?? p.location?.city ?? "";
+  const governorate = p.governorate ?? p.location?.address ?? "";
+  const locationStr = [city, governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
+
+  const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 4.8;
+  const type = (p.propertyType ?? p.property_type ?? p.type ?? "chalet").toLowerCase();
+  const image = (p.images && p.images.length > 0)
+    ? p.images[0]
+    : (FALLBACK_IMAGES[type] ?? FALLBACK_IMAGES.default);
 
   return {
     id: p.id,
-    title: p.title,
-    location: p.location ? `${p.location.city}, ${p.location.address}` : "North Coast, Egypt",
-    price: price,
-    rating: p.rating ?? 5.0,
-    beds: bedsCount,
-    baths: bathsCount,
-    pool: p.amenities?.some(a => a.label.toLowerCase().includes("pool")) ?? false,
-    image: p.images?.[0] ?? defaultImage,
-    badge: p.type?.toUpperCase() ?? "PREMIUM",
+    title: p.title ?? "Luxury Stay",
+    location: locationStr,
+    price,
+    rating,
+    beds,
+    baths,
+    pool: false,
+    image,
+    badge: type.charAt(0).toUpperCase() + type.slice(1),
     availability: "Available Anytime",
     availabilityStatus: "anytime",
-    comment: p.description ? `${p.description.slice(0, 50)}...` : undefined,
-    category: "Summer '24 Retreats"
+    comment: p.description ? `${String(p.description).slice(0, 60)}…` : undefined,
+    category: "Summer '24 Retreats",
   };
 }
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setWishlisted(isInWishlist(property.id));
@@ -63,17 +81,27 @@ function PropertyCard({ property }: { property: WishlistItem }) {
     return () => window.removeEventListener("wishlist-updated", handleUpdate);
   }, [property.id]);
 
-  const handleWishlistClick = (e: React.MouseEvent) => {
+  const handleWishlistClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (wishlisted) {
-      removeFromWishlist(property.id);
-    } else {
-      addToWishlist(property);
-      router.push("/renter/wishlist");
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      if (wishlisted) {
+        await removeFromWishlist(property.id);
+      } else {
+        await addToWishlist(property);
+        router.push("/renter/wishlist");
+      }
+    } finally {
+      setIsSaving(false);
     }
   };
+
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
+    <div
+      className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all group border border-gray-100 cursor-pointer hover:border-[#C5A572]/30 hover:-translate-y-0.5"
+      onClick={() => router.push(`/renter/property/${property.id}`)}
+    >
       <div className="relative h-40 overflow-hidden">
         <img
           src={property.image}
@@ -87,7 +115,8 @@ function PropertyCard({ property }: { property: WishlistItem }) {
         )}
         <button
           onClick={handleWishlistClick}
-          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+          disabled={isSaving}
+          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Heart
             className={`w-4 h-4 transition-colors ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-gray-400"}`}
@@ -96,18 +125,18 @@ function PropertyCard({ property }: { property: WishlistItem }) {
       </div>
       <div className="p-3.5">
         <div className="flex items-start justify-between mb-1">
-          <h3 className="font-semibold text-[#1A1A1A] text-sm">
+          <h3 className="font-semibold text-[#1A1A1A] text-sm line-clamp-1">
             {property.title}
           </h3>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0 ml-2">
             <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
             <span className="text-xs font-semibold text-[#1A1A1A]">
               {property.rating.toFixed(1)}
             </span>
           </div>
         </div>
-        <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3">
-          <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
+        <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3 line-clamp-1">
+          <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
           {property.location}
         </p>
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
@@ -133,31 +162,35 @@ export default function HomePage() {
   const [dates, setDates] = useState("");
   const [guests, setGuests] = useState("");
 
-  const [featuredProperties, setFeaturedProperties] = useState<Property[]>([]);
+  const [featuredProperties, setFeaturedProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadFeatured() {
+    async function loadProperties() {
       try {
         setLoading(true);
-        const res = await getFeaturedProperties();
-        if (res.data) {
-          setFeaturedProperties(res.data);
-        }
+        const res = await searchProperties({ limit: 8, page: 1 });
+        // res.data may be Property[] directly or {data: Property[], total: number, ...}
+        const raw: any[] = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray((res.data as any)?.data)
+            ? (res.data as any).data
+            : [];
+        setFeaturedProperties(raw);
       } catch (err) {
-        console.error("Failed to load featured properties:", err);
-        setError("Could not load featured properties.");
+        console.error("Failed to load properties:", err);
+        setError("Could not load properties.");
       } finally {
         setLoading(false);
       }
     }
-    loadFeatured();
+    loadProperties();
   }, []);
 
-  const items = featuredProperties.map(mapPropertyToWishlistItem);
-  const displayProperties = items.slice(0, 3);
-  const cyanRetreatItem = items[3] || items[0] || null;
+  const items = featuredProperties.map(mapApiPropertyToWishlistItem);
+  const displayProperties = items.slice(0, 6);
+  const cyanRetreatItem = items[6] ?? items[0] ?? null;
 
   return (
     <main className="min-h-screen flex flex-col premium-dashboard bg-[#F4EBE1]">
@@ -330,11 +363,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Featured Properties */}
+          {/* Properties */}
           <div className="mb-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-[#1A1A1A] font-bold text-lg">
-                Featured Properties
+                Properties
               </h2>
               <Link
                 href="/renter/search"
@@ -344,19 +377,34 @@ export default function HomePage() {
               </Link>
             </div>
             {loading ? (
-              <div className="flex items-center justify-center py-12 text-sm text-[#5E6470]">
-                Loading featured properties...
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
+                    <div className="h-40 bg-gray-200" />
+                    <div className="p-3.5 space-y-2">
+                      <div className="h-3 bg-gray-200 rounded w-3/4" />
+                      <div className="h-3 bg-gray-200 rounded w-1/2" />
+                      <div className="h-3 bg-gray-200 rounded w-2/3 mt-3" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : error ? (
-              <div className="flex items-center justify-center py-12 text-sm text-red-500">
-                {error}
+              <div className="flex flex-col items-center justify-center py-12 gap-2">
+                <p className="text-sm text-red-500">{error}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="text-xs text-[#C5A572] font-semibold hover:underline cursor-pointer"
+                >
+                  Try again
+                </button>
               </div>
             ) : displayProperties.length === 0 ? (
               <div className="flex items-center justify-center py-12 text-sm text-[#5E6470]">
-                No featured properties found.
+                No properties found.
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                 {displayProperties.map((p) => (
                   <PropertyCard key={p.id} property={p} />
                 ))}

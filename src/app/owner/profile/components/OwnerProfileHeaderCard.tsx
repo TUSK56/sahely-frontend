@@ -19,7 +19,12 @@ export default function OwnerProfileHeaderCard({
   return (
     <div className=" rounded-2xl border border-[#EDEBE6] p-5">
       <div className="flex items-start gap-4">
-        <div className="relative w-20 h-20 shrink-0">
+        <button
+          type="button"
+          onClick={onEditProfile}
+          className="relative w-20 h-20 shrink-0 cursor-pointer"
+          aria-label="Edit profile"
+        >
           <img
             src={avatarUrl}
             alt={name}
@@ -29,13 +34,12 @@ export default function OwnerProfileHeaderCard({
               e.currentTarget.src = "/images/profileInfo.jpg";
             }}
           />
-          <button
-            className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1B2A41] flex items-center justify-center border-2 border-white cursor-pointer"
-            aria-label="Change photo"
+          <span
+            className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1B2A41] flex items-center justify-center border-2 border-white shadow-sm"
           >
             <Camera className="w-3 h-3 text-white" />
-          </button>
-        </div>
+          </span>
+        </button>
 
         <div className="flex flex-col flex-1 min-w-0 pt-1">
   <div className="flex items-center gap-1.5">

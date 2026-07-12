@@ -25,6 +25,7 @@ export default function Sidebar() {
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
+
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
@@ -41,7 +42,7 @@ export default function Sidebar() {
   // workaround needed.
   const fetchUnreadSupportCount = useCallback(async () => {
     try {
-      const data = await apiFetch(`/chat/unread-count`, { cache: "no-store" });
+      const data = await apiFetch<any>(`/chat/unread-count`, { cache: "no-store" });
       const count = data?.data?.count ?? data?.count ?? 0;
       setUnreadSupportCount(count);
     } catch (e) {

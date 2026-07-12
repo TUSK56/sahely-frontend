@@ -3,6 +3,7 @@ import type {
   GetMyProfileResponse,
   UpdateProfileResponse,
   UploadAvatarResponse,
+  UserProfile,
 } from "@/src/types/profile";
 
 /**
@@ -42,5 +43,31 @@ export async function uploadMyAvatar(file: File): Promise<UploadAvatarResponse> 
   return apiFetch<UploadAvatarResponse>("/users/me/avatar", {
     method: "POST",
     body: formData,
+  });
+}
+
+export async function deleteMyAvatar(): Promise<void> {
+  return apiFetch<void>("/users/me/avatar", {
+    method: "DELETE",
+  });
+}
+
+export async function deleteMyAccount(): Promise<void> {
+  return apiFetch<void>("/users/me", {
+    method: "DELETE",
+  });
+}
+
+export async function updateFcmToken(fcmToken: string): Promise<void> {
+  return apiFetch<void>("/users/me/fcm-token", {
+    method: "PUT",
+    body: JSON.stringify({ fcm_token: fcmToken }),
+  });
+}
+
+export async function getUserPublicProfile(userId: string): Promise<UserProfile> {
+  return apiFetch<UserProfile>(`/users/${userId}`, {
+    method: "GET",
+    auth: false,
   });
 }

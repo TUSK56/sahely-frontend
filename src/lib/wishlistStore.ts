@@ -443,7 +443,6 @@ export const defaultWishlist: WishlistItem[] = [
 const LOCAL_STORAGE_KEY = "sahely_wishlist";
 const WISHLIST_MAP_KEY = "sahely_category_wishlist_map";
 
-
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isRealPropertyId(id: string | number): id is string {
@@ -465,7 +464,6 @@ function saveCategoryMap(map: Record<string, string>): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(WISHLIST_MAP_KEY, JSON.stringify(map));
 }
-
 
 async function ensureWishlistIdForCategory(category: string): Promise<string | null> {
   const map = getCategoryMap();
@@ -491,7 +489,6 @@ async function ensureWishlistIdForCategory(category: string): Promise<string | n
   }
 }
 
-
 export function getWishlist(): WishlistItem[] {
   if (typeof window === "undefined") {
     return defaultWishlist;
@@ -508,7 +505,8 @@ export function getWishlist(): WishlistItem[] {
   }
 }
 
-export function addToWishlist(item: WishlistItem): void {
+// ⬇️ بقت async وبتستنى الـ backend sync قبل ما ترجع
+export async function addToWishlist(item: WishlistItem): Promise<void> {
   if (typeof window === "undefined") return;
   const list = getWishlist();
   if (!list.some((i) => i.id === item.id)) {
@@ -517,9 +515,8 @@ export function addToWishlist(item: WishlistItem): void {
     window.dispatchEvent(new Event("wishlist-updated"));
   }
 
-  
   if (isRealPropertyId(item.id) && item.category) {
-    syncAddToBackend(item.category, item.id);
+    await syncAddToBackend(item.category, item.id);
   }
 }
 
@@ -533,7 +530,8 @@ async function syncAddToBackend(category: string, propertyId: string) {
   }
 }
 
-export function removeFromWishlist(id: string | number): void {
+// ⬇️ بقت async وبتستنى الـ backend sync قبل ما ترجع
+export async function removeFromWishlist(id: string | number): Promise<void> {
   if (typeof window === "undefined") return;
   const list = getWishlist();
   const removedItem = list.find((i) => i.id === id);
@@ -542,7 +540,7 @@ export function removeFromWishlist(id: string | number): void {
   window.dispatchEvent(new Event("wishlist-updated"));
 
   if (removedItem && isRealPropertyId(id) && removedItem.category) {
-    syncRemoveFromBackend(removedItem.category, id);
+    await syncRemoveFromBackend(removedItem.category, id);
   }
 }
 

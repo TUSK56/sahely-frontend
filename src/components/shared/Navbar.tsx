@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Settings } from "lucide-react";
+import { Search, Settings, Bell } from "lucide-react";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
 import { getSuggestionLabel } from "@/src/types/search";
@@ -126,6 +126,15 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
       </div>
 
       <div className="ml-auto flex items-center gap-4">
+        {/* Notifications Bell — links to Profile notifications page */}
+        <button
+          onClick={() => router.push(`/${currentRole}/profile/notification`)}
+          className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 cursor-pointer transition-colors relative"
+          aria-label="Notifications"
+        >
+          <Bell className="w-5.5 h-5.5" />
+        </button>
+
         <button className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 border-r border-gray-300 pr-2.5 cursor-pointer transition-colors">
           <Settings className="w-6 h-6" />
         </button>

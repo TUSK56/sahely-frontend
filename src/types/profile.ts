@@ -49,3 +49,7 @@ export interface UploadAvatarResponse {
     avatarUrl: string;
   };
 }
+
+export interface UpdateFcmTokenPayload {
+  fcm_token: string;
+}

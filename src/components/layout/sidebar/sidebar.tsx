@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Home, Heart, CalendarDays, Wrench, Wallet, HelpCircle, User, Waves,
+  Home, Heart, CalendarDays, Wallet, HelpCircle, User, Waves,
   LogOut, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
@@ -25,6 +25,7 @@ export default function Sidebar() {
   const [unreadSupportCount, setUnreadSupportCount] = useState(0);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
+
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
@@ -41,7 +42,7 @@ export default function Sidebar() {
   // workaround needed.
   const fetchUnreadSupportCount = useCallback(async () => {
     try {
-      const data = await apiFetch(`/chat/unread-count`, { cache: "no-store" });
+      const data = await apiFetch<any>(`/chat/unread-count`, { cache: "no-store" });
       const count = data?.data?.count ?? data?.count ?? 0;
       setUnreadSupportCount(count);
     } catch (e) {
@@ -79,7 +80,7 @@ useEffect(() => {
     { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
     { icon: <FaConciergeBell className="w-5 h-5" />, label: "Services", href: "/renter/services" },
     { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-     { icon: <Waves className="w-5 h-5" />, label: "AL MAWSEM", href: "/renter/mawsem" },
+    { icon: <Waves className="w-5 h-5" />, label: "AL MAWSEM", href: "/renter/mawsem" },
     { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support", badge: unreadSupportCount },
     { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
   ];
