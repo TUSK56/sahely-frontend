@@ -7,13 +7,22 @@ export interface LinkedCard {
   id: string;
   brand: string;
   last4: string;
-  accentClass: string;
 }
 
 interface LinkedCardsListProps {
   cards: LinkedCard[];
+  isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onRemove?: (id: string) => void;
   onAddNew?: () => void;
+}
+
+function getBrandAccentClass(brand: string): string {
+  const normalized = brand.toLowerCase();
+  if (normalized.includes("visa")) return "bg-[#1B2A41]";
+  if (normalized.includes("master")) return "bg-[#B8935A]";
+  return "bg-[#5E6470]";
 }
 
 function LinkedCardRow({
@@ -35,7 +44,7 @@ function LinkedCardRow({
       <div className="flex items-center justify-between py-3.5 border-b border-gray-50 last:border-0">
         <div className="flex items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${card.accentClass}`}
+            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${getBrandAccentClass(card.brand)}`}
           >
             <CreditCard className="w-4.5 h-4.5 text-white" />
           </div>
@@ -57,7 +66,28 @@ function LinkedCardRow({
   );
 }
 
-export default function LinkedCardsList({ cards, onRemove, onAddNew }: LinkedCardsListProps) {
+function CardRowSkeleton() {
+  return (
+    <div className="flex items-center justify-between py-3.5 border-b border-gray-50 last:border-0 animate-pulse">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-gray-200/70 shrink-0" />
+        <div>
+          <div className="h-3.5 w-28 bg-gray-200/70 rounded mb-2" />
+          <div className="h-3 w-14 bg-gray-200/70 rounded" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function LinkedCardsList({
+  cards,
+  isLoading,
+  error,
+  onRetry,
+  onRemove,
+  onAddNew,
+}: LinkedCardsListProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
@@ -68,11 +98,34 @@ export default function LinkedCardsList({ cards, onRemove, onAddNew }: LinkedCar
       </div>
 
       <div className="bg-white rounded-2xl border border-[#EDEBE6] px-5">
-        <AnimatePresence initial={false}>
-          {cards.map((card) => (
-            <LinkedCardRow key={card.id} card={card} onRemove={onRemove} />
-          ))}
-        </AnimatePresence>
+        {isLoading ? (
+          <>
+            <CardRowSkeleton />
+            <CardRowSkeleton />
+          </>
+        ) : error ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-red-600 mb-3">{error}</p>
+            {onRetry && (
+              <button
+                onClick={onRetry}
+                className="text-xs font-semibold text-[#C5A572] hover:underline cursor-pointer"
+              >
+                Try Again
+              </button>
+            )}
+          </div>
+        ) : cards.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-[#9CA3AF]">No saved cards</p>
+          </div>
+        ) : (
+          <AnimatePresence initial={false}>
+            {cards.map((card) => (
+              <LinkedCardRow key={card.id} card={card} onRemove={onRemove} />
+            ))}
+          </AnimatePresence>
+        )}
       </div>
 
       <motion.button

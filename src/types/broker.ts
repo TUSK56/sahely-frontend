@@ -27,7 +27,11 @@ export interface BrokerPortfolioSummary {
   notLive: BrokerPortfolioProperty[];
 }
 
-export type CommissionStatus = "paid" | "pending";
+// Kept as the exact value returned by the backend (including null) — do not coerce
+// this into a fixed "paid" | "pending" enum, since the real transactions endpoint can
+// return `status: null` (or values outside "paid"/"pending") and callers must not
+// invent a label for those cases.
+export type CommissionStatus = string | null;
 
 export interface BrokerCommissionTransaction {
   id: string;
@@ -80,7 +84,7 @@ export interface BrokerWalletHistoryTransaction {
   detail?: string; // e.g. "Gold tier upgrade", "Own stay" — shown on the secondary line
   date: string; // ISO datetime string
   amount: number; // positive = credit, negative = debit
-  status?: CommissionStatus;
+  status: CommissionStatus; // raw backend value, passed through as-is (including null)
 }
 
 export interface BrokerWithdrawalRequest {

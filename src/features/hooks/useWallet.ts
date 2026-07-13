@@ -33,40 +33,58 @@ export function useWallet(): UseWalletReturn {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([getWalletSummary(), getRecentTransactions(RECENT_TRANSACTIONS_LIMIT)])
-      .then(([summaryData, recentTransactions]) => {
-        if (cancelled) return;
-        setSummary(summaryData);
-        setTransactions(recentTransactions);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load wallet data.");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+    Promise.allSettled([
+      getWalletSummary(),
+      getRecentTransactions(RECENT_TRANSACTIONS_LIMIT),
+    ]).then(([summaryResult, transactionsResult]) => {
+      if (cancelled) return;
+
+      console.log("[wallet-debug][useWallet] settled results", {
+        summaryResult,
+        transactionsResult,
       });
+
+      if (summaryResult.status === "fulfilled") {
+        setSummary(summaryResult.value);
+      }
+      if (transactionsResult.status === "fulfilled") {
+        setTransactions(transactionsResult.value);
+      }
+
+      // Only surface a blocking error if the summary itself failed — a transactions
+      // failure alone shouldn't hide balance data that did load successfully.
+      if (summaryResult.status === "rejected") {
+        const reason = summaryResult.reason;
+        setError(reason instanceof Error ? reason.message : "Failed to load wallet data.");
+      }
+
+      setIsLoading(false);
+    });
 
     return () => {
       cancelled = true;
     };
   }, [reloadToken]);
 
-  const addCredit = useCallback(async (amount: number) => {
-    setIsAddingCredit(true);
-    setAddCreditError(null);
-    try {
-      const result = await addCreditRequest({ amount });
-      setSummary(result.summary);
-      setTransactions((prev) => [result.transaction, ...prev].slice(0, RECENT_TRANSACTIONS_LIMIT));
-      return true;
-    } catch (err) {
-      setAddCreditError(err instanceof Error ? err.message : "Failed to add credit.");
-      return false;
-    } finally {
-      setIsAddingCredit(false);
-    }
-  }, []);
+  const addCredit = useCallback(
+    async (amount: number) => {
+      if (!summary) return false;
+      setIsAddingCredit(true);
+      setAddCreditError(null);
+      try {
+        const result = await addCreditRequest({ amount }, summary);
+        setSummary(result.summary);
+        setTransactions((prev) => [result.transaction, ...prev].slice(0, RECENT_TRANSACTIONS_LIMIT));
+        return true;
+      } catch (err) {
+        setAddCreditError(err instanceof Error ? err.message : "Failed to add credit.");
+        return false;
+      } finally {
+        setIsAddingCredit(false);
+      }
+    },
+    [summary]
+  );
 
   const refetch = useCallback(() => {
     setIsLoading(true);

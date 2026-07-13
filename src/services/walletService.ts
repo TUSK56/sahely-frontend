@@ -1,6 +1,13 @@
+import {
+  getMyWallet,
+  getMyWalletTransactions,
+} from "@/src/lib/api/wallet";
+import type { ApiWalletTransaction } from "@/src/types/walletApi";
 import type {
   AddCreditPayload,
   AddCreditResult,
+  TransactionCategory,
+  TransactionType,
   WalletHistoryFilter,
   WalletSummary,
   WalletTransaction,
@@ -8,128 +15,122 @@ import type {
 
 const MAX_CREDIT_AMOUNT = 100_000;
 
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+// TODO(backend): GET /wallets/me does not return `addedThisSeason` or `openViolations`.
+// These two stats have no field in the wallet contract yet, so they stay as the
+// pre-existing placeholder values until the backend exposes them (season totals /
+// violation counts likely live on a different endpoint entirely).
+const UNSUPPORTED_ADDED_THIS_SEASON = 1200;
+const UNSUPPORTED_OPEN_VIOLATIONS = 1;
+
+// TODO(backend): the transactions list has no per-role semantic category beyond the
+// single confirmed sample value ("category": "withdrawal", "type": "debit"). Renters
+// don't withdraw, so their real category/referenceType values are unconfirmed. This is
+// a best-effort heuristic to keep the existing booking/credit/fine/refund taxonomy (and
+// the Payments/Credit/Violations filter tabs) working without crashing on unknown
+// values — it should be revisited once the backend's full category vocabulary is known.
+function mapTypeAndCategory(tx: ApiWalletTransaction): {
+  type: TransactionType;
+  category: TransactionCategory;
+  isViolation: boolean;
+} {
+  const category = tx.category?.toLowerCase() ?? "";
+  const referenceType = tx.referenceType?.toLowerCase() ?? "";
+
+  if (category.includes("violation") || category.includes("fine") || referenceType.includes("fine")) {
+    return { type: "fine", category: "violations", isViolation: true };
+  }
+  if (category.includes("refund") || referenceType.includes("refund")) {
+    return { type: "refund", category: "payments", isViolation: false };
+  }
+  if (tx.type === "credit") {
+    return { type: "credit", category: "credit", isViolation: false };
+  }
+  return { type: "booking", category: "payments", isViolation: false };
 }
 
-function daysAgo(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date.toISOString();
+function mapApiTransaction(tx: ApiWalletTransaction): WalletTransaction {
+  const { type, category, isViolation } = mapTypeAndCategory(tx);
+  return {
+    id: tx.id,
+    type,
+    category,
+    title: tx.description,
+    date: tx.createdAt,
+    amount: tx.type === "debit" ? -Math.abs(tx.amount) : Math.abs(tx.amount),
+    isViolation,
+  };
 }
 
-// In-memory mock store — replace this module with real fetches once the
-// wallet endpoints below exist. Callers only depend on the exported
-// function signatures, so swapping the implementation is a local change.
-let mockSummary: WalletSummary = {
-  balance: 250,
-  currency: "EGP",
-  addedThisSeason: 1200,
-  openViolations: 1,
-};
-
-let mockTransactions: WalletTransaction[] = [
-  {
-    id: "t1",
-    type: "booking",
-    category: "payments",
-    title: "Booking payment",
-    detail: "Azure Villa",
-    date: daysAgo(1),
-    amount: -21090,
-  },
-  {
-    id: "t2",
-    type: "credit",
-    category: "credit",
-    title: "Credit added",
-    detail: "Visa ••42",
-    date: daysAgo(4),
-    amount: 500,
-  },
-  {
-    id: "t3",
-    type: "fine",
-    category: "violations",
-    title: "Late checkout fine",
-    date: daysAgo(7),
-    amount: -300,
-    isViolation: true,
-  },
-  {
-    id: "t4",
-    type: "refund",
-    category: "payments",
-    title: "Refund - cancelled stay",
-    date: daysAgo(43),
-    amount: 1200,
-  },
-  {
-    id: "t5",
-    type: "booking",
-    category: "payments",
-    title: "Booking payment",
-    detail: "Lagoon Retreat",
-    date: daysAgo(53),
-    amount: -18400,
-  },
-];
-
-function sortedByDateDesc(transactions: WalletTransaction[]): WalletTransaction[] {
-  return [...transactions].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-}
-
-// Replace with GET /api/wallet/summary when the endpoint is available
 export async function getWalletSummary(): Promise<WalletSummary> {
-  await delay(500);
-  return { ...mockSummary };
+  const wallet = await getMyWallet();
+  const summary: WalletSummary = {
+    balance: wallet.balance,
+    currency: wallet.currency,
+    addedThisSeason: UNSUPPORTED_ADDED_THIS_SEASON,
+    openViolations: UNSUPPORTED_OPEN_VIOLATIONS,
+  };
+  console.log("[wallet-debug][walletService] getWalletSummary ->", summary);
+  return summary;
 }
 
-// Replace with GET /api/wallet/transactions/recent?limit= when the endpoint is available
 export async function getRecentTransactions(limit = 3): Promise<WalletTransaction[]> {
-  await delay(500);
-  return sortedByDateDesc(mockTransactions).slice(0, limit);
+  const page = await getMyWalletTransactions({ page: 1, limit });
+  const mapped = page.items.map(mapApiTransaction);
+  console.log("[wallet-debug][walletService] getRecentTransactions ->", {
+    rawCount: page.items.length,
+    mappedCount: mapped.length,
+    mapped,
+  });
+  return mapped;
 }
 
-// Replace with GET /api/wallet/transactions?category= when the endpoint is available
+// TODO(backend): there is no server-side category filter or "fetch all" option in the
+// given contract — fetching a single larger page (limit=50) and filtering client-side,
+// same as the previous mock behavior. Histories beyond 50 transactions are truncated
+// until the backend adds server-side filtering/pagination controls to this screen.
 export async function getWalletTransactionHistory(
   filter: WalletHistoryFilter = "all"
 ): Promise<WalletTransaction[]> {
-  await delay(500);
-  const sorted = sortedByDateDesc(mockTransactions);
-  return filter === "all" ? sorted : sorted.filter((t) => t.category === filter);
+  const page = await getMyWalletTransactions({ page: 1, limit: 50 });
+  const all = page.items.map(mapApiTransaction);
+  return filter === "all" ? all : all.filter((t) => t.category === filter);
 }
 
-// Replace with POST /api/wallet/credit when the endpoint is available
-export async function addCredit(payload: AddCreditPayload): Promise<AddCreditResult> {
-  await delay(700);
+// TODO(backend): no POST endpoint for adding wallet credit exists in the given contract
+// (only GET /wallets/me, GET /wallets/me/transactions and POST /wallets/me/withdrawals
+// were provided). This remains a client-only, non-persisted optimistic update — it is
+// based on the real fetched summary so it no longer overwrites the live balance with a
+// disconnected mock number, but a page refresh will NOT reflect the added credit since
+// nothing is actually sent to the backend.
+export async function addCredit(
+  payload: AddCreditPayload,
+  currentSummary: WalletSummary
+): Promise<AddCreditResult> {
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
   if (!Number.isFinite(payload.amount) || payload.amount <= 0) {
     throw new Error("Enter a valid amount greater than zero.");
   }
   if (payload.amount > MAX_CREDIT_AMOUNT) {
     throw new Error(
-      `Amount cannot exceed ${mockSummary.currency} ${MAX_CREDIT_AMOUNT.toLocaleString()} per transaction.`
+      `Amount cannot exceed ${currentSummary.currency} ${MAX_CREDIT_AMOUNT.toLocaleString()} per transaction.`
     );
   }
 
-  mockSummary = {
-    ...mockSummary,
-    balance: mockSummary.balance + payload.amount,
-    addedThisSeason: mockSummary.addedThisSeason + payload.amount,
+  const summary: WalletSummary = {
+    ...currentSummary,
+    balance: currentSummary.balance + payload.amount,
+    addedThisSeason: currentSummary.addedThisSeason + payload.amount,
   };
 
   const transaction: WalletTransaction = {
-    id: `t${mockTransactions.length + 1}-${payload.amount}`,
+    id: `local-credit-${Date.now()}`,
     type: "credit",
     category: "credit",
     title: "Credit added",
     date: new Date().toISOString(),
     amount: payload.amount,
   };
-  mockTransactions = [transaction, ...mockTransactions];
 
-  return { summary: { ...mockSummary }, transaction };
+  return { summary, transaction };
 }

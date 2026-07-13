@@ -10,36 +10,36 @@ import {
   FileText,
 } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
+import Loader from "@/src/components/ui/loader";
+import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
+import { formatShortDate } from "@/src/lib/utils";
+import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
+import type {
+  OwnerWalletTransaction as Transaction,
+  OwnerWithdrawalResult,
+} from "@/src/types/ownerWallet";
 
 /* ───────── types ───────── */
 type Period = "Month" | "Quarter" | "Year";
-type TxStatus = "Paid" | "Pending";
 
-interface Transaction {
-  id: string;
-  property: string;
-  date: string;
-  amount: number;
-  status: TxStatus;
-}
-
-/* ───────── mock data ───────── */
-const TRANSACTIONS: Transaction[] = [
-  { id: "1", property: "Azure Villa",   date: "Jun 16", amount: 18_000, status: "Paid"    },
-  { id: "2", property: "Golden Dunes",  date: "Jun 11", amount: 15_200, status: "Pending" },
-];
-
-const BALANCE    = 68_400;
-const CHANGE_PCT = 12;
-const UPCOMING   = 24_500;
-const PAID       = 38_900;
-const PENDING_AMT = 5_000;
+// TODO(backend): GET /wallets/me has no season-over-season change percentage, no
+// "upcoming" payouts bucket, and no violations count/endpoint. These stay as
+// placeholder values (unchanged from the previous mock) until the backend exposes them.
+const CHANGE_PCT  = 12;
+const UPCOMING    = 24_500;
 const VIOLATIONS  = 1;
 
 /* ───────── helpers ───────── */
 function shortAmount(n: number) {
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return n.toLocaleString();
+}
+
+function formatRequestedAt(iso: string): string {
+  const date = new Date(iso);
+  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  return `${day}, ${time}`;
 }
 
 /* ───────── sub-components ───────── */
@@ -85,11 +85,11 @@ function BalanceCard({ balance }: { balance: number }) {
   );
 }
 
-function StatsRow({ paid }: { paid: number }) {
+function StatsRow({ paid, pending}: { paid: number; pending: number }) {
   const stats = [
     { label: "UPCOMING", value: shortAmount(UPCOMING), color: "text-[#1B2A41]" },
     { label: "PAID",     value: shortAmount(paid),     color: "text-[#059669]" },
-    { label: "PENDING",  value: shortAmount(PENDING_AMT), color: "text-[#D97706]" },
+    { label: "PENDING",  value: shortAmount(pending),  color: "text-[#D97706]" },
   ];
 
   return (
@@ -110,10 +110,15 @@ function StatsRow({ paid }: { paid: number }) {
 }
 
 function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: () => void }) {
-  const isPaid = tx.status === "Paid";
-  const isWithdrawal = tx.property.includes("Withdrawal");
+  // Badge color only — never invents a text label. The raw `tx.status` (including
+  // null) is rendered verbatim below, exactly as returned by the backend.
+  const isPaid = tx.status?.toLowerCase() === "paid";
+  // Debit transactions (amount < 0, e.g. a withdrawal hold) have no booking behind them,
+  // so they aren't clickable — same as before, now driven by the real signed amount
+  // instead of matching the word "Withdrawal" inside the description text.
+  const isWithdrawal = tx.amount < 0;
   return (
-    <div 
+    <div
       onClick={isWithdrawal ? undefined : onClick}
       className={`flex items-center justify-between py-4 border-b border-[#EDE8E0] last:border-b-0 ${
         isWithdrawal ? "" : "cursor-pointer hover:bg-black/[0.01] px-2 -mx-2 rounded-xl transition-all"
@@ -121,21 +126,23 @@ function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: () => void 
     >
       <div>
         <p className="text-[#1B2A41] text-sm font-semibold">{tx.property}</p>
-        <p className="text-[#9AA1AC] text-xs mt-0.5">{tx.date}</p>
+        <p className="text-[#9AA1AC] text-xs mt-0.5">{formatShortDate(new Date(tx.date))}</p>
       </div>
       <div className="flex items-center gap-3">
         <span className="text-[#1B2A41] text-sm font-bold">
-          {isWithdrawal ? "-" : "+"}{tx.amount.toLocaleString()}
+          {isWithdrawal ? "-" : "+"}{Math.abs(tx.amount).toLocaleString()}
         </span>
-        <span
-          className="text-[10px] font-bold px-2.5 py-1 rounded-full"
-          style={{
-            backgroundColor: isPaid ? "#E8F8F0" : "#FDF6E2",
-            color: isPaid ? "#059669" : "#B48406"
-          }}
-        >
-          {tx.status}
-        </span>
+        {tx.status && (
+          <span
+            className="text-[10px] font-bold px-2.5 py-1 rounded-full"
+            style={{
+              backgroundColor: isPaid ? "#E8F8F0" : "#FDF6E2",
+              color: isPaid ? "#059669" : "#B48406"
+            }}
+          >
+            {tx.status}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -177,27 +184,48 @@ function ViolationsCard() {
 /* ───────── main page ───────── */
 
 export default function OwnerWalletPage() {
-  const [balance, setBalance] = useState(BALANCE);
-  const [paid, setPaid] = useState(PAID);
-  const [transactions, setTransactions] = useState<Transaction[]>(TRANSACTIONS);
+  const {
+    summary,
+    transactions,
+    isLoading,
+    error,
+    isSubmittingWithdrawal,
+    withdrawalError,
+    submitWithdrawal,
+    refetch,
+  } = useOwnerWallet();
+
+  // "Balance" (dashboard) and "available to withdraw" (withdraw flow) both map to the
+  // same real field — GET /wallets/me only exposes one `balance`, not the separate
+  // upcoming/paid/pending breakdown the previous mock invented.
+  const availableBalance = summary?.balance ?? 0;
+  const pendingAmount = summary?.pendingBalance ?? 0;
+
   const [period, setPeriod] = useState<Period>("Month");
 
   const [view, setView] = useState<"dashboard" | "withdraw" | "success" | "txDetail">("dashboard");
-  const [withdrawAmount, setWithdrawAmount] = useState<number>(20000);
+  const [withdrawAmount, setWithdrawAmount] = useState<number>(0);
   const [selectedPercent, setSelectedPercent] = useState<string | null>("50%");
   const [showBankModal, setShowBankModal] = useState(false);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
+  const [lastWithdrawal, setLastWithdrawal] = useState<OwnerWithdrawalResult | null>(null);
 
-  const [refNum, setRefNum] = useState("");
-  const [reqDateTime, setReqDateTime] = useState("");
-  const [estArrival, setEstArrival] = useState("");
-
+  // TODO(backend): no endpoint for listing/saving payout bank accounts exists in the
+  // given contract — this stays a hardcoded local list until one is available.
   const mockBanks = [
     { name: "CIB Bank", accNum: "EG**4821", owner: "Layla Mansour" },
     { name: "QNB Alahli", accNum: "EG**9932", owner: "Layla Mansour" },
     { name: "HSBC Egypt", accNum: "EG**1074", owner: "Layla Mansour" },
   ];
   const [selectedBank, setSelectedBank] = useState(mockBanks[0]);
+
+  console.log("[wallet-debug][owner/wallet/page] render", {
+    view,
+    summary,
+    transactionsCount: transactions.length,
+    isLoading,
+    error,
+  });
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawVal = e.target.value.replace(/,/g, "");
@@ -206,17 +234,17 @@ export default function OwnerWalletPage() {
       setSelectedPercent(null);
       return;
     }
-    
+
     const val = parseInt(rawVal, 10);
     if (isNaN(val)) return;
 
     setWithdrawAmount(val);
-    
+
     // Update active percentage button if it matches
-    const pct25 = Math.round(paid * 0.25);
-    const pct50 = Math.round(paid * 0.50);
-    const pct75 = Math.round(paid * 0.75);
-    const pctAll = paid;
+    const pct25 = Math.round(availableBalance * 0.25);
+    const pct50 = Math.round(availableBalance * 0.50);
+    const pct75 = Math.round(availableBalance * 0.75);
+    const pctAll = availableBalance;
 
     if (val === pct25) setSelectedPercent("25%");
     else if (val === pct50) setSelectedPercent("50%");
@@ -228,54 +256,39 @@ export default function OwnerWalletPage() {
   const handlePercentClick = (pct: string) => {
     setSelectedPercent(pct);
     if (pct === "25%") {
-      setWithdrawAmount(Math.round(paid * 0.25));
+      setWithdrawAmount(Math.round(availableBalance * 0.25));
     } else if (pct === "50%") {
-      setWithdrawAmount(Math.round(paid * 0.50));
+      setWithdrawAmount(Math.round(availableBalance * 0.50));
     } else if (pct === "75%") {
-      setWithdrawAmount(Math.round(paid * 0.75));
+      setWithdrawAmount(Math.round(availableBalance * 0.75));
     } else if (pct === "All") {
-      setWithdrawAmount(paid);
+      setWithdrawAmount(availableBalance);
     }
   };
 
-  const handleWithdrawSubmit = () => {
-    if (withdrawAmount <= 0 || withdrawAmount > paid) return;
+  // TODO(backend/product): the confirmed request body is { amount, bank_name,
+  // account_number_encrypted } — `account_number_encrypted` implies a pre-encrypted
+  // value, but there is no client-side encryption step or a real full-account-number
+  // entry form anywhere in the app. `selectedBank.accNum` (a masked mock string like
+  // "EG**4821") is passed through until a real encryption mechanism / bank-account
+  // capture flow exists.
+  const handleWithdrawSubmit = async () => {
+    if (withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal) return;
 
-    // Generate static transaction details
-    const generatedRef = `PO-${Math.floor(4000 + Math.random() * 9000)}-2026`;
-    const now = new Date();
-    const formattedDateTime = now.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + 
-      `, ${now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}`;
-    
-    const arrivalDate = new Date();
-    arrivalDate.setDate(arrivalDate.getDate() + 2);
-    const formattedArrival = arrivalDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    
-    setRefNum(generatedRef);
-    setReqDateTime(formattedDateTime);
-    setEstArrival(formattedArrival);
-
-    const amt = withdrawAmount;
-    setPaid((prev) => prev - amt);
-    setBalance((prev) => prev - amt);
-    
-    const newTx: Transaction = {
-      id: (transactions.length + 1).toString(),
-      property: `Withdrawal to ${selectedBank.name}`,
-      date: now.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      amount: amt,
-      status: "Pending",
-    };
-    setTransactions((prev) => [newTx, ...prev]);
-
-    setView("success");
+    const result = await submitWithdrawal(withdrawAmount, selectedBank.name, selectedBank.accNum);
+    if (result) {
+      setLastWithdrawal(result);
+      setView("success");
+    }
   };
 
   const handleDownloadReceipt = () => {
-    alert(`Receipt downloaded successfully! Reference: ${refNum}`);
+    if (!lastWithdrawal) return;
+    alert(`Receipt downloaded successfully! Reference: ${lastWithdrawal.id}`);
   };
 
   const handleDone = () => {
+    setLastWithdrawal(null);
     setView("dashboard");
   };
 
@@ -306,10 +319,10 @@ export default function OwnerWalletPage() {
             <div className="bg-[#1B2A4E] rounded-2xl px-8 py-6 mb-6 text-left relative overflow-hidden">
               <p className="text-white/60 text-xs font-semibold tracking-wider mb-2">Available to withdraw</p>
               <p className="text-[#C5A35D] text-3xl font-extrabold mb-2">
-                <span className="text-xl font-bold mr-1">EGP</span> {paid.toLocaleString()}
+                <span className="text-xl font-bold mr-1">EGP</span> {availableBalance.toLocaleString()}
               </p>
               <p className="text-white/40 text-xs">
-                EGP {PENDING_AMT.toLocaleString()} still pending (clears 48h after check-in)
+                EGP {pendingAmount.toLocaleString()} still pending (clears 48h after check-in)
               </p>
             </div>
 
@@ -385,17 +398,21 @@ export default function OwnerWalletPage() {
               </p>
             </div>
 
+            {withdrawalError && (
+              <p className="text-xs font-semibold text-red-500 mb-3 text-left">{withdrawalError}</p>
+            )}
+
             {/* Final action button */}
             <button
               onClick={handleWithdrawSubmit}
-              disabled={withdrawAmount <= 0 || withdrawAmount > paid}
+              disabled={withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal}
               className={`w-full text-sm font-bold px-6 py-4 rounded-xl transition-all ${
-                withdrawAmount <= 0 || withdrawAmount > paid
+                withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal
                   ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                   : "bg-[#1B2A41] text-white hover:bg-[#243652] active:scale-[0.99] shadow-md cursor-pointer"
               }`}
             >
-              Withdraw EGP {withdrawAmount.toLocaleString()}
+              {isSubmittingWithdrawal ? "Processing…" : `Withdraw EGP ${withdrawAmount.toLocaleString()}`}
             </button>
           </div>
         </div>
@@ -484,7 +501,7 @@ export default function OwnerWalletPage() {
               </div>
               <h2 className="text-[#1B2A41] text-2xl font-bold">Withdrawal requested</h2>
               <p className="text-[#5E6470] text-sm mt-2 max-w-md">
-                EGP {withdrawAmount.toLocaleString()} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
+                EGP {(lastWithdrawal?.amount ?? withdrawAmount).toLocaleString()} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
               </p>
             </div>
 
@@ -492,23 +509,36 @@ export default function OwnerWalletPage() {
             <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 w-full text-left animate-in fade-in slide-in-from-bottom-6 duration-400">
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">Amount</span>
-                <span className="text-[#1B2A41] text-sm font-bold">EGP {withdrawAmount.toLocaleString()}</span>
+                <span className="text-[#1B2A41] text-sm font-bold">EGP {(lastWithdrawal?.amount ?? withdrawAmount).toLocaleString()}</span>
               </div>
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">To</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{selectedBank.name} · {selectedBank.accNum}</span>
+                {/* bankName is real (echoed back by POST /wallets/me/withdrawals); the account
+                    number is still the client-side mock value — the backend only ever returns
+                    an encrypted `accountNumberEncrypted`, not a display-safe masked number. */}
+                <span className="text-[#1B2A41] text-sm font-bold">{lastWithdrawal?.bankName ?? selectedBank.name} · {selectedBank.accNum}</span>
               </div>
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">Reference</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{refNum}</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{lastWithdrawal?.id ?? "—"}</span>
               </div>
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">Requested</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{reqDateTime}</span>
+                <span className="text-[#1B2A41] text-sm font-bold">
+                  {lastWithdrawal ? formatRequestedAt(lastWithdrawal.createdAt) : "—"}
+                </span>
               </div>
               <div className="flex justify-between items-center py-3.5">
+                {/* TODO(backend): POST /wallets/me/withdrawals has no ETA/expected-arrival
+                    field — `processedAt` is null until an admin processes the request, so
+                    there is nothing to compute a real arrival date from. Showing the
+                    current status instead of fabricating a date. */}
                 <span className="text-[#9AA1AC] text-sm font-semibold">Est. arrival</span>
-                <span className="text-[#059669] text-sm font-bold">{estArrival}</span>
+                <span className="text-[#059669] text-sm font-bold">
+                  {lastWithdrawal?.processedAt
+                    ? formatRequestedAt(lastWithdrawal.processedAt)
+                    : lastWithdrawal?.status ?? "—"}
+                </span>
               </div>
 
               {/* Muted yellow warning inside card */}
@@ -722,61 +752,75 @@ export default function OwnerWalletPage() {
             <PeriodTabs active={period} onChange={setPeriod} />
           </div>
 
-          {/* Balance */}
-          <div className="mb-5">
-            <BalanceCard balance={balance} />
-          </div>
-
-          {/* Stats */}
-          <div className="mb-5">
-            <StatsRow paid={paid} />
-          </div>
-
-          {/* Recent transactions container card */}
-          <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 shadow-sm mb-4">
-            <div className="flex flex-col">
-              {transactions.map((tx) => (
-                <TransactionRow 
-                  key={tx.id} 
-                  tx={tx} 
-                  onClick={() => {
-                    setSelectedTxId(tx.id);
-                    setView("txDetail");
-                  }} 
-                />
-              ))}
+          {isLoading ? (
+            <div className="flex justify-center py-20">
+              <Loader size="lg" />
             </div>
-          </div>
+          ) : error ? (
+            <ErrorState message={error} onRetry={refetch} />
+          ) : summary ? (
+            <>
+              {/* Balance */}
+              <div className="mb-5">
+                <BalanceCard balance={availableBalance} />
+              </div>
 
-          {/* View Full History link */}
-          <div className="flex justify-center mb-6">
-            <button className="text-[#C5A572] hover:text-[#B49667] text-sm font-semibold transition-colors flex items-center gap-1 cursor-pointer">
-              View Full History
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
+              {/* Stats */}
+              <div className="mb-5">
+                <StatsRow paid={availableBalance} pending={pendingAmount} />
+              </div>
 
-          {/* Payout notice */}
-          <div className="mb-4">
-            <PayoutNotice />
-          </div>
+              {/* Recent transactions container card */}
+              <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 shadow-sm mb-4">
+                {transactions.length === 0 ? (
+                  <p className="text-[#9AA1AC] text-sm py-6 text-center">No activity yet.</p>
+                ) : (
+                  <div className="flex flex-col">
+                    {transactions.map((tx) => (
+                      <TransactionRow
+                        key={tx.id}
+                        tx={tx}
+                        onClick={() => {
+                          setSelectedTxId(tx.id);
+                          setView("txDetail");
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
 
-          {/* Violations */}
-          <div className="mb-6">
-            <ViolationsCard />
-          </div>
+              {/* View Full History link */}
+              <div className="flex justify-center mb-6">
+                <button className="text-[#C5A572] hover:text-[#B49667] text-sm font-semibold transition-colors flex items-center gap-1 cursor-pointer">
+                  View Full History
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
 
-          {/* Withdraw button */}
-          <button 
-            onClick={() => {
-              setWithdrawAmount(20000);
-              setSelectedPercent("50%");
-              setView("withdraw");
-            }}
-            className="w-full bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-4 rounded-xl hover:bg-[#B49667] transition-colors"
-          >
-            Withdraw to Bank
-          </button>
+              {/* Payout notice */}
+              <div className="mb-4">
+                <PayoutNotice />
+              </div>
+
+              {/* Violations */}
+              <div className="mb-6">
+                <ViolationsCard />
+              </div>
+
+              {/* Withdraw button */}
+              <button
+                onClick={() => {
+                  setWithdrawAmount(Math.round(availableBalance * 0.5));
+                  setSelectedPercent("50%");
+                  setView("withdraw");
+                }}
+                className="w-full bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-4 rounded-xl hover:bg-[#B49667] transition-colors"
+              >
+                Withdraw to Bank
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

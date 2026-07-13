@@ -30,22 +30,33 @@ export function useBrokerWallet(): UseBrokerWalletReturn {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([
+    Promise.allSettled([
       getBrokerWalletSummary(),
       getRecentCommissions(RECENT_COMMISSIONS_LIMIT),
-    ])
-      .then(([summaryData, recentCommissions]) => {
-        if (cancelled) return;
-        setSummary(summaryData);
-        setCommissions(recentCommissions);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load wallet data.");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+    ]).then(([summaryResult, commissionsResult]) => {
+      if (cancelled) return;
+
+      console.log("[wallet-debug][useBrokerWallet] settled results", {
+        summaryResult,
+        commissionsResult,
       });
+
+      if (summaryResult.status === "fulfilled") {
+        setSummary(summaryResult.value);
+      }
+      if (commissionsResult.status === "fulfilled") {
+        setCommissions(commissionsResult.value);
+      }
+
+      // Only surface a blocking error if the summary itself failed — a commissions-list
+      // failure alone shouldn't hide balance data that did load successfully.
+      if (summaryResult.status === "rejected") {
+        const reason = summaryResult.reason;
+        setError(reason instanceof Error ? reason.message : "Failed to load wallet data.");
+      }
+
+      setIsLoading(false);
+    });
 
     return () => {
       cancelled = true;

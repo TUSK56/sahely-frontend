@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Wallet,
@@ -21,11 +20,9 @@ import MembershipBanner from "@/src/app/renter/profile/components/MembershipBann
 import SettingsListCard from "@/src/app/renter/profile/components/SettingsListCard";
 import OwnerProfileHeaderCard from "./components/OwnerProfileHeaderCard";
 import HostBioCard from "./components/HostBioCard";
-import { useOwnerProfile } from "@/src/features/hooks/useOwnerProfile";
-import { useWallet } from "@/src/features/hooks/useWallet";
+import { useProfile } from "@/src/features/hooks/useProfile";
+import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
 import { formatCurrency } from "@/src/lib/utils";
-import { ReferralCodeBar } from "@/src/app/broker/portfolio/components/ReferralCodeBar";
-import { logoutUser } from "@/src/lib/api/auth";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 const HOST_BIO =
@@ -36,29 +33,8 @@ const MOCK_RATING_LABEL = "★ 4.9";
 
 export default function OwnerProfilePage() {
   const router = useRouter();
-  const { profile, isLoading, error, refetch, deleteAccount, isDeletingAccount } = useOwnerProfile();
-  const { summary: walletSummary } = useWallet();
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const handleLogout = async () => {
-    try {
-      await logoutUser();
-    } finally {
-      router.push("/login");
-    }
-  };
-
-  const handleDeleteAccountConfirm = async () => {
-    setDeleteError(null);
-    const success = await deleteAccount();
-    if (success) {
-      await logoutUser();
-      router.push("/login");
-    } else {
-      setDeleteError("Failed to delete account. Please try again.");
-    }
-  };
+  const { profile, isLoading, error, refetch } = useProfile();
+  const { summary: walletSummary } = useOwnerWallet();
 
   const settingsItems = [
     {
@@ -98,7 +74,7 @@ export default function OwnerProfilePage() {
     {
       Icon: Lock,
       label: "Change Password",
-      onClick: () => router.push("/reset-access"),
+      onClick: () => router.push("/owner/profile/ChangePassword"),
     },
     {
       Icon: Globe,
@@ -139,11 +115,7 @@ export default function OwnerProfilePage() {
                 onEditProfile={() => router.push("/owner/profile/editbio")}
               />
 
-              <HostBioCard bio={profile.aboutYou || HOST_BIO} handle={`@${profile.email.split("@")[0]}`} />
-
-              <div className="rounded-2xl border-2 border-dashed border-[#C5A572]/40 p-5 bg-white shadow-sm">
-                <ReferralCodeBar codeClassName="text-[#C5A572]" />
-              </div>
+              <HostBioCard bio={HOST_BIO} handle={`@${profile.email.split("@")[0]}`} />
 
               <MembershipBanner
                 tier="Manage Dashboard"
@@ -157,7 +129,7 @@ export default function OwnerProfilePage() {
                 tier="AL MAWSEM Season Pass"
                 extraInfo="Share Explorer · 33 · Gold status when you complete 2 more stays"
                 icon={Zap}
-                bgColor="bg-[#2D2D2D]"
+                bgColor="bg-[#2D2D2D] "
                 iconBg="rounded-xl"
                 iconBgColor="bg-[#0D9488]"
                 iconColor="text-white"
@@ -167,61 +139,19 @@ export default function OwnerProfilePage() {
 
               <SettingsListCard items={settingsItems} />
 
-              <div className="w-full flex flex-col items-center gap-4 pt-2 pb-6">
-                <button
-                  onClick={handleLogout}
-                  className="inline-flex items-center justify-center gap-2 border border-[#DC2626]/60 text-[#DC2626] font-semibold text-sm px-32 py-2.5 rounded-xl hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  Log Out
-                </button>
-
-                <button
-                  onClick={() => setIsDeleteModalOpen(true)}
-                  className="text-xs text-red-500 hover:text-red-600 transition-colors font-medium underline cursor-pointer"
-                >
-                  Delete Account
-                </button>
-              </div>
+             <div className="w-full flex justify-center pt-2">
+  <button
+    className="inline-flex items-center justify-center gap-2
+     border border-[#DC2626]/60 text-[#DC2626] font-semibold text-sm px-32 py-2.5 rounded-xl hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
+  >
+    <LogOut className="w-4 h-4" />
+    Log Out
+  </button>
+</div>
             </div>
           )}
         </div>
       </main>
-
-      {/* Delete Account Confirmation Modal */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#EDEBE6]">
-            <h3 className="text-lg font-bold text-[#1B2A41] mb-2">Delete Account</h3>
-            <p className="text-sm text-[#5E6470] mb-6 leading-relaxed">
-              Are you sure you want to delete your account? This action is permanent and will schedule your account for deletion.
-              You will lose access to all your properties, bookings, and wallet balance.
-            </p>
-            {deleteError && (
-              <p className="text-xs text-red-500 mb-4">{deleteError}</p>
-            )}
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setDeleteError(null);
-                }}
-                disabled={isDeletingAccount}
-                className="px-4 py-2 text-sm font-semibold text-[#5E6470] hover:bg-gray-50 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteAccountConfirm}
-                disabled={isDeletingAccount}
-                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {isDeletingAccount ? "Deleting..." : "Delete Account"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

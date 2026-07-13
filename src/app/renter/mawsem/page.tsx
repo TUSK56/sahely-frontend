@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Star,
   Copy,
@@ -10,21 +10,17 @@ import {
   ArrowRight,
   Home,
   Building,
-  ShieldCheck,
-  FileText,
-  Users,
-  ClipboardCheck,
-  MessageSquare,
-  Bell,
-  ArrowUp,
   RefreshCcw,
   Award,
   Clock,
   Waves,
 } from "lucide-react";
-import { FaInstagram } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
 import { useReferral } from "@/src/features/hooks/useReferral";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemSeason } from "@/src/features/hooks/useMawsemSeason";
+import { useMawsemPerks } from "@/src/features/hooks/useMawsemPerks";
 
 type Level = {
   id: number;
@@ -38,22 +34,10 @@ type Level = {
   starBg: string;
   isCurrent?: boolean;
   isTop?: boolean;
-  perks: string[];
   reward: string;
 };
 
-type EarnItem = {
-  icon: React.ReactNode;
-  iconColor: string;
-  iconBg: string;
-  title: string;
-  desc: string;
-  reward: string;
-  rewardColor: string;
-  highlight?: boolean;
-};
-
-const levels: Level[] = [
+const staticLevels: Level[] = [
   {
     id: 1,
     icon: <User className="w-5 h-5" />,
@@ -64,7 +48,6 @@ const levels: Level[] = [
     stars: 0,
     starColor: "text-[#1B2A41]",
     starBg: "bg-[#1B2A41]/10",
-    perks: ["Standard booking access", "Full dashboard access"],
     reward: "Welcome to Al Mawsem",
   },
   {
@@ -77,10 +60,6 @@ const levels: Level[] = [
     stars: 15,
     starColor: "text-[#1B2A41]",
     starBg: "bg-[#1B2A41]/10",
-    perks: [
-      "Late checkout (subject to availability)",
-      "Early check-in (subject to availability)",
-    ],
     reward: "Flexible Check-in / Check-out",
   },
   {
@@ -94,11 +73,6 @@ const levels: Level[] = [
     starColor: "text-[#C9A04A]",
     starBg: "bg-white/10",
     isCurrent: true,
-    perks: [
-      "15% off concierge services",
-      "Priority customer support",
-      "Everything from Shore Explorer",
-    ],
     reward: "Concierge Discount Unlocked",
   },
   {
@@ -111,11 +85,6 @@ const levels: Level[] = [
     stars: 80,
     starColor: "text-[#1B2A41]",
     starBg: "bg-[#1B2A41]/10",
-    perks: [
-      "Welcome basket on arrival",
-      "200 EGP stay credit",
-      "Everything from Wave Rider",
-    ],
     reward: "200 EGP Credit + Welcome Basket",
   },
   {
@@ -128,11 +97,6 @@ const levels: Level[] = [
     stars: 140,
     starColor: "text-[#1B2A41]",
     starBg: "bg-[#1B2A41]/10",
-    perks: [
-      "Free professional cleaning",
-      "Early access to new listings (48h)",
-      "Everything from Coastal Regular",
-    ],
     reward: "Free Airport Pickup — Cairo to compound",
   },
   {
@@ -145,11 +109,6 @@ const levels: Level[] = [
     stars: 220,
     starColor: "text-[#1B2A41]",
     starBg: "bg-[#1B2A41]/10",
-    perks: [
-      "Free concierge service",
-      "3 free cancellation tokens",
-      "Everything from Sand VIP",
-    ],
     reward: "Free Concierge Season Pass",
   },
   {
@@ -163,106 +122,7 @@ const levels: Level[] = [
     starColor: "text-[#C9A04A]",
     starBg: "bg-white/10",
     isTop: true,
-    perks: [
-      "Free weekend stay",
-      "Invite to season closing party",
-      "Everything from Elite Coaster",
-    ],
     reward: "Free Weekend Stay + VIP Party Invite",
-  },
-];
-
-const earnItems: EarnItem[] = [
-  {
-    icon: <ShieldCheck className="w-5 h-5" />,
-    iconColor: "text-white",
-    iconBg: "bg-[#22C55E]",
-    title: "Verify your identity",
-    desc: "One-time · ID + live selfie",
-    reward: "+5 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <FileText className="w-5 h-5" />,
-    iconColor: "text-[#3B82F6]",
-    iconBg: "bg-[#DBEAFE]",
-    title: "Complete first booking",
-    desc: "One-time · must check in",
-    reward: "+10 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <Users className="w-5 h-5" />,
-    iconColor: "text-[#D97706]",
-    iconBg: "bg-[#FEF0DC]",
-    title: "Refer a friend who stays",
-    desc: "Per friend · must complete a stay",
-    reward: "+15 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <ClipboardCheck className="w-5 h-5" />,
-    iconColor: "text-[#0D9488]",
-    iconBg: "bg-[#CCFBF1]",
-    title: "Complete arrival checklist",
-    desc: "Per stay",
-    reward: "+5 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <Star className="w-5 h-5" />,
-    iconColor: "text-[#D4A017]",
-    iconBg: "bg-[#FEF3C7]",
-    title: "Review with text + photo",
-    desc: "Per stay · both required",
-    reward: "+5 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <FaInstagram className="w-5 h-5" />,
-    iconColor: "text-[#EC4899]",
-    iconBg: "bg-[#FCE7F3]",
-    title: "Share on IG Stories @sahelyeg",
-    desc: "Per stay · keep up 24h+",
-    reward: "+5 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <Bell className="w-5 h-5" />,
-    iconColor: "text-[#3B82F6]",
-    iconBg: "bg-[#DBEAFE]",
-    title: "Book a concierge service",
-    desc: "Per service",
-    reward: "+3 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <ArrowUp className="w-5 h-5" />,
-    iconColor: "text-[#6B7280]",
-    iconBg: "bg-[#F3F4F6]",
-    title: "Stay 3+ nights or book off-peak",
-    desc: "Bonus per stay (each)",
-    reward: "+5 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <RefreshCcw className="w-5 h-5" />,
-    iconColor: "text-[#EA580C]",
-    iconBg: "bg-[#FFEDD5]",
-    title: "Come back · 2nd / 3rd+ booking",
-    desc: "Loyalty bonus",
-    reward: "+10-15 ★",
-    rewardColor: "text-[#C9A04A]",
-  },
-  {
-    icon: <Building className="w-5 h-5" />,
-    iconColor: "text-[#C9A04A]",
-    iconBg: "bg-white/10",
-    title: "Refer an owner who lists",
-    desc: "HUGE · ONE-TIME",
-    reward: "+50 ★",
-    rewardColor: "text-[#C9A04A]",
-    highlight: true,
   },
 ];
 
@@ -270,12 +130,69 @@ export default function AlMawsemPage() {
   const [copied, setCopied] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
   const { referral, isLoading: isReferralLoading, error: referralError, refetch: refetchReferral } = useReferral();
-  const currentStars = 47;
-  const nextLevelStars = 80;
-  const progressPct = Math.min(
-    100,
-    Math.round((currentStars / nextLevelStars) * 100)
+  const { levels: apiLevels } = useMawsemLevels();
+  const {
+    profile,
+    isLoading: isProfileLoading,
+    error: profileError,
+  } = useMawsemProfile();
+  const {
+    season,
+    isLoading: isSeasonLoading,
+    error: seasonError,
+  } = useMawsemSeason();
+  const {
+    perks,
+    isLoading: isPerksLoading,
+    error: perksError,
+  } = useMawsemPerks();
+
+  const levels: Level[] = useMemo(() => {
+    const merged = !apiLevels.length
+      ? staticLevels
+      : staticLevels.map((lvl) => {
+          const apiLevel = apiLevels.find((l) => l.level === lvl.id);
+          if (!apiLevel) return lvl;
+          return {
+            ...lvl,
+            id: apiLevel.level,
+            name: apiLevel.name,
+            stars: apiLevel.threshold,
+          };
+        });
+
+    if (!profile) return merged;
+    return merged.map((lvl) => ({ ...lvl, isCurrent: lvl.id === profile.level }));
+  }, [apiLevels, profile]);
+
+  const currentLevelName = useMemo(
+    () => levels.find((lvl) => lvl.id === profile?.level)?.name,
+    [levels, profile]
   );
+  const nextLevelName = useMemo(
+    () => levels.find((lvl) => lvl.id === (profile?.level ?? 0) + 1)?.name,
+    [levels, profile]
+  );
+
+  const currentStars = profile?.stars ?? 0;
+  const nextLevelStars = profile?.next_threshold ?? 0;
+  const progressPct = nextLevelStars
+    ? Math.min(100, Math.round((currentStars / nextLevelStars) * 100))
+    : 0;
+  const profileStatusText = isProfileLoading ? "…" : profileError;
+
+  // Only `message` is a confirmed field on the season response — display it
+  // verbatim rather than inventing labels for a shape the backend hasn't sent.
+  const seasonStatusText = isSeasonLoading
+    ? "…"
+    : seasonError
+    ? seasonError
+    : season?.message ?? "";
+
+  // GET /mawsem/perks only returns the caller's current-level perks, so it
+  // only applies when the level open in the modal matches that level.
+  const isCurrentLevelPerks =
+    !!selectedLevel && !!perks && selectedLevel.id === perks.level;
 
   const handleCopy = () => {
     if (!referral?.referral_code) return;
@@ -305,12 +222,12 @@ export default function AlMawsemPage() {
                 AL MAWSEM
               </div>
               <p className="text-white/60 text-[14px] font-medium tracking-wide">
-                Season 2026 • Battle Pass
+                {seasonStatusText}
               </p>
             </div>
             <div className="flex items-center gap-3 text-right">
               <div className="text-[2.5rem] font-bold text-[#C9A04A] leading-none">
-                {currentStars}
+                {profileStatusText ?? currentStars}
               </div>
               <div className="text-left">
                 <div className="text-[14px] font-semibold text-white/90">
@@ -330,18 +247,21 @@ export default function AlMawsemPage() {
               </div>
               <div className="flex-1">
                 <div className="text-[10px] tracking-[0.1em] uppercase text-white/50 mb-1 font-semibold">
-                  LEVEL 3 OF 7
+                  {profileStatusText ?? `LEVEL ${profile?.level} OF 7`}
                 </div>
                 <div className="text-2xl font-bold text-white mb-3">
-                  Wave Rider
+                  {profileStatusText ?? currentLevelName}
                 </div>
               </div>
             </div>
 
             <div className="flex-1 max-w-md">
               <div className="flex items-center justify-between text-[13px] text-white/70 mb-2 font-medium">
-                <span>33 ★ to Coastal Regular</span>
-                <span>{nextLevelStars} ★</span>
+                <span>
+                  {profileStatusText ??
+                    `${profile?.stars_to_next} ★ to ${nextLevelName}`}
+                </span>
+                <span>{profileStatusText ?? `${nextLevelStars} ★`}</span>
               </div>
               <div className="w-full h-2 rounded-full bg-[#1A2A42] overflow-hidden">
                 <div
@@ -351,7 +271,7 @@ export default function AlMawsemPage() {
               </div>
               <div className="flex gap-3 mt-4 justify-end">
                 <div className="flex items-center gap-1.5 text-[10px] bg-[#1A2A42] border border-white/5 rounded-full px-3 py-1.5 text-white/70 font-medium">
-                  <Clock className="w-3 h-3 text-[#C9A04A]" /> Ends in 87 days
+                  <Clock className="w-3 h-3 text-[#C9A04A]" /> {seasonStatusText}
                 </div>
                 <div className="flex items-center gap-1.5 text-[10px] bg-[#1A2A42] border border-white/5 rounded-full px-3 py-1.5 text-white/70 font-medium">
                   <RefreshCcw className="w-3 h-3 text-[#C9A04A]" /> Resets each
@@ -362,116 +282,60 @@ export default function AlMawsemPage() {
           </div>
         </div>
 
-        {/* Two-column: Levels + Earn */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-          {/* The 7 Levels */}
-          <div>
-            <div className="mb-5 space-y-2">
-              <h3 className="text-[20px] text-[#1B2A41] font-bold">The 7 Levels</h3>
-              <p className="text-[14px] text-[#5E6470]">
-                tap a level for perks
-              </p>
-            </div>
-            <div className="space-y-3">
-              {levels.map((lvl) => (
-               <div
-                  key={lvl.id}
-                  onClick={() => setSelectedLevel(lvl)}
-                  className={`flex items-center justify-between rounded-[24px] p-5 border cursor-pointer transition-all duration-300 ${
-                    lvl.isCurrent || lvl.isTop
-                      ? "bg-[#1B2A41] text-white border-transparent shadow-md"
-                      : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
-                      lvl.isCurrent || lvl.isTop ? "bg-white/5" : lvl.iconBg
-                      }`}
-                    >
-                      <span className={lvl.iconColor}>{lvl.icon}</span>
-                    </div>
-                    <div>
-                      <div className="text-[15px] font-bold flex items-center gap-2 leading-tight">
-                        {lvl.id} - {lvl.name}
-                        {lvl.isCurrent && (
-                          <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className={`text-[11.5px] mt-1 ${
-                          lvl.isCurrent || lvl.isTop
-                            ? "text-white/60"
-                            : "text-[#5E6470]"
-                        }`}
-                      >
-                        {lvl.desc}
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className={`text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 ${lvl.starColor} ${lvl.starBg}`}
-                  >
-                    {lvl.stars} ★
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* The 7 Levels */}
+        <div className="max-w-2xl">
+          <div className="mb-5 space-y-2">
+            <h3 className="text-[20px] text-[#1B2A41] font-bold">The 7 Levels</h3>
+            <p className="text-[14px] text-[#5E6470]">
+              tap a level for perks
+            </p>
           </div>
-
-          {/* How to Earn Stars */}
-          <div>
-            <div className="mb-5 space-y-2">
-              <h3 className="text-[20px] text-[#1B2A41] font-bold">
-                How to Earn Stars
-              </h3>
-              <p className="text-[14px] text-[#5E6470]">
-                Do more, climb faster. Stars reset every season.
-              </p>
-            </div>
-            <div className="space-y-3">
-              {earnItems.map((item, i) => (
-                <div
-                  key={i}
-                  className={`flex items-center justify-between rounded-[24px] p-5 border transition-all duration-300 ${
-                    item.highlight
-                      ? "bg-[#1B2A41] text-white border-transparent shadow-md"
-                      : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
-                        item.highlight ? "bg-white/5" : item.iconBg
-                      }`}
-                    >
-                      <span className={item.iconColor}>{item.icon}</span>
-                    </div>
-                    <div>
-                      <div className="text-[15px] font-bold leading-tight">
-                        {item.title}
-                      </div>
-                      <div
-                        className={`text-[11.5px] mt-1 ${
-                          item.highlight ? "text-white/60" : "text-[#5E6470]"
-                        }`}
-                      >
-                        {item.desc}
-                      </div>
-                    </div>
-                  </div>
+          <div className="space-y-3">
+            {levels.map((lvl) => (
+             <div
+                key={lvl.id}
+                onClick={() => setSelectedLevel(lvl)}
+                className={`flex items-center justify-between rounded-[24px] p-5 border cursor-pointer transition-all duration-300 ${
+                  lvl.isCurrent || lvl.isTop
+                    ? "bg-[#1B2A41] text-white border-transparent shadow-md"
+                    : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
+                }`}
+              >
+                <div className="flex items-center gap-4">
                   <div
-                    className={`text-[11px] font-bold shrink-0 ${
-                      item.highlight ? "text-[#C9A04A]" : item.rewardColor
+                    className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
+                    lvl.isCurrent || lvl.isTop ? "bg-white/5" : lvl.iconBg
                     }`}
                   >
-                    {item.reward}
+                    <span className={lvl.iconColor}>{lvl.icon}</span>
+                  </div>
+                  <div>
+                    <div className="text-[15px] font-bold flex items-center gap-2 leading-tight">
+                      {lvl.id} - {lvl.name}
+                      {lvl.isCurrent && (
+                        <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
+                          YOU
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={`text-[11.5px] mt-1 ${
+                        lvl.isCurrent || lvl.isTop
+                          ? "text-white/60"
+                          : "text-[#5E6470]"
+                      }`}
+                    >
+                      {lvl.desc}
+                    </div>
                   </div>
                 </div>
-              ))}
-            </div>
+                <div
+                  className={`text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 ${lvl.starColor} ${lvl.starBg}`}
+                >
+                  {lvl.stars} ★
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -631,16 +495,30 @@ export default function AlMawsemPage() {
               Season Perks
             </h4>
             <div className="space-y-2.5 mb-5">
-              {selectedLevel.perks.map((perk, i) => (
-                <div key={i} className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded-full bg-[#C9A04A]/15 flex items-center justify-center shrink-0 mt-0.5">
-                    <Check className="w-3 h-3 text-[#C9A04A]" />
+              {isPerksLoading ? (
+                <p className="text-[12.5px] text-[#1B2A41]/60 font-medium">
+                  Loading perks…
+                </p>
+              ) : perksError ? (
+                <p className="text-[12.5px] text-red-500 font-medium">
+                  {perksError}
+                </p>
+              ) : !isCurrentLevelPerks || perks!.perks.length === 0 ? (
+                <p className="text-[12.5px] text-[#1B2A41]/60 font-medium">
+                  No perks available for this level.
+                </p>
+              ) : (
+                perks!.perks.map((perk, i) => (
+                  <div key={i} className="flex items-start gap-2.5">
+                    <div className="w-5 h-5 rounded-full bg-[#C9A04A]/15 flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="w-3 h-3 text-[#C9A04A]" />
+                    </div>
+                    <p className="text-[12.5px] text-[#1B2A41] font-medium leading-relaxed">
+                      {perk}
+                    </p>
                   </div>
-                  <p className="text-[12.5px] text-[#1B2A41] font-medium leading-relaxed">
-                    {perk}
-                  </p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
             {/* Reward */}

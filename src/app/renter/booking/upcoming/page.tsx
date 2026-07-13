@@ -72,7 +72,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
     setTokenSuccessMessage(null);
     try {
       const response = await useMawsemToken({ booking_id: booking.id });
-      if (response.status === "success") {
+      if (response.success) {
         setTokenApplied(true);
         setTokenSuccessMessage(response.message || "MAWSEM Token applied successfully! Free cancellation unlocked.");
       } else {

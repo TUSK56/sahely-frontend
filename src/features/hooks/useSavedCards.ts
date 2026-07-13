@@ -1,0 +1,76 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getSavedCards, saveCardToken } from "@/src/lib/api/payment";
+import { ApiError, clearAuthToken } from "@/src/lib/api/client";
+import type { SavedCard, SaveCardTokenPayload } from "@/src/types/payment";
+
+interface UseSavedCardsReturn {
+  cards: SavedCard[];
+  isLoading: boolean;
+  error: string | null;
+  refetch: () => void;
+  saveCard: (payload: SaveCardTokenPayload) => Promise<SavedCard | null>;
+  isSaving: boolean;
+  saveError: string | null;
+}
+
+export function useSavedCards(): UseSavedCardsReturn {
+  const router = useRouter();
+  const [cards, setCards] = useState<SavedCard[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getSavedCards()
+      .then((data) => {
+        if (cancelled) return;
+        setCards(data);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          clearAuthToken();
+          router.push("/login");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Failed to load saved cards.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadToken, router]);
+
+  const refetch = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
+  }, []);
+
+  const saveCard = useCallback(async (payload: SaveCardTokenPayload) => {
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      const card = await saveCardToken(payload);
+      setCards((prev) => [card, ...prev]);
+      return card;
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save card.");
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  }, []);
+
+  return { cards, isLoading, error, refetch, saveCard, isSaving, saveError };
+}

@@ -21,6 +21,13 @@ export default function BrokerWalletPage() {
   const { summary, commissions, isLoading, error, refetch } = useBrokerWallet();
   const [period, setPeriod] = useState<BrokerWalletPeriod>("thisMonth");
 
+  console.log("[wallet-debug][broker/wallet/page] render", {
+    summary,
+    commissionsCount: commissions.length,
+    isLoading,
+    error,
+  });
+
   return (
     <ProfileProvider>
       <div className="min-h-screen flex bg-[#F5F0E8]">

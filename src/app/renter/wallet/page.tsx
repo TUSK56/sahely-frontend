@@ -24,6 +24,13 @@ export default function WalletPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  console.log("[wallet-debug][renter/wallet/page] render", {
+    summary,
+    transactionsCount: transactions.length,
+    isLoading,
+    error,
+  });
+
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
       <main className="flex-1 flex flex-col min-w-0">

@@ -1,17 +1,16 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { formatShortDate } from "@/src/lib/utils";
-import type { BrokerCommissionTransaction, CommissionStatus } from "@/src/types/broker";
+import type { BrokerCommissionTransaction } from "@/src/types/broker";
 
-const STATUS_LABEL: Record<CommissionStatus, string> = {
-  paid: "Paid",
-  pending: "Pending",
-};
-
-const STATUS_STYLES: Record<CommissionStatus, string> = {
-  paid: "bg-[#DCFCE7] text-[#166534]",
-  pending: "bg-[#FCEFD8] text-[#B8935A]",
-};
+// `status` is whatever the backend returns, including null — this only picks a badge
+// color and never invents a text label (the raw value is rendered as-is below).
+function statusStyle(status: string | null): string {
+  const normalized = status?.toLowerCase();
+  if (normalized === "paid") return "bg-[#DCFCE7] text-[#166534]";
+  if (normalized === "pending") return "bg-[#FCEFD8] text-[#B8935A]";
+  return "bg-[#F3F4F6] text-[#6B7280]";
+}
 
 function CommissionRow({ commission }: { commission: BrokerCommissionTransaction }) {
   return (
@@ -29,11 +28,13 @@ function CommissionRow({ commission }: { commission: BrokerCommissionTransaction
         <span className="text-sm font-bold text-[#1A1A1A]">
           +{commission.amount.toLocaleString()}
         </span>
-        <span
-          className={`text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full ${STATUS_STYLES[commission.status]}`}
-        >
-          {STATUS_LABEL[commission.status]}
-        </span>
+        {commission.status && (
+          <span
+            className={`text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full ${statusStyle(commission.status)}`}
+          >
+            {commission.status}
+          </span>
+        )}
       </div>
     </div>
   );

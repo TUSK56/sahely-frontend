@@ -204,8 +204,8 @@ export interface UseMawsemTokenPayload {
 }
 
 export interface UseMawsemTokenResponse {
-  status: string;
-  message: string;
+  success: boolean;
+  message?: string;
 }
 
 /**
