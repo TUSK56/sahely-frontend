@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
+      {
+        protocol: "https",
+        hostname: "sahely-luxury-uploads.s3.eu-west-1.amazonaws.com",
+      },
     ],
   },
   async rewrites() {

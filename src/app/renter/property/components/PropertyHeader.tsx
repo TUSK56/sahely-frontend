@@ -45,19 +45,21 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
       </div>
 
       {/* Location */}
-      <div className="flex items-center gap-1 text-sm text-[#5E6470]">
-        <MapPin size={13} className="shrink-0 text-[#C5A572]" />
-        {property.location.city}, {property.location.country}
-      </div>
+      {property.location && (
+        <div className="flex items-center gap-1 text-sm text-[#5E6470]">
+          <MapPin size={13} className="shrink-0 text-[#C5A572]" />
+          {property.location.city}, {property.location.country}
+        </div>
+      )}
 
       {/* Rating + reviews + unit info */}
       <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
         <IoStar size={13} color="#C9A04A" />
         <span className="font-semibold text-[#1A1A1A]">
-          {property.rating.toFixed(1)}
+          {(property.rating ?? 0).toFixed(1)}
         </span>
         <span className="text-[#5E6470]">|</span>
-        <span className="text-[#5E6470]">({property.reviewCount} reviews)</span>
+        <span className="text-[#5E6470]">({property.reviewCount ?? 0} reviews)</span>
         {property.unit && (
           <>
             <span className="text-[#5E6470] mx-1">
@@ -72,7 +74,7 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
 
       {/* Amenity badges */}
       <div className="flex flex-wrap gap-2 pt-0.5 ">
-        {property.amenities.map((a) => (
+        {(property.amenities ?? []).map((a) => (
           <AmenityBadge key={a.id} label={a.label} />
         ))}
       </div>

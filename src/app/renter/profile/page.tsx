@@ -50,7 +50,7 @@ export default function ProfilePage() {
       window.location.href = "/renter/profile/notification";
     }},
     { Icon: Lock, label: "Change Password" , onClick: () => {
-      window.location.href = "/renter/profile/ChangePassword";
+      window.location.href = "/reset-access";
     }},
     {
       Icon: Globe,

@@ -152,14 +152,14 @@ export default function PropertyPage() {
           </div>
         )}
 
-        <PropertyDescription description={property.description} />
-        <PropertyHighlights highlights={property.highlights} />
-        <HouseRules rules={property.houseRules} />
-        <PropertyMap location={property.location} />
+        <PropertyDescription description={property.description ?? ""} />
+        <PropertyHighlights highlights={property.highlights ?? []} />
+        <HouseRules rules={property.houseRules ?? []} />
+        {property.location && <PropertyMap location={property.location} />}
         <ReviewsList
-          reviews={property.reviews}
-          totalReviews={property.reviewCount}
-          rating={property.rating}
+          reviews={property.reviews ?? []}
+          totalReviews={property.reviewCount ?? 0}
+          rating={property.rating ?? 0}
           isLoading={false}
           onLoadMore={() => {}}
         />

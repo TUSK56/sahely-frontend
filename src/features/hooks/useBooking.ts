@@ -8,6 +8,7 @@ import {
 import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
 
 interface UseBookingOptions {
+  propertyId: string;
   pricePerNight: number;
   serviceFee: number;
 }
@@ -35,6 +36,7 @@ interface UseBookingReturn {
 }
 
 export function useBooking({
+  propertyId,
   pricePerNight,
   serviceFee,
 }: UseBookingOptions): UseBookingReturn {
@@ -77,7 +79,7 @@ export function useBooking({
     async function fetchCalculation() {
       try {
         const response = await calculateBookingPrice({
-          property_id: "dummy-id", // will be overwritten by target property if API needs it
+          property_id: propertyId,
           check_in: checkIn!.toISOString().split("T")[0]!,
           check_out: checkOut!.toISOString().split("T")[0]!,
           number_of_guests: guests,
@@ -116,7 +118,7 @@ export function useBooking({
     return () => {
       active = false;
     };
-  }, [checkIn, checkOut, guests, nights, pricePerNight, serviceFee]);
+  }, [checkIn, checkOut, guests, nights, pricePerNight, serviceFee, propertyId]);
 
   async function handleBook(propertyId: string) {
     if (!checkIn || !checkOut) {

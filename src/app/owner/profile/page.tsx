@@ -98,7 +98,7 @@ export default function OwnerProfilePage() {
     {
       Icon: Lock,
       label: "Change Password",
-      onClick: () => router.push("/owner/profile/ChangePassword"),
+      onClick: () => router.push("/reset-access"),
     },
     {
       Icon: Globe,

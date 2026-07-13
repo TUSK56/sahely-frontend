@@ -17,7 +17,9 @@ import {
 import Link from "next/link";
 
 import { searchProperties } from "@/src/app/renter/propertyService";
-import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem } from "@/src/lib/wishlistStore";
+import type { WishlistItem } from "@/src/lib/wishlistStore";
+import { getWishlistMembership, isPropertyInAnyWishlist } from "@/src/lib/api/wishlistMembership";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 
 const defaultImage = "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
 
@@ -70,31 +72,21 @@ function mapApiPropertyToWishlistItem(p: any): WishlistItem {
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const refreshMembership = () => setWishlisted(isPropertyInAnyWishlist(property.id));
 
   useEffect(() => {
-    setWishlisted(isInWishlist(property.id));
-    const handleUpdate = () => {
-      setWishlisted(isInWishlist(property.id));
-    };
-    window.addEventListener("wishlist-updated", handleUpdate);
-    return () => window.removeEventListener("wishlist-updated", handleUpdate);
+    getWishlistMembership().then(refreshMembership).catch(() => {});
+    const handleUpdate = () => refreshMembership();
+    window.addEventListener("wishlist-membership-updated", handleUpdate);
+    return () => window.removeEventListener("wishlist-membership-updated", handleUpdate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [property.id]);
 
-  const handleWishlistClick = async (e: React.MouseEvent) => {
+  const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      if (wishlisted) {
-        await removeFromWishlist(property.id);
-      } else {
-        await addToWishlist(property);
-        router.push("/renter/wishlist");
-      }
-    } finally {
-      setIsSaving(false);
-    }
+    setPickerOpen(true);
   };
 
   return (
@@ -115,8 +107,7 @@ function PropertyCard({ property }: { property: WishlistItem }) {
         )}
         <button
           onClick={handleWishlistClick}
-          disabled={isSaving}
-          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer"
         >
           <Heart
             className={`w-4 h-4 transition-colors ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-gray-400"}`}
@@ -152,6 +143,15 @@ function PropertyCard({ property }: { property: WishlistItem }) {
           </div>
         </div>
       </div>
+
+      {pickerOpen && (
+        <WishlistPickerPopup
+          propertyId={property.id}
+          propertyTitle={property.title}
+          onClose={() => setPickerOpen(false)}
+          onChanged={refreshMembership}
+        />
+      )}
     </div>
   );
 }

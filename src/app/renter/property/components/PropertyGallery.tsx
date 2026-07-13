@@ -17,13 +17,19 @@ export function PropertyGallery({ title, imageUrl }: PropertyGalleryProps) {
     <div className="relative w-full overflow-hidden rounded-2xl bg-gray-100 bg-[#F5F0E8]">
       {/* Main image */}
       <div className="relative h-[50vh] w-full">
-        <Image
-          src={imageUrl}
-          alt={title}
-          fill
-          priority
-          className="object-cover"
-        />
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt={title}
+            fill
+            priority
+            className="object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gray-200 text-gray-400 text-sm">
+            No image available
+          </div>
+        )}
       </div>
 
       {/* Top actions */}

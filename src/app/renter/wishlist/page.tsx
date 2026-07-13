@@ -65,30 +65,65 @@ const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572"
   </svg>
 );
 
+// Maps the real backend property shape to WishlistItem.
+// nightlyRate is a string like "3500.00" -- that's the real per-night price.
+// There's no location/images/amenities field from this endpoint, so we
+// build location from city+governorate and fall back to a placeholder image.
 function mapBackendPropertyToWishlistItem(p: any, wishlistName: string): WishlistItem {
+  const price = p.nightlyRate
+    ? parseFloat(p.nightlyRate)
+    : p.basePricePerNight
+    ? p.basePricePerNight / 100
+    : 12000;
+
+  const rating = p.averageRating ? parseFloat(p.averageRating) : 0;
+
+  const locationParts = [p.city, p.governorate].filter(Boolean);
+  const location =
+    locationParts.length > 0
+      ? locationParts.join(", ")
+      : p.country || "North Coast, Egypt";
+
   return {
     id: p.id,
-    title: p.title || p.property_name || "Luxury Stay",
-    location: p.location?.address || p.location || "North Coast, Egypt",
-    price: p.pricePerNight || p.price || 12000,
-    rating: p.rating || 4.8,
-    image: p.images?.[0] || p.property_image || "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    beds: p.bedrooms || p.beds || 3,
-    baths: p.bathrooms || p.baths || 2,
-    pool: p.pool ?? p.amenities?.some((a: any) => a.label?.toLowerCase().includes("pool") || a.toString().toLowerCase().includes("pool")) ?? true,
-    badge: p.badge || undefined,
-    availability: p.availability || undefined,
-    availabilityStatus: p.availabilityStatus || "normal",
-    comment: p.comment || undefined,
+    title: p.title || "Luxury Stay",
+    location,
+    price,
+    rating,
+    image:
+      p.images?.[0] ||
+      p.coverImage ||
+      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    beds: p.bedrooms ?? 3,
+    baths: p.bathrooms ?? 2,
+    pool: p.pool ?? true,
+    badge: p.isFeatured ? "FEATURED" : undefined,
+    availability: undefined,
+    availabilityStatus: "normal",
+    comment: undefined,
     category: wishlistName,
   };
+}
+
+function getShortLabel(title?: string): string {
+  if (!title) return "";
+  return title.split(" ")[0];
+}
+
+// Turns a wishlist name into a URL-friendly slug.
+function slugify(str: string): string {
+  return str
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-");
 }
 
 export default function WishlistPage() {
   const router = useRouter();
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
-  // Wishlist Backend States
   const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
   const [loadingWishlists, setLoadingWishlists] = useState(true);
   const [wishlistsError, setWishlistsError] = useState<string | null>(null);
@@ -99,11 +134,9 @@ export default function WishlistPage() {
   const [loadingProperties, setLoadingProperties] = useState(false);
   const [propertiesError, setPropertiesError] = useState<string | null>(null);
 
-  // Card Selection & Compare State
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Interactive Chat State
   const [chatOpen, setChatOpen] = useState(false);
   const [newMessageText, setNewMessageText] = useState("");
   const [messages, setMessages] = useState([
@@ -111,30 +144,44 @@ export default function WishlistPage() {
       sender: "Nour",
       initials: "NR",
       color: "bg-emerald-500",
-      text: "Agreed — and Lagoon sleeps one more. Worth the extra?"
+      text: "Agreed and this one sleeps one more. Worth the extra?"
     },
     {
       sender: "Omar",
       initials: "OM",
       color: "bg-amber-500",
-      text: "Azure has the better pool but Lagoon is closer to the water."
+      text: "This one has the better pool but the other is closer to the water."
     }
   ]);
 
   const [compareOpen, setCompareOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
-  // Comparison Backend States
   const [comparedProperties, setComparedProperties] = useState<WishlistItem[]>([]);
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
 
-  // Create Wishlist States
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newWishlistName, setNewWishlistName] = useState("");
   const [isCreatingWishlist, setIsCreatingWishlist] = useState(false);
   const [createWishlistError, setCreateWishlistError] = useState<string | null>(null);
+
+  const chatPropA = wishlistProperties[0];
+  const chatPropB = wishlistProperties[1];
+  const hasChatPair = Boolean(chatPropA && chatPropB);
+
+  // Real collection link — uses the current origin so it works in any environment
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://sahely.app";
+  const shareUrl = activeWishlistId
+    ? `${origin}/renter/wishlist/${activeWishlistId}`
+    : `${origin}/renter/wishlist`;
+
+  // Invite link — directs friends to sign up and view this wishlist
+  const inviteUrl = activeWishlistId
+    ? `${origin}/signup?invite=wishlist&ref=${activeWishlistId}`
+    : `${origin}/signup`;
 
   const handleToggleSelect = (id: string | number) => {
     setSelectedIds((prev) => {
@@ -160,26 +207,24 @@ export default function WishlistPage() {
     setCompareError(null);
     setCompareOpen(true);
     try {
-const response = await compareWishlistProperties(
-  activeWishlistId,
-  Array.from(selectedIds) as string[]
-);
-if (response.success && response.data?.properties) {
-  const mapped = response.data.properties.map((p: any) =>
-    mapBackendPropertyToWishlistItem(p, activeWishlistName)
-  );
-  setComparedProperties(mapped);
-} else {
-  throw new Error("Failed to fetch comparison data.");
-}
+      const response = await compareWishlistProperties(
+        activeWishlistId,
+        Array.from(selectedIds) as string[]
+      );
+      if (response.success && response.data?.properties) {
+        const mapped = response.data.properties.map((p: any) =>
+          mapBackendPropertyToWishlistItem(p, activeWishlistName)
+        );
+        setComparedProperties(mapped);
+      } else {
+        throw new Error("Failed to fetch comparison data.");
+      }
     } catch (err) {
       setCompareError(err instanceof Error ? err.message : "Failed to compare properties.");
     } finally {
       setLoadingCompare(false);
     }
   };
-
-  const shareUrl = "https://sahely.app/c/beach-trip-2026";
 
   const handleCopyLink = async () => {
     try {
@@ -191,19 +236,65 @@ if (response.success && response.data?.properties) {
     }
   };
 
+  // Opens the OS-level share sheet (works on mobile browsers and some
+  // desktop browsers). Falls back to copying the link if unsupported.
+  const handleNativeShare = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: activeWishlistName,
+          text: `Check out my "${activeWishlistName}" collection on Sahely`,
+          url: shareUrl,
+        });
+      } catch {
+        // user cancelled the share sheet or it failed - ignore silently
+      }
+    } else {
+      handleCopyLink();
+    }
+  };
+
+  // Copy the invite link to clipboard
+  const handleCopyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      // clipboard failed silently
+    }
+  };
+
+  // Share invite link via native share or copy
+  const handleInvite = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Join me on Sahely!",
+          text: `I'm planning a trip on Sahely — join my "${activeWishlistName}" wishlist and help pick the best spots!`,
+          url: inviteUrl,
+        });
+      } catch {
+        handleCopyInvite();
+      }
+    } else {
+      handleCopyInvite();
+    }
+  };
+
   const [newCommentText, setNewCommentText] = useState("");
   const [compareComments, setCompareComments] = useState([
     {
       sender: "Omar",
       initials: "OM",
       color: "bg-amber-500",
-      text: "Azure's free beach access seals it for me."
+      text: "Free beach access seals it for me."
     },
     {
       sender: "Nour",
       initials: "NR",
       color: "bg-emerald-500",
-      text: "True, but Lagoon is cheaper / night 😊"
+      text: "True, but the other one is cheaper per night"
     }
   ]);
 
@@ -328,11 +419,10 @@ if (response.success && response.data?.properties) {
         }
       `}</style>
 
-      
       <Sidebar />
 
       <main className="flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
-        
+
         <div className="flex-1 flex flex-col overflow-hidden h-full">
           <Navbar bgColor="bg-[#F4EBE1]" />
 
@@ -375,17 +465,17 @@ if (response.success && response.data?.properties) {
                 <div className="space-y-4 mb-8">
                   <div className="space-y-2">
                     <h1 className="serif-title text-[38px] font-semibold text-[#1B2A41] leading-tight transition-all duration-300">
-                      {chatOpen ? "Beach Trip 2026" : "Your Curated Wishlist"}
+                      {chatOpen ? (activeWishlistName || "Your Collection") : "Your Curated Wishlist"}
                     </h1>
                     <p className="text-[#5E6470] text-[14px]">
-                      {chatOpen 
-                        ? "Curated collection for: You, Omar, Nour, and Sara" 
+                      {chatOpen
+                        ? `${wishlistProperties.length} ${wishlistProperties.length === 1 ? "place" : "places"} saved in this collection`
                         : "Manage your saved Mediterranean retreats and seasonal collections."}
                     </p>
                   </div>
-              
+
               <div className="flex items-center gap-3 pt-1">
-                <button 
+                <button
                   onClick={() => setChatOpen(!chatOpen)}
                   className={`flex items-center gap-2 px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
                     chatOpen
@@ -396,14 +486,14 @@ if (response.success && response.data?.properties) {
                   <MessageSquare className="w-4 h-4 shrink-0" />
                   Chat
                 </button>
-                <button 
+                <button
                   onClick={() => setShareOpen(true)}
                   className="flex items-center gap-2 px-5 py-2 bg-white border border-[#1B2A41] text-[#1B2A41] rounded-full text-[13px] font-semibold hover:bg-gray-50 transition-colors shadow-sm cursor-pointer"
                 >
                   <Share2 className="w-4 h-4 text-[#1B2A41]" />
                   Share Collection
                 </button>
-                <button 
+                <button
                   onClick={handleCompareClick}
                   className={`px-5 py-2 rounded-full text-[13px] font-semibold border transition-all duration-300 shadow-sm cursor-pointer ${
                     selectedIds.size >= 2
@@ -413,7 +503,7 @@ if (response.success && response.data?.properties) {
                 >
                   Compare {selectedIds.size > 0 && `(${selectedIds.size})`}
                 </button>
-                <button 
+                <button
                   onClick={() => setCreateModalOpen(true)}
                   className="flex items-center gap-2 px-5 py-2 bg-white border border-[#C5A572] text-[#C5A572] rounded-full text-[13px] font-semibold hover:bg-amber-50/40 transition-colors shadow-sm cursor-pointer"
                 >
@@ -424,123 +514,94 @@ if (response.success && response.data?.properties) {
             </div>
 
             {chatOpen ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
-                
-                <div className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group">
-                  <div className="relative h-[190px] overflow-hidden shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80"
-                      alt="Azure Beach Villa"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
-                    
-                    <span className="absolute bottom-3 left-3 bg-[#3B82F6] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
-                      SELECTED
-                    </span>
-
-                    <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
-                      <Star className="w-3 h-3 fill-white text-white" />
-                      <span>4.8 (456)</span>
-                    </div>
-
-                    <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
-                      <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
-                    </button>
+              wishlistProperties.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-24 text-center animate-fade-in">
+                  <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
+                    <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
                   </div>
-
-                  <div className="p-5 flex-1 flex flex-col">
-                    <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
-                      Azure Beach Villa
-                    </h3>
-                    
-                    <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
-                        <span className="truncate">North Coast, Egypt</span>
-                      </div>
-                      <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                        EGP 15,300 <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        Private Infinity Pool
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        Sleeps up to 6
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        ~EGP 1,700 vs Lagoon
-                      </p>
-                    </div>
-
-                    <button className="w-full border border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50 text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer">
-                      View Details
-                    </button>
-                  </div>
+                  <h3 className="text-lg font-bold text-[#1B2A41] mb-1">Nothing saved here yet</h3>
+                  <p className="text-sm text-[#5E6470] max-w-sm">
+                    Add places to "{activeWishlistName}" to start chatting about them.
+                  </p>
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
+                  {wishlistProperties.slice(0, 2).map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group"
+                    >
+                      <div className="relative h-[190px] overflow-hidden shrink-0">
+                        <img
+                          src={item.image}
+                          alt={item.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
-                <div className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group">
-                  <div className="relative h-[190px] overflow-hidden shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"
-                      alt="Lagoon Retreat"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
+                        <span className="absolute bottom-3 left-3 bg-[#3B82F6] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
+                          SELECTED
+                        </span>
 
-                    <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
-                      <Star className="w-3 h-3 fill-white text-white" />
-                      <span>4.9 (826)</span>
-                    </div>
+                        <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                          <Star className="w-3 h-3 fill-white text-white" />
+                          <span>{item.rating.toFixed(1)}</span>
+                        </div>
 
-                    <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
-                      <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
-                    </button>
-                  </div>
-
-                  <div className="p-5 flex-1 flex flex-col">
-                    <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
-                      Lagoon Retreat
-                    </h3>
-                    
-                    <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
-                        <span className="truncate">North Coast, Egypt</span>
+                        <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
+                          <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
+                        </button>
                       </div>
-                      <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                        EGP 17,000 <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+
+                      <div className="p-5 flex-1 flex flex-col">
+                        <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
+                          {item.title}
+                        </h3>
+
+                        <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
+                            <span className="truncate">{item.location}</span>
+                          </div>
+                          <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
+                            EGP {item.price.toLocaleString()} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                          </div>
+                        </div>
+
+                        <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
+                          <p className="flex items-center gap-2">
+                            <span className="text-[#C5A572] font-extrabold text-sm">.</span>
+                            {item.beds} Bedrooms{item.baths ? ` . ${item.baths} Baths` : ""}
+                          </p>
+                          {item.pool && (
+                            <p className="flex items-center gap-2">
+                              <span className="text-[#C5A572] font-extrabold text-sm">.</span>
+                              Private Pool
+                            </p>
+                          )}
+                          <p className="flex items-center gap-2">
+                            <span className="text-[#C5A572] font-extrabold text-sm">.</span>
+                            {item.availabilityStatus === "anytime" || !item.availability
+                              ? "Available Anytime"
+                              : item.availability}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => router.push(`/renter/property/${item.id}`)}
+                          className={
+                            idx === 0
+                              ? "w-full border border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50 text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer"
+                              : "w-full bg-[#C5A572] hover:bg-[#b59562] text-[#1B2A41] text-[11px] font-extrabold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer"
+                          }
+                        >
+                          View Details
+                        </button>
                       </div>
                     </div>
-
-                    <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        3 Minute Walk to Beach
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        Sleeps 8 (Large Groups)
-                      </p>
-                      <p className="flex items-center gap-2">
-                        <span className="text-[#C5A572] font-extrabold text-sm">•</span>
-                        Crystal Lagoon Access
-                      </p>
-                    </div>
-
-                    <button className="w-full bg-[#C5A572] hover:bg-[#b59562] text-[#1B2A41] text-[11px] font-extrabold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer">
-                      View Details
-                    </button>
-                  </div>
+                  ))}
                 </div>
-
-              </div>
+              )
             ) : (
               <>
                 <div className="mb-8">
@@ -607,7 +668,7 @@ if (response.success && response.data?.properties) {
                     {filteredItems.map((item) => {
                       const commentData = parseComment(item.comment);
                       const isRemoving = removingId === item.id;
-                      
+
                       return (
                         <div
                           key={item.id}
@@ -621,7 +682,7 @@ if (response.success && response.data?.properties) {
                               alt={item.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
-                            
+
                             <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
                             {item.badge && (
@@ -635,7 +696,6 @@ if (response.success && response.data?.properties) {
                               <span>{item.rating.toFixed(1)}</span>
                             </div>
 
-                            {/* Checkbox selector */}
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -743,7 +803,7 @@ if (response.success && response.data?.properties) {
                                   <span className="font-bold text-[#1B2A41]">
                                     {commentData.name}
                                   </span>
-                                  : &quot;{commentData.text}&quot;
+                                  : "{commentData.text}"
                                 </div>
                               </div>
                             )}
@@ -752,7 +812,7 @@ if (response.success && response.data?.properties) {
                       );
                     })}
                   </div>
-            )}
+                )}
               </>
             )}
               </>
@@ -761,15 +821,14 @@ if (response.success && response.data?.properties) {
           </div>
         </div>
 
-       
-          <div 
+          <div
             className={`w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
               chatOpen ? "mr-0 opacity-100" : "-mr-[400px] opacity-0 pointer-events-none"
             }`}
           >
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <button 
+                <button
                   onClick={() => setChatOpen(false)}
                   className="p-1 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
                 >
@@ -777,70 +836,78 @@ if (response.success && response.data?.properties) {
                 </button>
                 <div className="space-y-0.5">
                   <h3 className="text-[14px] font-extrabold text-[#1B2A41] leading-none">
-                    Beach Trip 2026
+                    {activeWishlistName || "Your Collection"}
                   </h3>
                   <p className="text-[11px] text-[#5E6470] font-medium">
-                    You, Omar, Nour, Sara
+                    {wishlistProperties.length} {wishlistProperties.length === 1 ? "place" : "places"} - You, Omar, Nour, Sara
                   </p>
                 </div>
               </div>
 
               <div className="flex -space-x-2 overflow-hidden shrink-0">
-                <img 
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
-                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&q=80" 
-                  alt="Omar" 
+                <img
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                  src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&q=80"
+                  alt="Omar"
                 />
-                <img 
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
-                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&q=80" 
-                  alt="Nour" 
+                <img
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&q=80"
+                  alt="Nour"
                 />
-                <img 
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover" 
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&q=80" 
-                  alt="Sara" 
+                <img
+                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&q=80"
+                  alt="Sara"
                 />
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              
-              <div className="flex items-center justify-between gap-2 py-2 shrink-0">
-                <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
-                  <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1613977257363-707ba9348227?w=100&q=80"
-                      alt="Azure"
-                      className="w-full h-full object-cover"
-                    />
+
+              {hasChatPair && (
+                <div className="flex items-center justify-between gap-2 py-2 shrink-0">
+                  <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
+                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                      <img
+                        src={chatPropA.image}
+                        alt={chatPropA.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">
+                        {getShortLabel(chatPropA.title)}
+                      </div>
+                      <div className="text-[10px] text-[#5E6470] font-semibold">
+                        <span className="text-[#C5A572] mr-0.5">*</span>
+                        {chatPropA.rating.toFixed(1)} - {chatPropA.price.toLocaleString()}
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">Azure</div>
-                    <div className="text-[10px] text-[#5E6470] font-semibold">
-                      <span className="text-[#C5A572] mr-0.5">★</span>4.8 - 4,500
+
+                  <span className="text-gray-400 font-medium text-[10px] uppercase px-1 shrink-0">vs</span>
+
+                  <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
+                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                      <img
+                        src={chatPropB.image}
+                        alt={chatPropB.title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">
+                        {getShortLabel(chatPropB.title)}
+                      </div>
+                      <div className="text-[10px] text-[#5E6470] font-semibold">
+                        <span className="text-[#C5A572] mr-0.5">*</span>
+                        {chatPropB.rating.toFixed(1)} - {chatPropB.price.toLocaleString()}
+                      </div>
                     </div>
                   </div>
                 </div>
-
-                <span className="text-gray-400 font-medium text-[10px] uppercase px-1 shrink-0">vs</span>
-
-                <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
-                  <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-                    <img
-                      src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&q=80"
-                      alt="Lagoon"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">Lagoon</div>
-                    <div className="text-[10px] text-[#5E6470] font-semibold">
-                      <span className="text-[#C5A572] mr-0.5">★</span>4.9 - 6,200
-                    </div>
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div className="space-y-4">
                 {messages.map((msg, index) => (
@@ -865,23 +932,34 @@ if (response.success && response.data?.properties) {
                   <Sparkles className="w-3.5 h-3.5 text-[#C5A572]" />
                   Sahely AI
                 </div>
-                
+
                 <div className="bg-[#FAF7F2] border border-[#C5A572]/20 rounded-2xl p-4 text-[11.5px] text-[#5E6470] space-y-2.5">
                   <span className="inline-block bg-[#C5A572]/15 text-[#1B2A41] text-[9px] font-extrabold px-2.5 py-1 rounded uppercase tracking-wider">
                     Quick Compare
                   </span>
-                  
-                  <div className="space-y-1.5 leading-relaxed text-[#5E6470]">
-                    <p>
-                      <span className="font-bold text-[#1B2A41]">Lagoon:</span> +0.1 ★, sleeps 8, 3 min to beach.
+
+                  {hasChatPair ? (
+                    <div className="space-y-1.5 leading-relaxed text-[#5E6470]">
+                      <p>
+                        <span className="font-bold text-[#1B2A41]">{getShortLabel(chatPropB.title)}:</span>{" "}
+                        {chatPropB.rating.toFixed(1)} star, {chatPropB.beds} beds{chatPropB.pool ? ", private pool" : ""}.
+                      </p>
+                      <p>
+                        <span className="font-bold text-[#1B2A41]">{getShortLabel(chatPropA.title)}:</span>{" "}
+                        {chatPropA.rating.toFixed(1)} star, EGP {chatPropA.price.toLocaleString()}/night.
+                      </p>
+                      <p className="font-bold text-[#1B2A41] pt-1">
+                        Better value:{" "}
+                        <span className="text-[#C5A572]">
+                          {chatPropA.price <= chatPropB.price ? getShortLabel(chatPropA.title) : getShortLabel(chatPropB.title)}
+                        </span>
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[#5E6470]">
+                      Add at least 2 places to this wishlist to see a quick comparison here.
                     </p>
-                    <p>
-                      <span className="font-bold text-[#1B2A41]">Azure:</span> private pool, -EGP 1,700/night.
-                    </p>
-                    <p className="font-bold text-[#1B2A41] pt-1">
-                      For a beach-first group, <span className="text-[#C5A572]">Lagoon wins.</span>
-                    </p>
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -889,16 +967,19 @@ if (response.success && response.data?.properties) {
                 <p className="text-[10px] font-bold text-gray-400 mb-2.5 uppercase tracking-wider">
                   Add from collection
                 </p>
-                <div className="flex items-center gap-2">
-                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
-                    <img src="https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=80&q=80" alt="Villa 3" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
-                    <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=80&q=80" alt="Villa 4" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0">
-                    <img src="https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=80&q=80" alt="Villa 5" className="w-full h-full object-cover" />
-                  </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {wishlistProperties.length === 0 ? (
+                    <span className="text-[11px] text-[#9CA3AF]">No places in this collection yet.</span>
+                  ) : (
+                    wishlistProperties.slice(0, 6).map((item) => (
+                      <div
+                        key={item.id}
+                        className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                      >
+                        <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -913,7 +994,7 @@ if (response.success && response.data?.properties) {
                   onChange={(e) => setNewMessageText(e.target.value)}
                   className="flex-1 bg-transparent border-none outline-none text-xs text-gray-700 placeholder-gray-400 py-2.5"
                 />
-                <button 
+                <button
                   type="submit"
                   className="w-8 h-8 rounded-full bg-[#1B2A41] hover:bg-[#243652] text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                 >
@@ -948,10 +1029,10 @@ if (response.success && response.data?.properties) {
 </div>
                 <div>
                   <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight">
-                    Beach Trip 2026
+                    {activeWishlistName || "Your Collection"}
                   </h3>
                   <p className="text-[#5E6470] text-[11px] font-semibold mt-0.5">
-                    5 places • shareable link
+                    {wishlistProperties.length} {wishlistProperties.length === 1 ? "place" : "places"} - shareable link
                   </p>
                 </div>
               </div>
@@ -1024,7 +1105,7 @@ if (response.success && response.data?.properties) {
 
               <div className="flex flex-col items-center gap-1.5">
                 <button
-                  onClick={handleCopyLink}
+                  onClick={handleNativeShare}
                   className="w-12 h-12 rounded-full bg-[#F0F2F5] hover:bg-[#E4E6EB] flex items-center justify-center transition-colors cursor-pointer shadow-sm shrink-0"
                 >
                   <MoreHorizontal className="w-[20px] h-[20px] text-[#5E6470]" />
@@ -1037,10 +1118,13 @@ if (response.success && response.data?.properties) {
 
             <div className="flex items-center justify-between bg-[#FFF9EC] border border-[#FFF3D6]/35 rounded-[18px] pl-4 pr-3 py-2.5 mb-5.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.6)]">
               <span className="text-[#1B2A41] text-[11px] font-bold">
-                Invite friends to add & vote on places
+                {copiedInvite ? "Invite link copied!" : "Invite friends to add & vote on places"}
               </span>
-              <button className="bg-[#C5A572] hover:bg-[#B39362] text-white text-[11px] font-extrabold px-3.5 py-1.5 rounded-full transition-colors cursor-pointer shadow-sm">
-                Invite
+              <button
+                onClick={handleInvite}
+                className="bg-[#C5A572] hover:bg-[#B39362] text-white text-[11px] font-extrabold px-3.5 py-1.5 rounded-full transition-colors cursor-pointer shadow-sm"
+              >
+                {copiedInvite ? "Copied!" : "Invite"}
               </button>
             </div>
 
@@ -1064,7 +1148,6 @@ if (response.success && response.data?.properties) {
         />
       )}
 
-      {/* Create Wishlist Modal */}
       {createModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center animate-fade-in"

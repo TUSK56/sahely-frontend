@@ -55,11 +55,12 @@ export async function updateProperty(
 
 export async function addPropertyImage(
   propertyId: string,
-  imageUrl: string
+  imageUrl: string,
+  isCover: boolean = false
 ): Promise<void> {
   await apiFetch(`/properties/${propertyId}/images`, {
     method: "POST",
-    body: JSON.stringify({ image_url: imageUrl }),
+    body: JSON.stringify({ image_url: imageUrl, is_cover: isCover }),
   });
 }
 

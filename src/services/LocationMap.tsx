@@ -178,7 +178,7 @@ export default function LocationMap({
 
       {loading && (
         <div className="absolute top-2 right-2 bg-white/90 text-[10px] font-semibold px-2.5 py-1 rounded-full z-[1000] text-[#5E6470]">
-          جاري البحث...
+         serching...
         </div>
       )}
 

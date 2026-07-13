@@ -25,8 +25,9 @@ export function BookingCard({ property }: BookingCardProps) {
     setGuests,
     handleBook,
   } = useBooking({
-    pricePerNight: property.pricePerNight,
-    serviceFee: property.serviceFee,
+    propertyId: property.id,
+    pricePerNight: property.pricePerNight ?? 0,
+    serviceFee: property.serviceFee ?? 0,
   });
 
   const router = useRouter();
@@ -84,7 +85,7 @@ export function BookingCard({ property }: BookingCardProps) {
       {/* Price */}
       <div className="flex items-baseline gap-1.5">
         <span className="text-xl font-bold text-gray-900">
-          {formatCurrency(property.pricePerNight, property.currency)}
+          {formatCurrency(property.pricePerNight ?? 0, property.currency ?? "EGP")}
         </span>
         <span className="text-sm text-gray-500">/ night</span>
       </div>
@@ -165,17 +166,17 @@ export function BookingCard({ property }: BookingCardProps) {
                   <button
                     aria-label="Increase guests"
                     onClick={() =>
-                      setGuests(Math.min(property.maxGuests, guests + 1))
+                      setGuests(Math.min(property.maxGuests ?? 10, guests + 1))
                     }
                     className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
-                    disabled={guests >= property.maxGuests}
+                    disabled={guests >= (property.maxGuests ?? 10)}
                   >
                     <Plus size={13} />
                   </button>
                 </div>
               </div>
               <p className="mt-1 text-xs text-gray-400">
-                Max {property.maxGuests} guests
+                Max {property.maxGuests ?? 10} guests
               </p>
               <button
                 onClick={() => setGuestOpen(false)}
@@ -217,31 +218,31 @@ export function BookingCard({ property }: BookingCardProps) {
         <div className="space-y-2 rounded-xl bg-gray-50 p-3 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>
-              {formatCurrency(priceBreakdown.pricePerNight, property.currency)}{" "}
+              {formatCurrency(priceBreakdown.pricePerNight, property.currency ?? "EGP")}{" "}
               × {priceBreakdown.nights} night
               {priceBreakdown.nights > 1 ? "s" : ""}
             </span>
             <span>
-              {formatCurrency(priceBreakdown.subtotal, property.currency)}
+              {formatCurrency(priceBreakdown.subtotal, property.currency ?? "EGP")}
             </span>
           </div>
 
           <div className="flex justify-between text-gray-600">
             <span>Cleaning fee</span>
             <span>
-              {formatCurrency(priceBreakdown.serviceFee, property.currency)}
+              {formatCurrency(priceBreakdown.serviceFee, property.currency ?? "EGP")}
             </span>
           </div>
           <div className="flex justify-between text-gray-600">
             <span>VAT 14%</span>
             <span>
-              {formatCurrency(priceBreakdown.vat, property.currency)}
+              {formatCurrency(priceBreakdown.vat, property.currency ?? "EGP")}
             </span>
           </div>
           <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-gray-900">
             <span>Total</span>
             <span>
-              {formatCurrency(priceBreakdown.total, property.currency)}
+              {formatCurrency(priceBreakdown.total, property.currency ?? "EGP")}
             </span>
           </div>
         </div>

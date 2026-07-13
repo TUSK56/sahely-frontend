@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CalendarDays,
   ChevronLeft,
+  Trash2,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
@@ -71,7 +72,8 @@ const filters = [
   { key: "draft", label: "Draft" },
 ] as const;
 
-function ListingCard({ listing, onOpen }: { listing: OwnerListing; onOpen: (id: string) => void }) {
+function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
+  const router = useRouter();
   const badge = statusBadge[listing.status];
 
   return (
@@ -126,14 +128,13 @@ function ListingCard({ listing, onOpen }: { listing: OwnerListing; onOpen: (id: 
           {listing.status === "active" && (
             <>
               <button className="text-[#C5A572] hover:underline">Insights</button>
-              <button className="text-[#1A1A1A] hover:underline">Edit</button>
-              <button className="text-[#D64545] hover:underline">SOS</button>
+              <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
+              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support"); }} className="text-[#D64545] hover:underline">SOS</button>
             </>
           )}
           {listing.status === "draft" && (
             <>
               <button className="text-[#C5A572] hover:underline">Continue setup</button>
-              <button className="text-[#D64545] hover:underline">Delete</button>
             </>
           )}
           {listing.status === "pending_review" && (
@@ -141,10 +142,16 @@ function ListingCard({ listing, onOpen }: { listing: OwnerListing; onOpen: (id: 
           )}
           {listing.status === "paused" && (
             <>
-              <button className="text-[#C5A572] hover:underline">Resume renting</button>
-              <button className="text-[#1A1A1A] hover:underline">Edit</button>
+              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support"); }} className="text-[#C5A572] hover:underline">Resume renting</button>
+              <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
             </>
           )}
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(listing.id); }}
+            className="text-[#D64545] hover:underline flex items-center gap-1"
+          >
+            <Trash2 className="w-3 h-3" /> Delete
+          </button>
         </div>
       </div>
     </div>
@@ -171,8 +178,25 @@ function AddPropertyCard({ onClick }: { onClick: () => void }) {
 export default function OwnerPropertiesPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const { properties, isLoading, error } = useOwnerProperties();
+  const { properties, isLoading, error, removeProperty } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await removeProperty(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "Failed to delete property.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const visibleListings = properties
     .filter((p) => p.status !== "deleted")
@@ -261,6 +285,10 @@ export default function OwnerPropertiesPage() {
                       router.push(`/owner/properties/${id}`);
                     }
                   }}
+                  onDelete={(id) => {
+                    const target = searchedListings.find((l) => l.id === id);
+                    setDeleteTarget({ id, title: target?.title ?? "this property" });
+                  }}
                 />
               ))}
               {filter === "all" && searchQuery.trim() === "" && (
@@ -348,6 +376,45 @@ export default function OwnerPropertiesPage() {
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl mx-4">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
+                <Trash2 className="w-5 h-5 text-[#D64545]" />
+              </div>
+              <h3 className="text-lg font-bold text-[#1B2A41]">Delete Property</h3>
+            </div>
+            <p className="text-sm text-[#5E6470] mb-1">
+              Are you sure you want to delete <strong className="text-[#1A1A1A]">{deleteTarget.title}</strong>?
+            </p>
+            <p className="text-xs text-[#5E6470] mb-5">
+              This action will soft-delete the property. It will be hidden from all listings.
+            </p>
+            {deleteError && (
+              <p className="text-xs text-red-500 mb-3">{deleteError}</p>
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => { setDeleteTarget(null); setDeleteError(null); }}
+                disabled={isDeleting}
+                className="flex-1 border border-gray-200 text-[#1A1A1A] text-sm font-semibold py-3 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={isDeleting}
+                className="flex-1 bg-[#D64545] text-white text-sm font-bold py-3 rounded-xl hover:bg-[#c03b3b] transition-colors disabled:opacity-50"
+              >
+                {isDeleting ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

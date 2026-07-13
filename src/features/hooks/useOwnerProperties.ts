@@ -1,6 +1,5 @@
-
 import { useEffect, useState, useCallback } from "react";
-import { getMyProperties } from "@/src/services/ownerPropertyService";
+import { getMyProperties, deleteProperty } from "@/src/services/ownerPropertyService";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
 
 export function useOwnerProperties() {
@@ -25,5 +24,10 @@ export function useOwnerProperties() {
     fetchProperties();
   }, [fetchProperties]);
 
-  return { properties, isLoading, error, refetch: fetchProperties };
+  const removeProperty = useCallback(async (propertyId: string) => {
+    await deleteProperty(propertyId);
+    await fetchProperties();
+  }, [fetchProperties]);
+
+  return { properties, isLoading, error, refetch: fetchProperties, removeProperty };
 }

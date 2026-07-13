@@ -7,7 +7,8 @@ import {
   Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
   BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
 } from "lucide-react";
-import { isInWishlist, addToWishlist, removeFromWishlist, WishlistItem as StoreWishlistItem } from "@/src/lib/wishlistStore";
+import { getWishlistMembership, isPropertyInAnyWishlist } from "@/src/lib/api/wishlistMembership";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 import { searchProperties } from "@/src/app/renter/propertyService";
 import type { Property as BackendProperty } from "@/src/types/property";
 
@@ -51,47 +52,28 @@ function PropertyCard({ property }: { property: Property }) {
   const router = useRouter();
   const [wishlisted, setWishlisted] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const linkId = property.realId ?? property.id;
+
+  const refreshMembership = () => setWishlisted(isPropertyInAnyWishlist(linkId));
 
   useEffect(() => {
-    setWishlisted(isInWishlist(property.id));
-    const handleUpdate = () => {
-      setWishlisted(isInWishlist(property.id));
-    };
-    window.addEventListener("wishlist-updated", handleUpdate);
-    return () => window.removeEventListener("wishlist-updated", handleUpdate);
-  }, [property.id]);
+    getWishlistMembership().then(refreshMembership).catch(() => {});
+    const handleUpdate = () => refreshMembership();
+    window.addEventListener("wishlist-membership-updated", handleUpdate);
+    return () => window.removeEventListener("wishlist-membership-updated", handleUpdate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkId]);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (wishlisted) {
-      removeFromWishlist(property.id);
-    } else {
-      const wishlistItem: StoreWishlistItem = {
-        id: property.id,
-        title: property.title,
-        location: `${property.area}, North Coast`,
-        price: property.price,
-        rating: property.rating,
-        image: property.image,
-        beds: property.beds,
-        baths: property.beds > 1 ? property.beds - 1 : 1,
-        pool: property.badges.some((b) => b.label.toLowerCase().includes("pool")),
-        badge: property.guestFavourite ? "GUEST FAVOURITE" : undefined,
-        availability: property.distTo || "Available Anytime",
-        availabilityStatus: "anytime",
-        comment: "Tokayasser: \"Excellent location and view!\"",
-        category: property.title.includes("White House") ? "Family Reunions" : "Summer '24 Retreats",
-      };
-      addToWishlist(wishlistItem);
-      router.push("/renter/wishlist");
-    }
+    setPickerOpen(true);
   };
-
-  /* Use the real backend ID when available, otherwise fall back to the mock id */
-  const linkId = property.realId ?? property.id;
 
   return (
     <div
+      onClick={() => router.push(`/renter/property/${linkId}`)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -278,6 +260,7 @@ function PropertyCard({ property }: { property: Property }) {
           </div>
           <Link
             href={`/renter/property/${linkId}`}
+            onClick={(e) => e.stopPropagation()}
             style={{
               background: "#1B2A41",
               color: "white",
@@ -297,6 +280,15 @@ function PropertyCard({ property }: { property: Property }) {
           </Link>
         </div>
       </div>
+
+      {pickerOpen && (
+        <WishlistPickerPopup
+          propertyId={linkId}
+          propertyTitle={property.title}
+          onClose={() => setPickerOpen(false)}
+          onChanged={refreshMembership}
+        />
+      )}
     </div>
   );
 }

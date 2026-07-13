@@ -526,7 +526,7 @@ export default function AddNewPropertyPage() {
     setSaveError(null);
     try {
       const publicUrl = await uploadPropertyImage(file, propertyId);
-      await addPropertyImage(propertyId, publicUrl);
+     await addPropertyImage(propertyId, publicUrl, true);
       setCoverPhoto(publicUrl);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "Failed to upload cover photo");
@@ -552,7 +552,7 @@ export default function AddNewPropertyPage() {
     setSaveError(null);
     try {
       const publicUrl = await uploadPropertyImage(file, propertyId);
-      await addPropertyImage(propertyId, publicUrl);
+     await addPropertyImage(propertyId, publicUrl);
       setGalleryPhotos((prev) => {
         const next = [...prev];
         next[index] = publicUrl;
@@ -698,7 +698,7 @@ export default function AddNewPropertyPage() {
                       value={info.title}
                       onChange={(e) => update("title", e.target.value)}
                       placeholder="e.g., Sunset Villa"
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                     />
                   </div>
                   <div>
@@ -706,7 +706,7 @@ export default function AddNewPropertyPage() {
                     <select
                       value={info.type}
                       onChange={(e) => update("type", e.target.value)}
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-[#FAFAF8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] text-[#1A1A1A]"
                     >
                       <option value="">Select type</option>
                       <option value="villa">Villa</option>
@@ -723,7 +723,7 @@ export default function AddNewPropertyPage() {
                     onChange={(e) => update("description", e.target.value)}
                     rows={4}
                     placeholder="Share the unique story of your Mediterranean escape..."
-                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                   />
                 </div>
 
@@ -787,7 +787,7 @@ export default function AddNewPropertyPage() {
                     onChange={(e) => update("specialInstructions", e.target.value)}
                     rows={3}
                     placeholder="e.g., No smoking indoors, quiet hours after 11 PM..."
-                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                   />
                 </div>
 
@@ -799,7 +799,7 @@ export default function AddNewPropertyPage() {
                     value={info.referralCode}
                     onChange={(e) => update("referralCode", e.target.value)}
                     placeholder="e.g. KARIM-4821"
-                    className="w-full max-w-sm text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                    className="w-full max-w-sm text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                   />
                 </div>
               </>
@@ -817,7 +817,7 @@ export default function AddNewPropertyPage() {
                       value={locationInfo.addressSearch}
                       onChange={(e) => updateLocation("addressSearch", e.target.value)}
                       placeholder="Search Marassi, Hacienda, Ras El Hekma..."
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                     />
                   </div>
                 </div>
@@ -841,7 +841,7 @@ export default function AddNewPropertyPage() {
                     <select
                       value={locationInfo.resortArea}
                       onChange={(e) => updateLocation("resortArea", e.target.value)}
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors text-[#5E6470] bg-[#FAFAF8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] text-[#1A1A1A]"
                     >
                       <option value="">Select Resort</option>
                       <option value="marassi">Marassi</option>
@@ -855,7 +855,7 @@ export default function AddNewPropertyPage() {
                       value={locationInfo.unitNumber}
                       onChange={(e) => updateLocation("unitNumber", e.target.value)}
                       placeholder="e.g., V-102"
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                     />
                   </div>
                   <div>
@@ -864,7 +864,7 @@ export default function AddNewPropertyPage() {
                       value={locationInfo.floor}
                       onChange={(e) => updateLocation("floor", e.target.value)}
                       placeholder="e.g., Ground"
-                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8]"
+                      className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                     />
                   </div>
                 </div>

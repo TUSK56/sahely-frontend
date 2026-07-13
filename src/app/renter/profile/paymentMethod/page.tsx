@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import PaymentStepHeader from "./components/PaymentStepHeader";
 import CardPreview from "./components/CardPreview";
-import PaymentCardForm from "./components/PaymentCardForm";
+import PaymobIframe from "./components/PaymobIframe";
 import LinkedCardsList, { LinkedCard } from "./components/LinkedCardsList";
+import { createPaymentIntent } from "./lib/paymentsApi";
 
 const INITIAL_LINKED_CARDS: LinkedCard[] = [
   { id: "1", brand: "Visa Platinum", last4: "8241", accentClass: "bg-[#1B2A41]" },
@@ -13,21 +15,62 @@ const INITIAL_LINKED_CARDS: LinkedCard[] = [
 ];
 
 export default function PaymentMethodPage() {
-  const [cardNumber, setCardNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvv, setCvv] = useState("");
-  const [name, setName] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [linkedCards, setLinkedCards] = useState(INITIAL_LINKED_CARDS);
-  const [isCvvFocused, setIsCvvFocused] = useState(false);
+  // TODO: confirm how booking_id reaches this page (query param, route param, or context)
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("bookingId") ?? "";
 
-  const handleSubmit = () => {
-    setIsSubmitting(true);
-    setTimeout(() => setIsSubmitting(false), 800);
+  const [linkedCards, setLinkedCards] = useState(INITIAL_LINKED_CARDS);
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [isCreatingIntent, setIsCreatingIntent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleStartAddCard = async () => {
+    setError(null);
+    setIsCreatingIntent(true);
+    try {
+      const { client_secret } = await createPaymentIntent({
+        booking_id: bookingId,
+        currency: "EGP",
+        save_card: true,
+      });
+      setClientSecret(client_secret);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setIsCreatingIntent(false);
+    }
+  };
+
+  const handleUseSavedCard = async (savedCardId: string) => {
+    setError(null);
+    setIsCreatingIntent(true);
+    try {
+      const { client_secret } = await createPaymentIntent({
+        booking_id: bookingId,
+        currency: "EGP",
+        save_card: false,
+        saved_card_id: savedCardId,
+      });
+      setClientSecret(client_secret);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setIsCreatingIntent(false);
+    }
   };
 
   const handleRemoveCard = (id: string) => {
     setLinkedCards((cards) => cards.filter((card) => card.id !== id));
+  };
+
+  const handlePaymentSuccess = () => {
+    setClientSecret(null);
+    // TODO: either redirect to a confirmation page, or refresh linkedCards from the backend
+  };
+
+  const handlePaymentError = (message: string) => {
+    setError(message);
+    setClientSecret(null);
   };
 
   return (
@@ -44,32 +87,36 @@ export default function PaymentMethodPage() {
               subtitle="Required to book, refer, or manage properties."
             />
 
-            <CardPreview
-              cardNumber={cardNumber}
-              holderName={name}
-              expiry={expiry}
-              cvv={cvv}
-              isFlipped={isCvvFocused}
-            />
+            {/* Decorative only - Paymob's iframe owns the real card data */}
+            <CardPreview cardNumber="" holderName="" expiry="" cvv="" isFlipped={false} />
 
             <div className="rounded-2xl border border-[#EDEBE6] p-5 sm:p-6">
-              <PaymentCardForm
-                cardNumber={cardNumber}
-                expiry={expiry}
-                cvv={cvv}
-                name={name}
-                onCardNumberChange={setCardNumber}
-                onExpiryChange={setExpiry}
-                onCvvChange={setCvv}
-                onNameChange={setName}
-                onCvvFocus={() => setIsCvvFocused(true)}
-                onCvvBlur={() => setIsCvvFocused(false)}
-                onSubmit={handleSubmit}
-                isSubmitting={isSubmitting}
-              />
+              {error && (
+                <p className="text-sm text-[#DC2626] text-center mb-4">{error}</p>
+              )}
+
+              {!clientSecret ? (
+                <button
+                  onClick={handleStartAddCard}
+                  disabled={isCreatingIntent || !bookingId}
+                  className="w-full py-3 rounded-full bg-[#1B2A41] text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {isCreatingIntent ? "Preparing..." : "Continue to Secure Payment"}
+                </button>
+              ) : (
+                <PaymobIframe
+                  clientSecret={clientSecret}
+                  onSuccess={handlePaymentSuccess}
+                  onError={handlePaymentError}
+                />
+              )}
             </div>
 
-            <LinkedCardsList cards={linkedCards} onRemove={handleRemoveCard} />
+            <LinkedCardsList
+              cards={linkedCards}
+              onRemove={handleRemoveCard}
+              onAddNew={handleStartAddCard}
+            />
           </div>
         </div>
       </main>
