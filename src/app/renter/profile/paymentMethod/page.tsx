@@ -1,85 +1,121 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import PaymentStepHeader from "./components/PaymentStepHeader";
 import CardPreview from "./components/CardPreview";
-import PaymentCardForm from "./components/PaymentCardForm";
+import PaymobIframe from "./components/PaymobIframe";
 import LinkedCardsList from "./components/LinkedCardsList";
+import { createPaymentIntent } from "./lib/paymentsApi";
 import { useSavedCards } from "@/src/features/hooks/useSavedCards";
 
 export default function PaymentMethodPage() {
-  const [cardNumber, setCardNumber] = useState("");
-  const [expiry, setExpiry] = useState("");
-  const [cvv, setCvv] = useState("");
-  const [name, setName] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isCvvFocused, setIsCvvFocused] = useState(false);
-
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("bookingId") ?? undefined;
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [isCreatingIntent, setIsCreatingIntent] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
   const {
-    cards: savedCards,
-    isLoading: isLoadingCards,
+    cards,
+    isLoading,
     error: cardsError,
-    refetch: refetchCards,
+    refetch,
+    removeCard,
+    isRemoving,
+    removeError,
   } = useSavedCards();
-  const [removedCardIds, setRemovedCardIds] = useState<Set<string>>(new Set());
-  const linkedCards = savedCards.filter((card) => !removedCardIds.has(card.id));
 
-  const handleSubmit = () => {
-    setIsSubmitting(true);
-    setTimeout(() => setIsSubmitting(false), 800);
+  const handleStartAddCard = async () => {
+    setPageError(null);
+    setIsCreatingIntent(true);
+
+    try {
+      const { client_secret } = await createPaymentIntent({
+        ...(bookingId ? { booking_id: bookingId } : {}),
+        currency: "EGP",
+        save_card: true,
+      });
+      setClientSecret(client_secret);
+    } catch (error) {
+      setPageError(
+        error instanceof Error
+          ? error.message
+          : "Unable to prepare secure card entry. Please try again."
+      );
+    } finally {
+      setIsCreatingIntent(false);
+    }
   };
 
-  const handleRemoveCard = (id: string) => {
-    setRemovedCardIds((prev) => new Set(prev).add(id));
+  const handlePaymentSuccess = () => {
+    setClientSecret(null);
+    refetch();
   };
+
+  const handlePaymentError = (message: string) => {
+    setPageError(message);
+    setClientSecret(null);
+  };
+
+  const handleRemoveCard = async (cardId: string) => {
+    const removed = await removeCard(cardId);
+    if (!removed) setPageError("Unable to remove this card. Please try again.");
+  };
+
+  const error = pageError ?? removeError;
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1]">
       <main className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-[#F4EBE1]" />
 
-        <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-2 max-w-full w-full mx-auto">
-          <div className="max-w-full mx-auto flex flex-col gap-6">
+        <div className="w-full px-4 sm:px-8 pt-8 pb-16">
+          <div className="flex flex-col gap-6">
             <PaymentStepHeader
               step={4}
               totalSteps={5}
-              title="Add Payment Card"
-              subtitle="Required to book, refer, or manage properties."
+              title="Payment Methods"
+              subtitle="Securely manage the cards you use to book your stays."
             />
 
-            <CardPreview
-              cardNumber={cardNumber}
-              holderName={name}
-              expiry={expiry}
-              cvv={cvv}
-              isFlipped={isCvvFocused}
-            />
+            <CardPreview cardNumber="" holderName="" expiry="" cvv="" isFlipped={false} />
 
-            <div className="rounded-2xl border border-[#EDEBE6] p-5 sm:p-6">
-              <PaymentCardForm
-                cardNumber={cardNumber}
-                expiry={expiry}
-                cvv={cvv}
-                name={name}
-                onCardNumberChange={setCardNumber}
-                onExpiryChange={setExpiry}
-                onCvvChange={setCvv}
-                onNameChange={setName}
-                onCvvFocus={() => setIsCvvFocused(true)}
-                onCvvBlur={() => setIsCvvFocused(false)}
-                onSubmit={handleSubmit}
-                isSubmitting={isSubmitting}
-              />
+            <div className="rounded-2xl border border-[#EDEBE6] bg-white p-5 sm:p-6">
+              {error && (
+                <p className="mb-4 text-center text-sm text-[#DC2626]">{error}</p>
+              )}
+
+              {!clientSecret ? (
+                <button
+                  type="button"
+                  onClick={handleStartAddCard}
+                  disabled={isCreatingIntent}
+                  className="w-full rounded-full bg-[#1B2A41] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#263a58] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isCreatingIntent ? "Preparing secure payment..." : "Add a payment card"}
+                </button>
+              ) : (
+                <PaymobIframe
+                  clientSecret={clientSecret}
+                  onSuccess={handlePaymentSuccess}
+                  onError={handlePaymentError}
+                />
+              )}
             </div>
 
             <LinkedCardsList
-              cards={linkedCards}
-              isLoading={isLoadingCards}
+              cards={cards}
+              isLoading={isLoading}
               error={cardsError}
-              onRetry={refetchCards}
+              onRetry={refetch}
               onRemove={handleRemoveCard}
+              onAddNew={handleStartAddCard}
             />
+
+            {isRemoving && (
+              <p className="text-center text-sm text-[#5E6470]">Removing card...</p>
+            )}
           </div>
         </div>
       </main>

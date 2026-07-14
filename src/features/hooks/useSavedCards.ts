@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSavedCards, saveCardToken } from "@/src/lib/api/payment";
+import { deleteSavedCard, getSavedCards, saveCardToken } from "@/src/lib/api/payment";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
 import type { SavedCard, SaveCardTokenPayload } from "@/src/types/payment";
 
@@ -14,6 +14,9 @@ interface UseSavedCardsReturn {
   saveCard: (payload: SaveCardTokenPayload) => Promise<SavedCard | null>;
   isSaving: boolean;
   saveError: string | null;
+  removeCard: (cardId: string) => Promise<boolean>;
+  isRemoving: boolean;
+  removeError: string | null;
 }
 
 export function useSavedCards(): UseSavedCardsReturn {
@@ -24,6 +27,8 @@ export function useSavedCards(): UseSavedCardsReturn {
   const [reloadToken, setReloadToken] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,5 +77,31 @@ export function useSavedCards(): UseSavedCardsReturn {
     }
   }, []);
 
-  return { cards, isLoading, error, refetch, saveCard, isSaving, saveError };
+  const removeCard = useCallback(async (cardId: string) => {
+    setIsRemoving(true);
+    setRemoveError(null);
+    try {
+      await deleteSavedCard(cardId);
+      setCards((prev) => prev.filter((card) => card.id !== cardId));
+      return true;
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "Failed to remove card.");
+      return false;
+    } finally {
+      setIsRemoving(false);
+    }
+  }, []);
+
+  return {
+    cards,
+    isLoading,
+    error,
+    refetch,
+    saveCard,
+    isSaving,
+    saveError,
+    removeCard,
+    isRemoving,
+    removeError,
+  };
 }

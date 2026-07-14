@@ -15,8 +15,6 @@ interface ChatMessage {
 }
 
 async function chatFetch(path: string, options: RequestInit = {}) {
-  // apiFetch من client.ts بيتعامل مع الـ Authorization header
-  // وبيعمل auto-refresh للـ access token لو انتهت صلاحيته.
   return apiFetch(`/chat${path}`, {
     ...options,
     cache: "no-store",
@@ -26,8 +24,6 @@ async function chatFetch(path: string, options: RequestInit = {}) {
 function normalizeMessage(raw: any): ChatMessage {
   return {
     id: raw.id || raw._id || crypto.randomUUID(),
-    // senderRole ممكن يكون USER/ADMIN/OWNER/BROKER/RENTER
-    // أي حاجة مش ADMIN معناها إنها رسالتي أنا، مش رسالة الـ support
     sender: raw.senderRole === "ADMIN" ? "support" : "user",
     text: raw.message || raw.text || raw.content,
     attachment: raw.attachmentUrl
@@ -51,7 +47,6 @@ export default function SOSLiveSupportPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
-  const markedReadRef = useRef<Set<string>>(new Set());
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -63,40 +58,37 @@ export default function SOSLiveSupportPage() {
     }
   }, []);
 
-  // Mark any not-yet-read support messages as read on the backend,
-// so the Sidebar's unread badge reflects reality instead of just being cleared locally
-const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) => {
-  const hasUnread = list.some((m) => m.sender === "support" && !m.isRead);
-  if (!hasUnread) return;
+  const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) => {
+    const hasUnread = list.some((m) => m.sender === "support" && !m.isRead);
+    if (!hasUnread) return;
 
-  try {
-    await chatFetch(`/conversations/${id}/read`, { method: "PUT" });
-    fetchUnreadCount();
-    
-    window.dispatchEvent(new CustomEvent("support-chat-read"));
-  } catch (e) {
-    console.error("markMessagesAsRead error", e);
-  }
-}, [fetchUnreadCount]);
+    try {
+      await chatFetch(`/conversations/${id}/read`, { method: "PUT" });
+      fetchUnreadCount();
+      
+      window.dispatchEvent(new CustomEvent("support-chat-read"));
+    } catch (e) {
+      console.error("markMessagesAsRead error", e);
+    }
+  }, [fetchUnreadCount]);
 
   const fetchMessages = useCallback(async (id: string) => {
-  try {
-    const data = await chatFetch(`/conversations/${id}/messages`);
-    let list = Array.isArray(data)
-      ? data
-      : data?.data?.data || data?.data?.messages || data?.messages || [];
-    list = [...list].reverse();
-    if (list.length) {
-      const normalized = list.map(normalizeMessage);
-      setMessages(normalized);
-      markMessagesAsRead(id, normalized);
+    try {
+      const data = await chatFetch(`/conversations/${id}/messages`);
+      let list = Array.isArray(data)
+        ? data
+        : data?.data?.data || data?.data?.messages || data?.messages || [];
+      list = [...list].reverse();
+      if (list.length) {
+        const normalized = list.map(normalizeMessage);
+        setMessages(normalized);
+        markMessagesAsRead(id, normalized);
+      }
+    } catch (e) {
+      console.error("fetchMessages error", e);
     }
-  } catch (e) {
-    console.error("fetchMessages error", e);
-  }
-}, [markMessagesAsRead]);
+  }, [markMessagesAsRead]);
 
-  // Create a new conversation as soon as the page loads
   useEffect(() => {
     let mounted = true;
 
@@ -121,6 +113,7 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
             sender: "user",
             text: initialMessage,
             createdAt: new Date().toISOString(),
+            isRead: true,
           },
         ]);
 
@@ -140,10 +133,8 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
       if (pollRef.current) clearInterval(pollRef.current);
       if (unreadPollRef.current) clearInterval(unreadPollRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchMessages, fetchUnreadCount]);
 
-  // Poll every 4 seconds to pull in support's replies
   useEffect(() => {
     if (!conversationId) return;
     pollRef.current = setInterval(() => fetchMessages(conversationId), 4000);
@@ -152,7 +143,6 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
     };
   }, [conversationId, fetchMessages]);
 
-  // Poll unread count every 10 seconds
   useEffect(() => {
     unreadPollRef.current = setInterval(fetchUnreadCount, 10000);
     return () => {
@@ -173,6 +163,7 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
       sender: "user",
       text,
       createdAt: new Date().toISOString(),
+      isRead: true,
     };
     setMessages((prev) => [...prev, optimistic]);
     setInput("");
@@ -191,14 +182,13 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
     }
   };
 
-  // --- Soft delete message ---
   const handleDeleteMessage = async (id: string) => {
     const prevMessages = messages;
     setMessages((prev) => prev.filter((m) => m.id !== id));
     try {
       await chatFetch(`/messages/${id}`, { method: "DELETE" });
     } catch (e: any) {
-      setMessages(prevMessages); // revert on failure
+      setMessages(prevMessages);
       setError(e.message || "Failed to delete message");
     }
   };
@@ -211,7 +201,6 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
       `}</style>
 
       <div className="sos-chat flex flex-col flex-1 w-full px-8 bg-[#F4EBE1]">
-        {/* Header */}
         <div className="bg-[#D6392E] px-6 py-4 flex items-center justify-between shadow-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
@@ -240,11 +229,10 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
           </div>
         </div>
 
-        {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <span className="bg-white text-[#5E6470] text-[11px] font-medium px-4 py-1.5 rounded-full shadow-sm">
-              Priority line for property owners
+              Priority line for renters
             </span>
           </div>
 
@@ -309,7 +297,6 @@ const markMessagesAsRead = useCallback(async (id: string, list: ChatMessage[]) =
           )}
         </div>
 
-        {/* Input */}
         <div className="bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-2 sticky bottom-0">
           <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <Paperclip className="w-4.5 h-4.5" />

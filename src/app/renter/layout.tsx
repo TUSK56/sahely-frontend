@@ -1,5 +1,6 @@
 import Sidebar from "@/src/components/layout/sidebar/sidebar";
 import { ProfileProvider } from "@/src/features/hooks/useProfile";
+import { CurrencyProvider } from "./profile/components/CurrencyContext";
 
 export default function RenterLayout({
   children,
@@ -8,8 +9,10 @@ export default function RenterLayout({
 }) {
   return (
     <ProfileProvider>
-      <Sidebar />
-     <div className="min-h-screen pt-16 md:pt-0 md:ml-[260px]">{children}</div>
+      <CurrencyProvider>
+        <Sidebar />
+        <div className="min-h-screen pt-16 md:pt-0 md:ms-[260px]">{children}</div>
+      </CurrencyProvider>
     </ProfileProvider>
   );
 }

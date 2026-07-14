@@ -1,0 +1,55 @@
+{
+  "Navigation": {
+    "home": "Home",
+    "wishlist": "Wishlist",
+    "bookings": "My Bookings",
+    "services": "Services",
+    "wallet": "Wallet",
+    "mawsem": "AL MAWSEM",
+    "support": "Support",
+    "profile": "Profile",
+    "properties": "My Properties",
+    "portfolio": "Portfolio",
+    "referredProperties": "Referred Properties",
+    "refer": "Refer",
+    "renterMode": "Renter Mode",
+    "ownerTools": "Owner Tools",
+    "brokerTools": "Broker Tools",
+    "logout": "Logout",
+    "loggingOut": "Logging out…"
+  },
+  "Navbar": {
+    "searchRenter": "Search destinations, resorts, or villas",
+    "searchOwner": "Search your properties, bookings…",
+    "notifications": "Notifications",
+    "personalAccount": "Personal account",
+    "searching": "Searching…",
+    "noSuggestions": "No suggestions found.",
+    "avatar": "Profile avatar"
+  },
+  "Language": {
+    "title": "Language",
+    "description": "Choose your app language",
+    "english": "English",
+    "englishNative": "English",
+    "arabic": "Arabic",
+    "arabicNative": "\u0627\u0644\u0639\u0631\u0628\u064a\u0629",
+    "save": "Save language",
+    "saving": "Saving…",
+    "back": "Back to profile",
+    "saveError": "We couldn't save your language. Please try again."
+  },
+  "Sidebar": {
+    "renterWelcome": "Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.",
+    "ownerWelcome": "Experience effortless property management, tailored to your needs. Everything you need, all in one place.",
+    "brokerWelcome": "Experience effortless property management, tailored to your needs. Everything you need, all in one place."
+  },
+  "Common": {
+    "today": "Today",
+    "welcomeBack": "Welcome back,",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "sahelyLogo": "Sahely logo",
+    "guest": "Guest"
+  }
+}

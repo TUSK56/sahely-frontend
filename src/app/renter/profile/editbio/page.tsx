@@ -28,6 +28,7 @@ export default function EditBioPage() {
   const [tiktok, setTiktok] = useState("");
   const [facebook, setFacebook] = useState("");
   const [initialized, setInitialized] = useState(false);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Initialize form fields from profile data once loaded
@@ -40,7 +41,15 @@ export default function EditBioPage() {
     setInitialized(true);
   }
 }, [profile, initialized]);
-  const avatar = profile?.avatarUrl || DEFAULT_AVATAR_URL;
+
+  // Clean up object URL on unmount to avoid memory leaks
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
+    };
+  }, [localPreviewUrl]);
+
+  const avatar = localPreviewUrl || profile?.avatarUrl || DEFAULT_AVATAR_URL;
   const handleAvatarButtonClick = () => {
     fileInputRef.current?.click();
   };
@@ -48,7 +57,16 @@ export default function EditBioPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    await uploadAvatar(file);
+    // Show the selected image instantly while upload is in progress
+    const previewUrl = URL.createObjectURL(file);
+    setLocalPreviewUrl(previewUrl);
+    const success = await uploadAvatar(file);
+    if (success) {
+      // Server state is now updated; clear the local preview so the
+      // cache-busted server URL (from the hook) takes over.
+      setLocalPreviewUrl(null);
+      URL.revokeObjectURL(previewUrl);
+    }
   };
 const handleSave = async () => {
     if (!profile) return;

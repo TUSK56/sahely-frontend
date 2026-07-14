@@ -11,7 +11,7 @@ export default function OwnerLayout({
     <ProfileProvider>
       <OwnerSearchProvider>
         <Sidebar />
-        <div className="min-h-screen pt-16 md:pt-0 md:ml-[260px]">{children}</div>
+        <div className="min-h-screen pt-16 md:pt-0 md:ms-[260px]">{children}</div>
       </OwnerSearchProvider>
     </ProfileProvider>
   );

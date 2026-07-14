@@ -3,7 +3,7 @@
 import { apiFetch } from "@/src/lib/api/client";
 
 export interface CreatePaymentIntentPayload {
-  booking_id: string;
+  booking_id?: string;
   currency: "EGP";
   save_card: boolean;
   saved_card_id?: string;

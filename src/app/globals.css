@@ -32,3 +32,10 @@ body {
 html, body {
   height: 100%;
 }
+html[dir="rtl"] {
+  direction: rtl;
+}
+
+html[dir="rtl"] .rtl-flip {
+  transform: rotate(180deg);
+}

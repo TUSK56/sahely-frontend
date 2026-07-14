@@ -126,7 +126,19 @@ function useProfileState(): UseProfileReturn {
       setAvatarUploadError(null);
       try {
         const response = await uploadMyAvatar(file);
-        setProfile((prev) => (prev ? { ...prev, avatarUrl: response.data.avatarUrl } : prev));
+        // The backend may return avatar_url (snake_case) or avatarUrl (camelCase)
+        // depending on the serializer. Handle both to be safe.
+        const rawData = response.data as Record<string, unknown>;
+        const newAvatarUrl = (rawData.avatarUrl ?? rawData.avatar_url) as string | undefined;
+        if (newAvatarUrl) {
+          // Append a cache-busting query param so the browser doesn't serve
+          // the stale cached image when the URL path hasn't changed.
+          const freshUrl = `${newAvatarUrl}?t=${Date.now()}`;
+          setProfile((prev) => (prev ? { ...prev, avatarUrl: freshUrl } : prev));
+        } else {
+          // Fallback: refetch the full profile to pick up the new avatar
+          setReloadToken((t) => t + 1);
+        }
         return true;
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {

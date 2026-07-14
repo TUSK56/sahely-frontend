@@ -46,9 +46,6 @@ export default function SOSLiveSupportPage() {
   const pollRef = useRef<NodeJS.Timeout | null>(null);
   const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Marks the whole conversation as read on the backend. Called right
-  // after opening it, and again after every poll that pulls in new
-  // messages, so the sidebar badge clears immediately for this device.
   const markAsRead = useCallback(async (id: string) => {
     try {
       await chatFetch(`/conversations/${id}/read`, { method: "PUT" });
@@ -70,8 +67,6 @@ export default function SOSLiveSupportPage() {
         if (list.length) {
           setMessages(list.map(normalizeMessage));
         }
-        // Any time we successfully pull messages while this page is open,
-        // treat the conversation as read (covers new support replies too).
         await markAsRead(id);
       } catch (e) {
         console.error("fetchMessages error", e);
@@ -90,7 +85,6 @@ export default function SOSLiveSupportPage() {
     }
   }, []);
 
-  // Create a new conversation as soon as the page loads
   useEffect(() => {
     let mounted = true;
 
@@ -135,10 +129,8 @@ export default function SOSLiveSupportPage() {
       if (pollRef.current) clearInterval(pollRef.current);
       if (unreadPollRef.current) clearInterval(unreadPollRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchMessages, fetchUnreadCount, markAsRead]);
 
-  // Poll every 4 seconds to pull in support's replies
   useEffect(() => {
     if (!conversationId) return;
     pollRef.current = setInterval(() => fetchMessages(conversationId), 4000);
@@ -147,8 +139,6 @@ export default function SOSLiveSupportPage() {
     };
   }, [conversationId, fetchMessages]);
 
-  // Poll unread count every 10 seconds — mostly relevant for other
-  // conversations; this one gets marked read directly via markAsRead.
   useEffect(() => {
     unreadPollRef.current = setInterval(fetchUnreadCount, 10000);
     return () => {
@@ -206,7 +196,6 @@ export default function SOSLiveSupportPage() {
       `}</style>
 
       <div className="sos-chat flex flex-col flex-1 w-full px-8 bg-[#F4EBE1]">
-        {/* Header */}
         <div className="bg-[#D6392E] px-6 py-4 flex items-center justify-between shadow-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
@@ -235,7 +224,6 @@ export default function SOSLiveSupportPage() {
           </div>
         </div>
 
-        {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-4">
           <div className="flex justify-center">
             <span className="bg-white text-[#5E6470] text-[11px] font-medium px-4 py-1.5 rounded-full shadow-sm">
@@ -304,7 +292,6 @@ export default function SOSLiveSupportPage() {
           )}
         </div>
 
-        {/* Input */}
         <div className="bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-2 sticky bottom-0">
           <button className="w-9 h-9 flex items-center justify-center rounded-full text-[#5E6470] hover:bg-gray-100 transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572]">
             <Paperclip className="w-4.5 h-4.5" />

@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useParams } from "next/navigation";
-import Sidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   Camera,
@@ -70,9 +69,9 @@ export default function ReviewStatusPage() {
         .review-status { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       `}</style>
 
-      <Sidebar />
+    
 
-      <div className="flex-1 flex flex-col min-w-0 md:ml-[260px]">
+<div className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-white" />
 
         <div className="w-full px-4 sm:px-6 lg:px-8 pb-12 pt-6">

@@ -116,7 +116,7 @@ function ActiveBookingCard({ booking }: ActiveBookingCardProps) {
           </button>
           <button
             className="flex items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
-            onClick={() => router.push("/renter/support")}
+            onClick={() => router.push("/renter/support/sos")}
           >
             <FiAlertTriangle className="w-3.5 h-3.5 font-bold" />
             SOS

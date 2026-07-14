@@ -71,3 +71,15 @@ export async function getUserPublicProfile(userId: string): Promise<UserProfile>
     auth: false,
   });
 }
+
+export interface ChangePasswordPayload {
+  current_password?: string;
+  new_password?: string;
+}
+
+export async function changePassword(payload: ChangePasswordPayload): Promise<any> {
+  return apiFetch("/users/me/change-password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

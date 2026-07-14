@@ -7,6 +7,7 @@ import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
 import { getSuggestionLabel } from "@/src/types/search";
 import { useOwnerSearchSetter } from "@/src/features/context/OwnerSearchContext";
+import { useTranslations } from "next-intl";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -21,6 +22,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const pathname = usePathname();
   const currentRole = APP_ROLES.find((role) => pathname?.startsWith(`/${role}`)) || "renter";
   const isOwner = currentRole === "owner";
+  const t = useTranslations("Navbar");
 
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -71,8 +73,8 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   };
 
   const placeholder = isOwner
-    ? "Search your properties, bookings…"
-    : "Search destinations, resorts, or villas";
+    ? t("searchOwner")
+    : t("searchRenter");
 
   return (
     <header
@@ -81,7 +83,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
       <div className="flex-1 max-w-xl relative">
         <Search
           onClick={handleSearch}
-          className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 cursor-pointer"
+          className="absolute start-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 cursor-pointer"
         />
         <input
           type="text"
@@ -91,17 +93,17 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
           onFocus={() => setIsSearchFocused(true)}
           onBlur={() => setTimeout(() => setIsSearchFocused(false), 150)}
-          className="w-full pl-11 pr-12 py-2.5 bg-white rounded-full text-sm text-gray-600 placeholder-gray-400 outline-none shadow-sm border border-gray-100 focus:border-[#C5A572] transition-colors"
+          className="w-full ps-11 pe-12 py-2.5 bg-white rounded-full text-sm text-gray-600 placeholder-gray-400 outline-none shadow-sm border border-gray-100 focus:border-[#C5A572] transition-colors"
         />
 
         {showSuggestions && (
-          <div className="absolute top-full mt-2 left-0 right-0 bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden z-40">
+          <div className="absolute inset-x-0 top-full mt-2 bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden z-40">
             {isSuggestionsLoading ? (
-              <p className="px-4 py-3 text-sm text-gray-400">Searching…</p>
+              <p className="px-4 py-3 text-sm text-gray-400">{t("searching")}</p>
             ) : suggestionsError ? (
               <p className="px-4 py-3 text-sm text-red-500">{suggestionsError}</p>
             ) : suggestions.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-gray-400">No suggestions found.</p>
+              <p className="px-4 py-3 text-sm text-gray-400">{t("noSuggestions")}</p>
             ) : (
               <ul>
                 {suggestions
@@ -113,7 +115,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
                         type="button"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => handleSuggestionClick(label)}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
+                        className="w-full text-start px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
                       >
                         {label}
                       </button>
@@ -125,33 +127,33 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ms-auto flex items-center gap-4">
         {/* Notifications Bell — links to Profile notifications page */}
         <button
           onClick={() => router.push(`/${currentRole}/profile/notification`)}
           className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 cursor-pointer transition-colors relative"
-          aria-label="Notifications"
+          aria-label={t("notifications")}
         >
           <Bell className="w-5.5 h-5.5" />
         </button>
 
-        <button className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 border-r border-gray-300 pr-2.5 cursor-pointer transition-colors">
+        <button className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 border-e border-gray-300 pe-2.5 cursor-pointer transition-colors">
           <Settings className="w-6 h-6" />
         </button>
 
-        <div className="flex flex-col text-right">
+        <div className="flex flex-col text-end">
           <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">
             {isLoading ? "…" : displayName}
           </p>
           <p className="text-[11px] text-[#5E6470]">
-            Personal account
+            {t("personalAccount")}
           </p>
         </div>
 
         <div className="w-10 h-10 rounded-full cursor-pointer shadow-xl overflow-hidden bg-gray-200 shrink-0">
           <img
             src={profile?.avatarUrl || DEFAULT_AVATAR_URL}
-            alt="Avatar"
+            alt={t("avatar")}
             className="w-full h-full object-cover "
             onError={(e) => {
               e.currentTarget.onerror = null;

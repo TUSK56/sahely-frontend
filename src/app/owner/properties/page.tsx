@@ -129,7 +129,7 @@ function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onO
             <>
               <button className="text-[#C5A572] hover:underline">Insights</button>
               <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
-              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support"); }} className="text-[#D64545] hover:underline">SOS</button>
+              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support/sos"); }} className="text-[#D64545] hover:underline">SOS</button>
             </>
           )}
           {listing.status === "draft" && (
@@ -142,7 +142,6 @@ function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onO
           )}
           {listing.status === "paused" && (
             <>
-              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support"); }} className="text-[#C5A572] hover:underline">Resume renting</button>
               <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
             </>
           )}

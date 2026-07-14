@@ -73,7 +73,7 @@ const router = useRouter();
                 Door Pascode
               </button>
               <button
-          onClick={() => router.push("/renter/support")}
+          onClick={() => router.push("/renter/support/sos")}
                 className="flex  items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
               >
                 <FiAlertTriangle className="w-4 h-4" />

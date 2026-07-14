@@ -1,45 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, Info, X } from "lucide-react";
-
-interface Currency {
-  code: string;
-  symbol: string;
-  name: string;
-  countryCode: string; // ISO 3166-1 alpha-2 code for flag
-}
-
-const currencies: Currency[] = [
-  { code: "EGP", symbol: "E£", name: "Egyptian Pound", countryCode: "eg" },
-  { code: "USD", symbol: "$", name: "US Dollar", countryCode: "us" },
-  { code: "EUR", symbol: "€", name: "Euro", countryCode: "eu" },
-  { code: "GBP", symbol: "£", name: "British Pound", countryCode: "gb" },
-  { code: "SAR", symbol: "ر.ي", name: "Saudi Riyal", countryCode: "sa" },
-  { code: "AED", symbol: "د.إ", name: "UAE Dirham", countryCode: "ae" },
-];
+import { useCurrency, CURRENCY_META, CurrencyCode } from "./CurrencyContext";
 
 interface CurrencyModalProps {
   isOpen: boolean;
   onClose: () => void;
-  selectedCurrency?: string;
-  onApply?: (currencyCode: string) => void;
 }
 
-export default function CurrencyModal({
-  isOpen,
-  onClose,
-  selectedCurrency = "EGP",
-  onApply,
-}: CurrencyModalProps) {
-  const [selected, setSelected] = useState<string>(selectedCurrency);
+export default function CurrencyModal({ isOpen, onClose }: CurrencyModalProps) {
+  const { currency, setCurrency } = useCurrency();
+  const [selected, setSelected] = useState<CurrencyCode>(currency);
+
+  useEffect(() => {
+    if (isOpen) setSelected(currency);
+  }, [isOpen, currency]);
 
   if (!isOpen) return null;
 
   const handleApply = () => {
-    onApply?.(selected);
+    setCurrency(selected);
     onClose();
   };
+
+  const currencyList = Object.values(CURRENCIES);
 
   return (
     <div
@@ -57,7 +42,6 @@ export default function CurrencyModal({
           <X className="w-4 h-4" />
         </button>
 
-        {/* Header */}
         <div className="mb-5">
           <h3 className="serif-title text-[22px] font-semibold text-[#1B2A41] leading-tight mb-1">
             Choose currency
@@ -67,33 +51,32 @@ export default function CurrencyModal({
           </p>
         </div>
 
-        {/* Currency List */}
         <div className="bg-white rounded-[20px] border border-[#1B2A41]/10 overflow-hidden mb-5">
-          {currencies.map((currency, index) => (
+          {currencyList.map((c, index) => (
             <button
-              key={currency.code}
-              onClick={() => setSelected(currency.code)}
+              key={c.code}
+              onClick={() => setSelected(c.code)}
               className={`w-full flex items-center justify-between px-5 py-4 text-left cursor-pointer transition-colors hover:bg-[#FAF7F2] ${
-                index !== currencies.length - 1 ? "border-b border-[#1B2A41]/5" : ""
+                index !== currencyList.length - 1 ? "border-b border-[#1B2A41]/5" : ""
               }`}
             >
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 border border-gray-100 shadow-sm">
                   <img
-                    src={`https://flagcdn.com/w80/${currency.countryCode}.png`}
-                    alt={currency.countryCode}
+                    src={`https://flagcdn.com/w80/${c.countryCode}.png`}
+                    alt={c.countryCode}
                     className="w-full h-full object-cover"
                   />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold text-[#1B2A41] leading-tight">
-                    {currency.code} <span className="text-[#5E6470] font-medium">· {currency.symbol}</span>
+                    {c.code} <span className="text-[#5E6470] font-medium">· {c.symbol}</span>
                   </p>
-                  <p className="text-[11.5px] text-[#5E6470] mt-0.5">{currency.name}</p>
+                  <p className="text-[11.5px] text-[#5E6470] mt-0.5">{c.name}</p>
                 </div>
               </div>
 
-              {selected === currency.code ? (
+              {selected === c.code ? (
                 <div className="w-5 h-5 rounded-full bg-[#1B2A41] flex items-center justify-center shrink-0">
                   <Check className="w-3 h-3 text-white stroke-[3]" />
                 </div>
@@ -104,7 +87,6 @@ export default function CurrencyModal({
           ))}
         </div>
 
-        {/* Info note */}
         <div className="flex items-start gap-2.5 bg-[#FFF9EC] border border-[#FFF3D6]/60 rounded-2xl px-4 py-3.5 mb-5">
           <Info className="w-4 h-4 text-[#C5A572] shrink-0 mt-0.5" />
           <p className="text-[11.5px] text-[#1B2A41] leading-relaxed font-medium">
@@ -112,7 +94,6 @@ export default function CurrencyModal({
           </p>
         </div>
 
-        {/* Apply Button */}
         <button
           onClick={handleApply}
           className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white font-bold py-3.5 rounded-xl text-[14px] transition-colors cursor-pointer shadow-sm"

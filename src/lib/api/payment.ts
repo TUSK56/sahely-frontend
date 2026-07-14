@@ -32,6 +32,11 @@ export async function getSavedCards(): Promise<SavedCard[]> {
   return items.map(normalizeSavedCard);
 }
 
+export async function deleteSavedCard(cardId: string): Promise<void> {
+  await apiFetch<{ success: boolean }>(`/payments/cards/${encodeURIComponent(cardId)}`, {
+    method: "DELETE",
+  });
+}
 export async function saveCardToken(payload: SaveCardTokenPayload): Promise<SavedCard> {
   const res = await apiFetch<SaveCardTokenResponse>("/payments/cards", {
     method: "POST",

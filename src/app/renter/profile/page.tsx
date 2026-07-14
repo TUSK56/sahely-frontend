@@ -12,6 +12,7 @@ import AccountVerificationCard from "./components/AccountVerificationCard";
 import SettingsListCard from "./components/SettingsListCard";
 import CurrencyModal from "./components/Currency";
 import { useProfile } from "@/src/features/hooks/useProfile";
+import { useCurrency } from "./components/CurrencyContext"; // ✅ إضافة
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -42,7 +43,7 @@ const accountItems = [
 export default function ProfilePage() {
   const router = useRouter();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const [currency, setCurrency] = useState("EGP");
+  const { currency } = useCurrency(); // ✅ بدل الـ useState المحلي
   const { profile, isLoading, error, refetch } = useProfile();
 
   const preferencesItems = [
@@ -63,7 +64,7 @@ export default function ProfilePage() {
     {
       Icon: DollarSign,
       label: "Currency",
-      value: currency,
+      value: currency, // ✅ جاي من الـ Context دلوقتي
       onClick: () => setIsCurrencyModalOpen(true),
     },
   ];
@@ -135,11 +136,9 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <CurrencyModal                                               
+      <CurrencyModal
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
-        selectedCurrency={currency}
-        onApply={(code: string) => setCurrency(code)}
       />
     </div>
   );
