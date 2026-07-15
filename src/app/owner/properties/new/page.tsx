@@ -37,6 +37,8 @@ import {
   createProperty,
   updateProperty,
   addPropertyImage,
+  removePropertyImage,
+  setPropertyCoverImage,
   submitPropertyForReview,
   deleteProperty,
 } from "@/src/services/ownerPropertyService";
@@ -313,24 +315,44 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
 
 function GallerySlot({
   image,
+  isCover,
   isUploading,
+  error,
   onUpload,
   onRemove,
+  onSetCover,
 }: {
   image: string | null;
+  isCover: boolean;
   isUploading: boolean;
+  error: string | null;
   onUpload: (file: File) => void;
   onRemove: () => void;
+  onSetCover: () => void;
 }) {
   const inputId = useId();
 
   return (
     <label
       htmlFor={inputId}
-      className="relative aspect-square rounded-xl overflow-hidden cursor-pointer group bg-[#1B2A41] flex items-center justify-center"
+      className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer group flex flex-col items-center justify-center transition-all ${
+        error
+          ? "border-2 border-dashed border-[#D64545] bg-[#FBEAEA]"
+          : "bg-[#1B2A41]"
+      }`}
     >
       {isUploading ? (
         <Loader2 className="w-5 h-5 text-white/80 animate-spin" />
+      ) : error ? (
+        <div className="flex flex-col items-center text-center p-2">
+          <AlertTriangle className="w-5 h-5 text-[#D64545] mb-1" />
+          <span className="text-[10px] text-[#D64545] font-bold line-clamp-2 leading-tight">
+            {error}
+          </span>
+          <span className="text-[9px] text-[#5E6470] mt-1 font-semibold hover:underline">
+            Retry
+          </span>
+        </div>
       ) : image ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -346,6 +368,22 @@ function GallerySlot({
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
+          {isCover ? (
+            <span className="absolute left-2 bottom-2 rounded-full bg-[#C5A572] px-2 py-1 text-[9px] font-bold text-[#1B2A41]">
+              COVER
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                onSetCover();
+              }}
+              className="absolute left-2 bottom-2 rounded-full bg-black/60 px-2 py-1 text-[9px] font-bold text-white opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              Set as cover
+            </button>
+          )}
         </>
       ) : (
         <Plus className="w-5 h-5 text-white/70 group-hover:text-white transition-colors" />
@@ -460,6 +498,12 @@ function SubmittedPanel({
   );
 }
 
+interface ImageInfo {
+  id: string;
+  url: string;
+  objectKey: string;
+}
+
 export default function AddNewPropertyPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -467,12 +511,16 @@ export default function AddNewPropertyPage() {
   const [locationInfo, setLocationInfo] = useState<LocationInfo>(initialLocationInfo);
   const [addedAmenities, setAddedAmenities] = useState<Amenity[]>(initialAddedAmenities);
   const [suggestedAmenities, setSuggestedAmenities] = useState<Amenity[]>(initialSuggestedAmenities);
-  const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
-  const [galleryPhotos, setGalleryPhotos] = useState<(string | null)[]>(
+  const [coverPhoto, setCoverPhoto] = useState<ImageInfo | null>(null);
+  const [coverPhotoError, setCoverPhotoError] = useState<string | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<(ImageInfo | null)[]>(
     Array(GALLERY_SLOTS).fill(null)
   );
   const [uploadingSlots, setUploadingSlots] = useState<boolean[]>(
     Array(GALLERY_SLOTS).fill(false)
+  );
+  const [errorSlots, setErrorSlots] = useState<(string | null)[]>(
+    Array(GALLERY_SLOTS).fill(null)
   );
   const [isCoverUploading, setIsCoverUploading] = useState(false);
   const [isDraggingCover, setIsDraggingCover] = useState(false);
@@ -523,13 +571,17 @@ export default function AddNewPropertyPage() {
   const handleCoverFile = async (file: File) => {
     if (!propertyId) return;
     setIsCoverUploading(true);
+    setCoverPhotoError(null);
     setSaveError(null);
     try {
-      const publicUrl = await uploadPropertyImage(file, propertyId);
-     await addPropertyImage(propertyId, publicUrl, true);
-      setCoverPhoto(publicUrl);
+      const oldKey = coverPhoto?.objectKey || undefined;
+      const { publicUrl, objectKey } = await uploadPropertyImage(file, propertyId, oldKey);
+      const image = await addPropertyImage(propertyId, publicUrl);
+      // Cover endpoint needs the backend image id (uuid), not the S3 url.
+      await setPropertyCoverImage(propertyId, image.id);
+      setCoverPhoto({ id: image.id, url: publicUrl, objectKey });
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Failed to upload cover photo");
+      setCoverPhotoError(e instanceof Error ? e.message : "Failed to upload cover photo");
     } finally {
       setIsCoverUploading(false);
     }
@@ -549,17 +601,27 @@ export default function AddNewPropertyPage() {
       next[index] = true;
       return next;
     });
+    setErrorSlots((prev) => {
+      const next = [...prev];
+      next[index] = null;
+      return next;
+    });
     setSaveError(null);
     try {
-      const publicUrl = await uploadPropertyImage(file, propertyId);
-     await addPropertyImage(propertyId, publicUrl);
+      const oldKey = galleryPhotos[index]?.objectKey || undefined;
+      const { publicUrl, objectKey } = await uploadPropertyImage(file, propertyId, oldKey);
+      const image = await addPropertyImage(propertyId, publicUrl);
       setGalleryPhotos((prev) => {
         const next = [...prev];
-        next[index] = publicUrl;
+        next[index] = { id: image.id, url: publicUrl, objectKey };
         return next;
       });
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "Failed to upload photo");
+      setErrorSlots((prev) => {
+        const next = [...prev];
+        next[index] = e instanceof Error ? e.message : "Failed to upload photo";
+        return next;
+      });
     } finally {
       setUploadingSlots((prev) => {
         const next = [...prev];
@@ -569,12 +631,63 @@ export default function AddNewPropertyPage() {
     }
   };
 
-  const handleGalleryRemove = (index: number) => {
-    setGalleryPhotos((prev) => {
+  const handleGalleryRemove = async (index: number) => {
+    if (!propertyId || !galleryPhotos[index]) return;
+    const image = galleryPhotos[index]!;
+    setUploadingSlots((prev) => {
       const next = [...prev];
-      next[index] = null;
+      next[index] = true;
       return next;
     });
+    try {
+      // Removal endpoint needs the backend image id (uuid), not the S3 url.
+      await removePropertyImage(propertyId, image.id);
+      setGalleryPhotos((prev) => {
+        const next = [...prev];
+        next[index] = null;
+        return next;
+      });
+      if (coverPhoto?.id === image.id) setCoverPhoto(null);
+    } catch (e) {
+      setErrorSlots((prev) => {
+        const next = [...prev];
+        next[index] = e instanceof Error ? e.message : "Failed to remove photo";
+        return next;
+      });
+    } finally {
+      setUploadingSlots((prev) => {
+        const next = [...prev];
+        next[index] = false;
+        return next;
+      });
+    }
+  };
+
+  const handleSetGalleryCover = async (index: number) => {
+    if (!propertyId || !galleryPhotos[index]) return;
+    const image = galleryPhotos[index]!;
+    setUploadingSlots((prev) => {
+      const next = [...prev];
+      next[index] = true;
+      return next;
+    });
+    try {
+      // Cover endpoint needs the backend image id (uuid), not the S3 url.
+      await setPropertyCoverImage(propertyId, image.id);
+      setCoverPhoto(image);
+    } catch (e) {
+      setErrorSlots((prev) => {
+        const next = [...prev];
+        next[index] = e instanceof Error ? e.message : "Failed to set cover photo";
+        return next;
+      });
+    } finally {
+      setUploadingSlots((prev) => {
+        const next = [...prev];
+        next[index] = false;
+        return next;
+      });
+    }
   };
 
   const uploadedGalleryCount = galleryPhotos.filter(Boolean).length;
@@ -601,7 +714,7 @@ export default function AddNewPropertyPage() {
     }
   };
 
-  const handlePublish = async () => {
+const handlePublish = async () => {
     if (!propertyId) {
       setSaveError("Property wasn't created yet — go back to Basic Info.");
       return;
@@ -618,6 +731,7 @@ export default function AddNewPropertyPage() {
     }
   };
 
+  
   const handleDiscard = async () => {
     if (!propertyId) {
       router.push("/owner/properties");
@@ -959,11 +1073,17 @@ export default function AddNewPropertyPage() {
                 >
                   {isCoverUploading ? (
                     <Loader2 className="w-6 h-6 text-[#C5A572] animate-spin" />
+                  ) : coverPhotoError ? (
+                    <div className="flex flex-col items-center gap-1.5 text-center p-4">
+                      <AlertTriangle className="w-6 h-6 text-[#D64545]" />
+                      <p className="text-xs font-semibold text-[#D64545]">{coverPhotoError}</p>
+                      <p className="text-[10px] text-[#9AA1AC]">Click or drag to try again</p>
+                    </div>
                   ) : coverPhoto ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={coverPhoto}
+                        src={coverPhoto.url}
                         alt="Cover"
                         className="absolute inset-0 w-full h-full object-cover"
                       />
@@ -971,7 +1091,14 @@ export default function AddNewPropertyPage() {
                         type="button"
                         onClick={(e) => {
                           e.preventDefault();
-                          setCoverPhoto(null);
+                          if (!propertyId || !coverPhoto) return;
+                          setIsCoverUploading(true);
+                          setCoverPhotoError(null);
+                          // Removal endpoint needs the backend image id (uuid), not the S3 url.
+                          removePropertyImage(propertyId, coverPhoto.id)
+                            .then(() => setCoverPhoto(null))
+                            .catch((error) => setCoverPhotoError(error instanceof Error ? error.message : "Failed to remove cover photo"))
+                            .finally(() => setIsCoverUploading(false));
                         }}
                         className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/75 transition-colors"
                         aria-label="Remove cover photo"
@@ -1032,10 +1159,13 @@ export default function AddNewPropertyPage() {
                   {galleryPhotos.map((photo, i) => (
                     <GallerySlot
                       key={i}
-                      image={photo}
+                      image={photo ? photo.url : null}
+                      isCover={photo?.id === coverPhoto?.id}
                       isUploading={uploadingSlots[i]}
+                      error={errorSlots[i]}
                       onUpload={(file) => handleGalleryUpload(i, file)}
                       onRemove={() => handleGalleryRemove(i)}
+                      onSetCover={() => handleSetGalleryCover(i)}
                     />
                   ))}
                 </div>

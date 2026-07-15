@@ -1,21 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
-import { ChevronLeft, Plus, Minus, AlertTriangle, X, Check, GripVertical, Loader2 } from "lucide-react";
+import { ChevronLeft, Plus, Minus, AlertTriangle, X, Check, Loader2, Trash2 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
-import { updateProperty } from "@/src/services/ownerPropertyService";
+import { addPropertyImage, removePropertyImage, setPropertyCoverImage, updateProperty } from "@/src/services/ownerPropertyService";
 import type { PropertyPayload } from "@/src/services/ownerPropertyService";
+import { uploadPropertyImage } from "@/src/lib/api/uploads";
 
 // Photos aren't wired to a real endpoint yet on this page — keeping the
 // existing static gallery shape until "Add Property Image" is hooked up here.
-const initialPhotos = [
-  { id: "ph1", url: "https://images.unsplash.com/photo-1602002418082-a4443e081dd1?w=400&q=80", cover: true },
-  { id: "ph2", url: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=400&q=80", cover: false },
-  { id: "ph3", url: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=400&q=80", cover: false },
-];
-
 // Amenities aren't part of the confirmed Update Property payload yet —
 // kept local-only until a backend field/endpoint exists for them.
 const initialAmenities = ["Pool", "WiFi", "AC", "Smart Lock"];
@@ -35,16 +30,29 @@ export default function EditPropertyPage() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
+  const [isPhotoUpdating, setIsPhotoUpdating] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const maxLength = 400;
 
   // Populate the form once the real property loads
   useEffect(() => {
     if (!property) return;
-    const rate = Number(property.nightlyRate) || 0;
-    setPrice(rate);
-    setSavedPrice(rate);
-    setDescription(property.description ?? "");
+    queueMicrotask(() => {
+      const rate = Number(property.nightlyRate) || 0;
+      setPrice(rate);
+      setSavedPrice(rate);
+      setDescription(property.description ?? "");
+      const allPhotos = Array.from(new Set([
+        ...(property.images ?? []),
+        ...(property.coverImageUrl ? [property.coverImageUrl] : []),
+      ]));
+      setPhotos(allPhotos);
+      setCoverImageUrl(property.coverImageUrl ?? allPhotos[0] ?? null);
+    });
   }, [property]);
 
   const removeAmenity = (name: string) => {
@@ -67,6 +75,51 @@ export default function EditPropertyPage() {
       setSaveError(e instanceof Error ? e.message : "Failed to save changes");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handlePhotoUpload = async (file: File) => {
+    if (!property) return;
+    setIsPhotoUpdating(true);
+    setPhotoError(null);
+    try {
+      const { publicUrl } = await uploadPropertyImage(file, property.id);
+      await addPropertyImage(property.id, publicUrl);
+      setPhotos((current) => Array.from(new Set([...current, publicUrl])));
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "Failed to upload photo");
+    } finally {
+      setIsPhotoUpdating(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
+
+  const handleSetCover = async (imageUrl: string) => {
+    if (!property) return;
+    setIsPhotoUpdating(true);
+    setPhotoError(null);
+    try {
+      await setPropertyCoverImage(property.id, imageUrl);
+      setCoverImageUrl(imageUrl);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "Failed to set cover photo");
+    } finally {
+      setIsPhotoUpdating(false);
+    }
+  };
+
+  const handleRemovePhoto = async (imageUrl: string) => {
+    if (!property) return;
+    setIsPhotoUpdating(true);
+    setPhotoError(null);
+    try {
+      await removePropertyImage(property.id, imageUrl);
+      setPhotos((current) => current.filter((photo) => photo !== imageUrl));
+      if (coverImageUrl === imageUrl) setCoverImageUrl(null);
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : "Failed to remove photo");
+    } finally {
+      setIsPhotoUpdating(false);
     }
   };
 
@@ -186,39 +239,46 @@ export default function EditPropertyPage() {
                     </p>
                     <p className="text-xs text-[#5E6470]">Drag to reorder. High resolution images work best.</p>
                   </div>
-                  <button className="text-[#C5A572] text-xs font-semibold hover:underline shrink-0">
-                    Add only
+                  <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isPhotoUpdating} className="text-[#C5A572] text-xs font-semibold hover:underline shrink-0 disabled:opacity-50">
+                    Add photo
                   </button>
                 </div>
 
+                {photoError && <p className="mb-4 text-xs font-medium text-[#D64545]">{photoError}</p>}
+                <input ref={photoInputRef} type="file" accept="image/*" className="hidden" disabled={isPhotoUpdating} onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) handlePhotoUpload(file);
+                }} />
+
                 <div className="grid grid-cols-4 gap-4">
-                  {initialPhotos.map((photo) => (
+                  {photos.map((photo) => (
                     <div
-                      key={photo.id}
+                      key={photo}
                       className="relative h-56 rounded-2xl overflow-hidden border border-gray-100 group"
                     >
-                      <img src={photo.url} alt="" className="w-full h-full object-cover" />
-                      {photo.cover && (
+                      <img src={photo} alt="Property" className="w-full h-full object-cover" />
+                      {coverImageUrl === photo && (
                         <span className="absolute top-2 left-2 bg-[#C9A04A] text-white text-[9px] font-bold px-2.5 py-1 rounded-md">
                           COVER
                         </span>
                       )}
-                      <button className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <GripVertical className="w-3.5 h-3.5 text-white" />
-                      </button>
+                      <div className="absolute inset-x-2 bottom-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {coverImageUrl !== photo && <button type="button" onClick={() => handleSetCover(photo)} disabled={isPhotoUpdating} className="rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50">Set cover</button>}
+                        <button type="button" onClick={() => handleRemovePhoto(photo)} disabled={isPhotoUpdating} aria-label="Remove photo" className="ml-auto rounded-md bg-black/60 p-1 text-white disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
                     </div>
                   ))}
-                  <button className="h-56 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-2 text-[#9AA1AC] hover:text-[#C5A572]">
+                  <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isPhotoUpdating} className="h-56 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-2 text-[#9AA1AC] hover:text-[#C5A572] disabled:opacity-50">
                     <div className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center">
-                      <Plus className="w-4 h-4" />
+                      {isPhotoUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                     </div>
                     <span className="text-xs font-semibold">Add Photos</span>
                   </button>
                 </div>
 
                 <p className="text-[11px] text-[#9AA1AC] mt-3">
-                  Existing photos can&apos;t be deleted here.{" "}
-                  <button className="text-[#C5A572] font-semibold hover:underline">
+                  Use the controls on each photo to set the cover image or remove it.
+                  <button className="hidden">
                     Request removal from support →
                   </button>
                 </p>

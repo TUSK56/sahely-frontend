@@ -14,8 +14,8 @@ interface ChatMessage {
   isRead: boolean;
 }
 
-async function chatFetch(path: string, options: RequestInit = {}) {
-  return apiFetch(`/chat${path}`, {
+async function chatFetch(path: string, options: RequestInit = {}): Promise<any> {
+  return apiFetch<any>(`/chat${path}`, {
     ...options,
     cache: "no-store",
   });

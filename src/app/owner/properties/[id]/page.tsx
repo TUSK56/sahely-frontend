@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -8,8 +9,11 @@ import {
   Lock,
   CheckCircle2,
   AlertTriangle,
+  Camera,
+  Loader2,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
+import { getPhotographyStatus, requestProfessionalPhotography, type PhotographyStatus } from "@/src/services/ownerPropertyService";
 
 // Calendar day states for the visible sample month — not yet wired to
 // GET /properties/mine/calendar, kept as a static placeholder shape.
@@ -73,6 +77,55 @@ export default function OwnerPropertyDetailPage() {
   const { properties, isLoading, error } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
+  const [photographyStatus, setPhotographyStatus] = useState<PhotographyStatus | null>(null);
+  const [isPhotographyLoading, setIsPhotographyLoading] = useState(false);
+  const [isPhotographySubmitting, setIsPhotographySubmitting] = useState(false);
+  const [photographyError, setPhotographyError] = useState<string | null>(null);
+  const [photographyNotes, setPhotographyNotes] = useState("");
+
+  useEffect(() => {
+    if (!property) return;
+    let isCurrent = true;
+    void (async () => {
+      await Promise.resolve();
+      if (!isCurrent) return;
+      setIsPhotographyLoading(true);
+      setPhotographyError(null);
+      try {
+        const status = await getPhotographyStatus(property.id);
+        if (isCurrent) setPhotographyStatus(status);
+      } catch (error) {
+        if (isCurrent) setPhotographyError(error instanceof Error ? error.message : "Failed to load photography status");
+      } finally {
+        if (isCurrent) setIsPhotographyLoading(false);
+      }
+    })();
+    return () => { isCurrent = false; };
+  }, [property]);
+
+  const photographyLabel = !photographyStatus
+    ? "Not requested"
+    : photographyStatus.completed || photographyStatus.status?.toLowerCase() === "completed"
+      ? "Completed"
+      : "Requested — pending";
+  const hasActivePhotographyRequest = Boolean(
+    photographyStatus && (photographyStatus.requested || photographyStatus.completed || photographyStatus.status)
+  );
+
+  const handlePhotographyRequest = async () => {
+    if (!property) return;
+    setIsPhotographySubmitting(true);
+    setPhotographyError(null);
+    try {
+      await requestProfessionalPhotography(property.id, photographyNotes);
+      setPhotographyStatus({ status: "requested", requested: true, notes: photographyNotes.trim() || null });
+      setPhotographyNotes("");
+    } catch (error) {
+      setPhotographyError(error instanceof Error ? error.message : "Failed to request professional photography");
+    } finally {
+      setIsPhotographySubmitting(false);
+    }
+  };
 
   const location = property
     ? [property.city, property.governorate].filter(Boolean).join(", ") || "North Coast"
@@ -229,6 +282,31 @@ export default function OwnerPropertyDetailPage() {
               </div>
 
               {/* Smart Lock — placeholder until smart lock endpoints are wired */}
+              <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-6">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#F4EBE1] flex items-center justify-center shrink-0"><Camera className="w-5 h-5 text-[#C5A572]" /></div>
+                    <div>
+                      <p className="text-[#1A1A1A] font-bold text-base">Professional Photography</p>
+                      <p className="text-[#5E6470] text-xs mt-0.5">Request a Sahely team photo session for this property.</p>
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${photographyLabel === "Completed" ? "bg-[#EAF7EE] text-[#1B7A43]" : hasActivePhotographyRequest ? "bg-[#F4EBE1] text-[#8A6A2E]" : "bg-gray-100 text-[#5E6470]"}`}>
+                    {isPhotographyLoading ? "Checking…" : photographyLabel}
+                  </span>
+                </div>
+                {photographyError && <p className="mb-3 text-xs font-medium text-[#D64545]">{photographyError}</p>}
+                {!isPhotographyLoading && !hasActivePhotographyRequest && (
+                  <div className="flex flex-col gap-3">
+                    <textarea value={photographyNotes} onChange={(event) => setPhotographyNotes(event.target.value)} placeholder="Optional notes for the photography team" rows={2} className="w-full resize-none rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-[#C5A572]" />
+                    <button type="button" onClick={handlePhotographyRequest} disabled={isPhotographySubmitting} className="flex w-fit items-center gap-2 rounded-xl bg-[#1B2A41] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#243652] disabled:opacity-60">
+                      {isPhotographySubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Request professional photography
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="bg-[#1B2A41] rounded-2xl px-6 py-11 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-white font-bold text-base">Smart Lock</p>

@@ -48,7 +48,9 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ];
 
-export default function OwnerConciergePage() {
+export type ConciergeRole = "renter" | "owner" | "broker";
+
+export default function OwnerConciergePage({ role = "owner" }: { role?: ConciergeRole }) {
   const router = useRouter();
   const [inquiries, setInquiries] = useState<InquiryThread[]>(INITIAL_INQUIRIES);
   const [activeInquiryId, setActiveInquiryId] = useState<string | null>("inq-1");
@@ -112,7 +114,7 @@ export default function OwnerConciergePage() {
           createdAt: new Date().toISOString(),
         };
         setTimeout(() => {
-          router.push("/owner/support/sos");
+          router.push(`/${role}/support/sos`);
         }, 1200);
       } else {
         reply = {
@@ -146,7 +148,9 @@ export default function OwnerConciergePage() {
       {
         id: crypto.randomUUID(),
         sender: "ai",
-        text: "Marhaba! Start a new conversation. How can I assist you with your luxury properties or stays today?",
+        text: role === "broker"
+          ? "Marhaba! How can I help with your referred properties, commissions, or client leads today?"
+          : "Marhaba! Start a new conversation. How can I assist you with your luxury properties or stays today?",
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -192,7 +196,7 @@ export default function OwnerConciergePage() {
   };
 
   const handleBookTour = () => {
-    handleSendMessage("I want to book a property tour.");
+    handleSendMessage(role === "broker" ? "I want to refer a property." : "I want to book a property tour.");
   };
 
   const handlePropertyCheckDates = (propertyId: string) => {
@@ -200,7 +204,7 @@ export default function OwnerConciergePage() {
   };
 
   const handlePropertyDetails = (propertyId: string) => {
-    router.push(`/owner/properties/${propertyId}`);
+    router.push(role === "broker" ? `/broker/referred/${propertyId}` : `/${role}/properties/${propertyId}`);
   };
 
   return (
@@ -220,7 +224,7 @@ export default function OwnerConciergePage() {
           onInquirySelect={handleSelectInquiry}
           onNewInquiry={handleNewInquiry}
           onBookTour={handleBookTour}
-          userRole="owner"
+          userRole={role}
         />
 
         {/* Right Side: Main Chat Interface */}

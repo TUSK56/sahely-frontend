@@ -47,6 +47,7 @@ export interface OwnerProperty {
   averageRating: string;
   totalReviews: number;
   coverImageUrl?: string | null;
+  images?: string[];
 }
 
 export interface GetMyPropertiesResponse {

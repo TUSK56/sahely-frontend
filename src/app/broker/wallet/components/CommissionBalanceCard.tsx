@@ -47,12 +47,12 @@ export function CommissionBalanceCard({
         className="w-full rounded-xl bg-[#C5A572B8] text-white font-semibold text-sm py-3.5
          transition-colors hover:bg-[#B8935A]  cursor-pointer"
       >
-        Withdraw to Bank
+        Withdrawals coming soon
       </button>
 
       {!isAccountVerified && (
         <p className="text-center text-xs text-[#6B7280]">
-          Locked until your account is verified
+          Bank-account encryption is being finalized
         </p>
       )}
     </div>

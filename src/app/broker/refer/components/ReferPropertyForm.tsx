@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ChevronDown, Copy, Check } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ChevronDown, Check } from "lucide-react";
 import Button from "@/src/components/ui/Button";
-import { useReferral } from "@/src/features/hooks/useReferral";
+import { generateBrokerReferralLink, type BrokerReferral } from "@/src/lib/api/broker";
 import { submitPropertyReferral } from "@/src/lib/api/referral";
 import { ApiError } from "@/src/lib/api/client";
 import { LOCATION_AREAS } from "../data/locationAreas";
@@ -29,11 +29,13 @@ const INITIAL_STATE: ReferFormState = {
 };
 
 export function ReferPropertyForm() {
-  const { referral } = useReferral();
+  const [referral, setReferral] = useState<BrokerReferral | null>(null);
   const [form, setForm] = useState<ReferFormState>(INITIAL_STATE);
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => { generateBrokerReferralLink().then(setReferral).catch(() => undefined); }, []);
 
   const handleChange = (field: keyof ReferFormState) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -42,7 +44,7 @@ export function ReferPropertyForm() {
   };
 
   const handleCopyLink = () => {
-    const link = referral?.referral_link || referral?.referral_code;
+    const link = referral?.link || referral?.code;
     if (!link) return;
     navigator.clipboard.writeText(link);
     setCopied(true);
@@ -137,7 +139,7 @@ export function ReferPropertyForm() {
       <button
         type="button"
         onClick={handleCopyLink}
-        disabled={!referral?.referral_code}
+        disabled={!referral?.link && !referral?.code}
         className="flex items-center justify-center gap-2
          rounded-xl border border-dashed border-[#C5A358]
          bg-[#C5A3580D] px-5 py-3.5 text-sm  

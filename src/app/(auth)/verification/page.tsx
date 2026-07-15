@@ -8,12 +8,40 @@ import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import AuthNav from "@/src/components/ui/AuthNav";
 import { sendPhoneOtp, verifyPhoneOtp } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
-import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+import { getSessionId, saveRegistrationDraft, getRegistrationDraft } from "@/src/lib/registration-store";
 
 const TOTAL_STEPS = 5;
 const CURRENT_STEP = 4;
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 57;
+
+function maskPhoneNumber(phone: string): string {
+  if (!phone) return "";
+  const clean = phone.replace(/[^\d+]/g, "");
+  if (clean.length < 7) {
+    return clean.slice(0, 3) + "***" + clean.slice(-2);
+  }
+  if (clean.startsWith("+20") && clean.length >= 12) {
+    const country = "+20";
+    const prefix = clean.slice(3, 6);
+    const last = clean.slice(-2);
+    const maskedLength = clean.length - 8;
+    const asterisks = "*".repeat(Math.max(3, maskedLength));
+    return `${country} ${prefix} ${asterisks} ${last}`;
+  } else if (clean.startsWith("+") && clean.length >= 10) {
+    const countryEnd = clean.length - 10;
+    const country = clean.slice(0, countryEnd + 1);
+    const prefix = clean.slice(countryEnd + 1, countryEnd + 4);
+    const last = clean.slice(-2);
+    const asterisks = "*".repeat(clean.length - country.length - prefix.length - 2);
+    return `${country} ${prefix} ${asterisks} ${last}`;
+  } else {
+    const prefix = clean.slice(0, 4);
+    const last = clean.slice(-2);
+    const asterisks = "*".repeat(Math.max(3, clean.length - 6));
+    return `${prefix} ${asterisks} ${last}`;
+  }
+}
 
 export default function verification() {
   const router = useRouter();
@@ -21,6 +49,7 @@ export default function verification() {
   const [countdown, setCountdown] = useState(RESEND_SECONDS);
   const [canResend, setCanResend] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [maskedPhone, setMaskedPhone] = useState<string>("");
   const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState("");
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -38,14 +67,35 @@ export default function verification() {
       return;
     }
 
+    const draft = getRegistrationDraft();
+    let phoneVal = (draft.phone as string) || "";
+    if (!phoneVal && draft.data) {
+      const data = draft.data as Record<string, any>;
+      phoneVal = data.phone || data.user?.phone || "";
+    }
+    if (phoneVal) {
+      setMaskedPhone(maskPhoneNumber(phoneVal));
+    }
+
+    // Prevent duplicate OTP requests (e.g. React Strict Mode in dev, page refreshes)
+    const sentKey = `sahely_otp_sent_${id}`;
+    if (sessionStorage.getItem(sentKey)) {
+      return;
+    }
+
     if (hasSentInitialOtp.current) return;
     hasSentInitialOtp.current = true;
 
-    sendPhoneOtp(id).catch((err) => {
-      const message =
-        err instanceof ApiError ? err.message : "Couldn't send the verification code. Try Resend.";
-      setError(message);
-    });
+    sendPhoneOtp(id)
+      .then(() => {
+        sessionStorage.setItem(sentKey, "true");
+      })
+      .catch((err) => {
+        hasSentInitialOtp.current = false;
+        const message =
+          err instanceof ApiError ? err.message : "Couldn't send the verification code. Try Resend.";
+        setError(message);
+      });
   }, [router]);
 
   // Countdown timer
@@ -204,7 +254,7 @@ export default function verification() {
             </h1>
             <p className="text-gray-400 text-sm mb-8 leading-relaxed max-w-sm">
               We have sent a 6-digit verification code to your mobile number{" "}
-              <span className="text-gray-600 font-medium">+20 101 ***** 68</span>
+              <span className="text-gray-600 font-medium">{maskedPhone || "+20 101 ***** 68"}</span>
             </p>
 
             {/* OTP inputs */}

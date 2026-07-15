@@ -14,11 +14,14 @@ import { CommissionStatsRow } from "./components/CommissionStatsRow";
 import { TierBanner } from "./components/TierBanner";
 import { RecentCommissionsList } from "./components/RecentCommissionsList";
 import { BrokerWalletSkeleton } from "./components/BrokerWalletSkeleton";
+import { BrokerPerks } from "./components/BrokerPerks";
 import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
+import { useBrokerPerks } from "@/src/features/hooks/useBrokerData";
 
 export default function BrokerWalletPage() {
   const router = useRouter();
   const { summary, commissions, isLoading, error, refetch } = useBrokerWallet();
+  const { perks } = useBrokerPerks();
   const [period, setPeriod] = useState<BrokerWalletPeriod>("thisMonth");
 
   console.log("[wallet-debug][broker/wallet/page] render", {
@@ -55,7 +58,7 @@ export default function BrokerWalletPage() {
                   currency={summary.currency}
                   clearanceNote={summary.clearanceNote}
                   isAccountVerified={summary.isAccountVerified}
-                  onWithdraw={() => router.push("/broker/WithdrawalRequested")}
+                  onWithdraw={() => router.push("/broker/payout")}
                 />
 
                 <WalletPeriodToggle activePeriod={period} onChange={setPeriod} />
@@ -63,6 +66,8 @@ export default function BrokerWalletPage() {
                 <CommissionStatsRow stats={summary.stats[period]} period={period} />
 
                 <TierBanner tier={summary.tier} />
+
+                <BrokerPerks perks={perks} />
 
                 <RecentCommissionsList commissions={commissions} />
               </>

@@ -10,8 +10,8 @@ import LinkedCardsList, { LinkedCard } from "@/src/app/renter/profile/paymentMet
 import { createPaymentIntent } from "@/src/app/renter/profile/paymentMethod/lib/paymentsApi";
 
 const INITIAL_LINKED_CARDS: LinkedCard[] = [
-  { id: "1", brand: "Visa Platinum", last4: "8241", accentClass: "bg-[#1B2A41]" },
-  { id: "2", brand: "Mastercard World Elite", last4: "3390", accentClass: "bg-[#B8935A]" },
+  { id: "1", brand: "Visa Platinum", last4: "8241" },
+  { id: "2", brand: "Mastercard World Elite", last4: "3390" },
 ];
 
 export default function OwnerPaymentCardPage() {

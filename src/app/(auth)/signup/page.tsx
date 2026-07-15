@@ -9,7 +9,9 @@ import signupImg from "@/public/images/signupImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import { registerStep2 } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
-import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+import { getRegistrationDraft, getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+import { loginWithGoogle } from "@/src/lib/api/login";
+import GoogleSignInButton from "@/src/components/auth/GoogleSignInButton";
 
 interface FormData {
   fullName: string;
@@ -46,6 +48,7 @@ export default function Page() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [step] = useState(2);
   const totalSteps = 5;
   const router = useRouter();
@@ -151,7 +154,11 @@ export default function Page() {
         terms_accepted: formData.agreeToTerms,
       });
 
-saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
+saveRegistrationDraft({
+  ...response,
+  accountDetailsSubmitted: true,
+  phone: formData.phoneNumber.replace(/\s/g, ""),
+});
   router.push("/email-verification");
 } catch (error) {
   if (error instanceof ApiError) {
@@ -178,6 +185,21 @@ saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
   setIsLoading(false);
 }
 };
+  const handleGoogleCredential = async (idToken: string) => {
+    const draft = getRegistrationDraft();
+    const role = draft.role;
+    setSubmitError(null);
+    setIsGoogleLoading(true);
+    try {
+      await loginWithGoogle(idToken, {
+        role: role === "renter" || role === "owner" || role === "broker" ? role : undefined,
+        registrationSessionId: getSessionId(),
+      });
+      router.push("/welcome");
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
   return (
     <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
 
@@ -390,6 +412,14 @@ saveRegistrationDraft({ ...response, accountDetailsSubmitted: true });
                 Login
               </Link>
             </p>
+            <GoogleSignInButton
+              context="signup"
+              className="mt-3"
+              loading={isGoogleLoading}
+              disabled={isLoading}
+              onCredential={handleGoogleCredential}
+              onError={setSubmitError}
+            />
           </div>
         </div>
       </div>

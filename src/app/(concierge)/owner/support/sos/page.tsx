@@ -13,8 +13,8 @@ interface ChatMessage {
   createdAt: string;
 }
 
-async function chatFetch(path: string, options: RequestInit = {}) {
-  return apiFetch(`/chat${path}`, {
+async function chatFetch(path: string, options: RequestInit = {}): Promise<any> {
+  return apiFetch<any>(`/chat${path}`, {
     ...options,
     cache: "no-store",
   });
@@ -32,7 +32,9 @@ function normalizeMessage(raw: any): ChatMessage {
   };
 }
 
-export default function SOSLiveSupportPage() {
+export type SOSRole = "renter" | "owner" | "broker";
+
+export default function SOSLiveSupportPage({ role = "owner" }: { role?: SOSRole }) {
   const router = useRouter();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -91,8 +93,9 @@ export default function SOSLiveSupportPage() {
     async function initConversation() {
       try {
         setLoading(true);
-        const initialMessage =
-          "Hi, I need urgent support regarding my property.";
+        const initialMessage = role === "broker"
+          ? "Hi, I need urgent support regarding my broker account or referral."
+          : "Hi, I need urgent support regarding my property.";
 
         const created = await chatFetch("/conversations", {
           method: "POST",
@@ -129,7 +132,7 @@ export default function SOSLiveSupportPage() {
       if (pollRef.current) clearInterval(pollRef.current);
       if (unreadPollRef.current) clearInterval(unreadPollRef.current);
     };
-  }, [fetchMessages, fetchUnreadCount, markAsRead]);
+  }, [fetchMessages, fetchUnreadCount, markAsRead, role]);
 
   useEffect(() => {
     if (!conversationId) return;

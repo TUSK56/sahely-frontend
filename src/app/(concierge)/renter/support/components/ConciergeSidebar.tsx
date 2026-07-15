@@ -15,7 +15,7 @@ interface ConciergeSidebarProps {
   onInquirySelect: (id: string) => void;
   onNewInquiry: () => void;
   onBookTour?: () => void;
-  userRole?: "renter" | "owner";
+  userRole?: "renter" | "owner" | "broker";
 }
 
 export default function ConciergeSidebar({
@@ -28,11 +28,17 @@ export default function ConciergeSidebar({
 }: ConciergeSidebarProps) {
   const router = useRouter();
 
-  const navItems = [
-    { label: "Past Rentals", icon: History, onClick: () => router.push(`/${userRole}/booking`) },
-    { label: "Saved Properties", icon: Bookmark, onClick: () => router.push(`/${userRole}/wishlist`) },
-    { label: "Profile", icon: User, onClick: () => router.push(`/${userRole}/profile`) },
-  ];
+  const navItems = userRole === "broker"
+    ? [
+        { label: "Referred Properties", icon: History, onClick: () => router.push("/broker/referred") },
+        { label: "Portfolio", icon: Bookmark, onClick: () => router.push("/broker/portfolio") },
+        { label: "Profile", icon: User, onClick: () => router.push("/broker/profile") },
+      ]
+    : [
+        { label: "Past Rentals", icon: History, onClick: () => router.push(`/${userRole}/booking`) },
+        { label: "Saved Properties", icon: Bookmark, onClick: () => router.push(`/${userRole}/wishlist`) },
+        { label: "Profile", icon: User, onClick: () => router.push(`/${userRole}/profile`) },
+      ];
 
   return (
     <div className="w-[280px] border-r border-[#1B2A41]/10 bg-white flex flex-col h-full shrink-0 select-none">
@@ -116,7 +122,7 @@ export default function ConciergeSidebar({
           className="w-full flex items-center justify-center gap-2.5 py-4 rounded-xl bg-[#1B2A41] hover:bg-[#243652] text-white text-[12.5px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#1B2A41]/10 hover:shadow-lg active:scale-[0.98]"
         >
           <Sparkles className="w-4 h-4 text-[#C5A572]" />
-          Book a Tour
+          {userRole === "broker" ? "Refer a Property" : "Book a Tour"}
         </button>
       </div>
 

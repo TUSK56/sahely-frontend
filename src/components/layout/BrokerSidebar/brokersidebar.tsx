@@ -5,7 +5,7 @@ import {
   LogOut, Building2, Briefcase, UserPlus, Menu, X
 } from "lucide-react";
 import { FaConciergeBell } from "react-icons/fa";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import Link from "next/link";
@@ -13,6 +13,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/src/lib/api/auth";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useTranslations } from "next-intl";
+import { apiFetch } from "@/src/lib/api/client";
+
+function isSectionActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function BrokerSidebar() {
   const pathname = usePathname();
@@ -22,6 +27,8 @@ export default function BrokerSidebar() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [unreadSupportCount, setUnreadSupportCount] = useState(0);
+  const unreadPollRef = useRef<NodeJS.Timeout | null>(null);
   const { profile } = useProfile();
 
   const handleLogout = async () => {
@@ -41,13 +48,34 @@ export default function BrokerSidebar() {
     };
   }, [isOpen]);
 
+  const fetchUnreadSupportCount = useCallback(async () => {
+    try {
+      const data = await apiFetch<any>("/chat/unread-count", { cache: "no-store" });
+      setUnreadSupportCount(data?.data?.count ?? data?.count ?? 0);
+    } catch (error) {
+      console.error("fetchUnreadSupportCount error", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadSupportCount();
+    unreadPollRef.current = setInterval(fetchUnreadSupportCount, 10000);
+    return () => { if (unreadPollRef.current) clearInterval(unreadPollRef.current); };
+  }, [fetchUnreadSupportCount]);
+
+  useEffect(() => {
+    const handleChatRead = () => { setUnreadSupportCount(0); fetchUnreadSupportCount(); };
+    window.addEventListener("support-chat-read", handleChatRead);
+    return () => window.removeEventListener("support-chat-read", handleChatRead);
+  }, [fetchUnreadSupportCount]);
+
   const brokerItems = [
     { icon: <Home className="w-5 h-5" />, label: t("home"), href: "/broker/dashboard" },
     { icon: <Building2 className="w-5 h-5" />, label: t("referredProperties"), href: "/broker/referred" },
     { icon: <Briefcase className="w-5 h-5" />, label: t("portfolio"), href: "/broker/portfolio" },
     { icon: <UserPlus className="w-5 h-5" />, label: t("refer"), href: "/broker/refer" },
     { icon: <Wallet className="w-5 h-5" />, label: t("wallet"), href: "/broker/wallet" },
-    { icon: <HelpCircle className="w-5 h-5" />, label: t("support"), href: "/broker/support" },
+    { icon: <HelpCircle className="w-5 h-5" />, label: t("support"), href: "/broker/support", badge: unreadSupportCount },
     { icon: <User className="w-5 h-5" />, label: t("profile"), href: "/broker/profile" },
   ];
 
@@ -57,8 +85,8 @@ export default function BrokerSidebar() {
     { icon: <FaConciergeBell className="w-5 h-5" />, label: t("services"), href: "/broker/services" },
   ];
 
-  const renderLink = (item: { icon: React.ReactNode; label: string; href: string }) => {
-    const isActive = pathname === item.href;
+  const renderLink = (item: { icon: React.ReactNode; label: string; href: string; badge?: number }) => {
+    const isActive = isSectionActive(pathname, item.href);
     return (
       <Link
         key={item.label}
@@ -73,7 +101,8 @@ export default function BrokerSidebar() {
         <div className={isActive ? "text-[#1B2A41]" : "text-[#5E6470]"}>
           {item.icon}
         </div>
-        <span className="text-sm">{item.label}</span>
+        <span className="flex-1 text-sm">{item.label}</span>
+        {!!item.badge && item.badge > 0 && <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${isActive ? "bg-[#1B2A41] text-white" : "bg-[#D6392E] text-white"}`}>{item.badge > 9 ? "9+" : item.badge}</span>}
       </Link>
     );
   };

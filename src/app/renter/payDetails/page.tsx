@@ -229,6 +229,7 @@ function PayDetailsPageContent() {
     setInfants,
     handleBook,
   } = useBooking({
+    propertyId: property.id,
     pricePerNight: property.pricePerNight,
     serviceFee: property.serviceFee,
   });
