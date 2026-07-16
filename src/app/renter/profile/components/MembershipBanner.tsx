@@ -1,5 +1,8 @@
+"use client";
+
 import { ChevronRight, LucideIcon, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 interface MembershipBannerProps {
   tier: string;
@@ -24,6 +27,7 @@ export default function MembershipBanner({
   showChevron = false,
 }: MembershipBannerProps) {
   const router = useRouter();
+  const t = useTranslations("Profile");
   return (
     <button onClick={() => router.push(href)} className="w-full text-left cursor-pointer">
       <div className={`${bgColor} rounded-2xl px-5 py-6.5 flex items-center gap-3 hover:opacity-95 transition-opacity`}>
@@ -33,7 +37,7 @@ export default function MembershipBanner({
         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
           <p className="text-white text-sm font-semibold">{tier}</p>
           <span className="text-gray-300 text-xs font-medium truncate block">
-            {extraInfo || "Enjoy your exclusive benefits!"}
+            {extraInfo || t("exclusiveBenefits")}
           </span>
         </div>
         {showChevron && <ChevronRight className="w-4 h-4 text-white/40 shrink-0" />}

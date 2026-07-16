@@ -28,11 +28,25 @@ export function ArrivalChecklistSection({
     );
   }
 
+  if (loading) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 text-sm text-[#5E6470]">
+        Loading checklist…
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 text-sm text-red-500">
+        {error}
+      </div>
+    );
+  }
+
   return (
     <ArrivalChecklist
-      items={items}
-      loading={loading}
-      error={error}
+      items={items ?? []}
       onToggle={toggleItem}
       onReportIssue={onReportIssue}
     />

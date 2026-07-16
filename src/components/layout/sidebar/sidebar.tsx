@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { logoutUser } from "@/src/lib/api/auth";
 import { apiFetch } from "@/src/lib/api/client";
 import { useProfile } from "@/src/features/hooks/useProfile";
+import { useTranslations } from "next-intl";
 
 function isSectionActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -21,6 +22,9 @@ function isSectionActive(pathname: string, href: string) {
 export default function Sidebar() {
   const pathname = usePathname();
   const { profile } = useProfile();
+  const navigation = useTranslations("Navigation");
+  const common = useTranslations("Common");
+  const sidebar = useTranslations("Sidebar");
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -77,27 +81,27 @@ useEffect(() => {
   }, [isOpen]);
 
   const navItems = [
-    { icon: <Home className="w-5 h-5" />, label: "Home", href: "/renter/dashboard" },
-    { icon: <Heart className="w-5 h-5" />, label: "Wishlist", href: "/renter/wishlist" },
-    { icon: <CalendarDays className="w-5 h-5" />, label: "My Bookings", href: "/renter/booking" },
-    { icon: <FaConciergeBell className="w-5 h-5" />, label: "Services", href: "/renter/services" },
-    { icon: <Wallet className="w-5 h-5" />, label: "Wallet", href: "/renter/wallet" },
-    { icon: <Waves className="w-5 h-5" />, label: "AL MAWSEM", href: "/renter/mawsem" },
-    { icon: <HelpCircle className="w-5 h-5" />, label: "Support", href: "/renter/support", badge: unreadSupportCount },
-    { icon: <User className="w-5 h-5" />, label: "Profile", href: "/renter/profile" },
+    { icon: <Home className="w-5 h-5" />, label: navigation("home"), href: "/renter/dashboard" },
+    { icon: <Heart className="w-5 h-5" />, label: navigation("wishlist"), href: "/renter/wishlist" },
+    { icon: <CalendarDays className="w-5 h-5" />, label: navigation("bookings"), href: "/renter/booking" },
+    { icon: <FaConciergeBell className="w-5 h-5" />, label: navigation("services"), href: "/renter/services" },
+    { icon: <Wallet className="w-5 h-5" />, label: navigation("wallet"), href: "/renter/wallet" },
+    { icon: <Waves className="w-5 h-5" />, label: navigation("mawsem"), href: "/renter/mawsem" },
+    { icon: <HelpCircle className="w-5 h-5" />, label: navigation("support"), href: "/renter/support", badge: unreadSupportCount },
+    { icon: <User className="w-5 h-5" />, label: navigation("profile"), href: "/renter/profile" },
   ];
   return (
     <div>
       {/* Mobile top bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 z-40">
         <div className="flex items-center gap-2">
-          <Image src={sahelyLogo} alt="Sahely logo" width={28} height={28} className="object-contain" />
-          <span className="text-sm font-semibold tracking-[0.15em] uppercase text-[#C5A572]">Sahely</span>
+          <Image src={sahelyLogo} alt={common("sahelyLogo")} width={28} height={28} className="object-contain" />
+          <span className="text-sm font-semibold tracking-[0.15em] uppercase text-[#C5A572]">{common("brand")}</span>
         </div>
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          aria-label="Open menu"
+          aria-label={common("openMenu")}
           className="w-9 h-9 flex items-center justify-center rounded-lg text-[#1B2A41] hover:bg-gray-50 transition-colors"
         >
           <Menu className="w-5 h-5" />
@@ -123,12 +127,12 @@ useEffect(() => {
       >
         {/* Logo */}
         <div className="px-6 pt-6 pb-5 flex items-center gap-3">
-          <Image src={sahelyLogo} alt="Sahely logo" width={36} height={36} className="object-contain" />
-          <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">Sahely</span>
+          <Image src={sahelyLogo} alt={common("sahelyLogo")} width={36} height={36} className="object-contain" />
+          <span className="text-lg font-semibold tracking-[0.2em] uppercase text-[#C5A572]">{common("brand")}</span>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            aria-label="Close menu"
+            aria-label={common("closeMenu")}
             className="md:hidden ml-auto text-[#5E6470] hover:text-[#1A1A1A] transition-colors"
           >
             <X className="w-5 h-5" />
@@ -141,12 +145,12 @@ useEffect(() => {
           <div className="absolute -bottom-12 -right-8 w-32 h-32 bg-white/[0.06] rounded-full pointer-events-none" />
           
           <div className="relative z-10">
-           <p className="text-[#C5A572] text-[10px] font-bold mb-2 tracking-widest uppercase leading-normal pt-0.5">TODAY</p>
+           <p className="text-[#C5A572] text-[10px] font-bold mb-2 tracking-widest uppercase leading-normal pt-0.5">{common("today")}</p>
             <p className="text-white text-lg font-bold leading-snug mb-3">
-              Welcome back,<br />{profile?.firstName?.toLowerCase()}
+              {common("welcomeBack")}<br />{profile?.firstName?.toLowerCase()}
             </p>
             <p className="text-white/60 text-[11px] leading-relaxed">
-              &quot;Experience coastal luxury, tailored to your lifestyle. Your seamless stay begins here.&quot;
+              &quot;{sidebar("renterWelcome")}&quot;
             </p>
           </div>
         </div>
@@ -189,7 +193,7 @@ useEffect(() => {
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B2A41] text-white hover:bg-[#243652] transition-colors font-medium disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <LogOut className="w-5 h-5" />
-            <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
+            <span className="text-sm">{isLoggingOut ? navigation("loggingOut") : navigation("logout")}</span>
           </button>
         </div>
       </aside>

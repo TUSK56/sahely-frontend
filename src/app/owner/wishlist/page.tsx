@@ -24,11 +24,56 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
-import {
-  getWishlist,
-  removeFromWishlist,
-  WishlistItem,
-} from "@/src/lib/wishlistStore";
+import { getOrCreateDefaultWishlistId } from "@/src/lib/api/wishlistMembership";
+import { getWishlistById, removePropertyFromWishlist } from "@/src/lib/api/wishlists";
+
+interface WishlistItem {
+  id: string;
+  title: string;
+  location: string;
+  price: number;
+  rating: number;
+  beds: number;
+  baths?: number;
+  pool?: boolean;
+  image: string | null;
+  badge?: string;
+  availability?: string;
+  availabilityStatus?: string;
+  comment?: string;
+  category: string;
+}
+
+function mapApiPropertyToWishlistItem(p: any): WishlistItem {
+  const nightlyRate = parseFloat(p.nightlyRate ?? p.nightly_rate ?? "0") || 0;
+  const price = nightlyRate > 0 ? nightlyRate : (p.pricePerNight ?? p.price_per_night ?? 0);
+  const beds = p.bedrooms ?? p.beds ?? 2;
+  const baths = p.bathrooms ?? p.baths ?? 1;
+  const city = p.city ?? p.location?.city ?? "";
+  const governorate = p.governorate ?? p.location?.address ?? "";
+  const locationStr = [city, governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
+  const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 4.8;
+  const type = (p.propertyType ?? p.property_type ?? p.type ?? "chalet").toLowerCase();
+  const image = p.coverImageUrl
+    ?? (p.images && p.images.length > 0 ? p.images[0] : null);
+
+  return {
+    id: p.id,
+    title: p.title ?? "Luxury Stay",
+    location: locationStr,
+    price,
+    rating,
+    beds,
+    baths,
+    pool: false,
+    image,
+    badge: type.charAt(0).toUpperCase() + type.slice(1),
+    availability: "Available Anytime",
+    availabilityStatus: "anytime",
+    comment: p.description ? `${String(p.description).slice(0, 60)}…` : undefined,
+    category: "Summer '24 Retreats",
+  };
+}
 import CompareCollection from "./CompareCollection";
 import OwnerSidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 
@@ -62,6 +107,9 @@ const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572"
 export default function WishlistPage() {
   const router = useRouter();
   const [items, setItems] = useState<WishlistItem[]>([]);
+  const [wishlistId, setWishlistId] = useState<string | null>(null);
+const [loading, setLoading] = useState(true);
+const [loadError, setLoadError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
   // Card Selection & Compare State
@@ -149,24 +197,48 @@ export default function WishlistPage() {
   const [activeCategory, setActiveCategory] = useState<string>("Summer '24 Retreats");
 
   useEffect(() => {
-    const loadWishlist = () => {
-      const wishlist = getWishlist();
-      setItems(wishlist);
-    };
+    let cancelled = false;
+
+    async function loadWishlist() {
+      try {
+        setLoading(true);
+        setLoadError(null);
+        const id = await getOrCreateDefaultWishlistId();
+        if (cancelled) return;
+        setWishlistId(id);
+        const detail = await getWishlistById(id);
+        if (cancelled) return;
+        const rawProperties = (detail.properties ?? []) as any[];
+        setItems(rawProperties.map(mapApiPropertyToWishlistItem));
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load wishlist.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
 
     loadWishlist();
-    window.addEventListener("wishlist-updated", loadWishlist);
+    window.addEventListener("wishlist-membership-updated", loadWishlist);
     return () => {
-      window.removeEventListener("wishlist-updated", loadWishlist);
+      cancelled = true;
+      window.removeEventListener("wishlist-membership-updated", loadWishlist);
     };
   }, []);
 
-  const handleRemove = (id: string | number) => {
+const handleRemove = async (id: string | number) => {
+    if (!wishlistId) return;
     setRemovingId(id);
-    setTimeout(() => {
-      removeFromWishlist(id);
+    try {
+      await removePropertyFromWishlist(wishlistId, String(id));
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      window.dispatchEvent(new Event("wishlist-membership-updated"));
+    } catch {
+      
+    } finally {
       setRemovingId(null);
-    }, 300);
+    }
   };
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -436,11 +508,21 @@ export default function WishlistPage() {
                           }`}
                         >
                           <div className="relative h-[190px] overflow-hidden shrink-0">
-                            <img
-                              src={item.image}
-                              alt={item.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                            />
+                            {item.image ? (
+  <img
+    src={item.image}
+    alt={item.title}
+    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+  />
+) : (
+  <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  </div>
+)}
                             
                             <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
