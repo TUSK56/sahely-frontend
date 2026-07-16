@@ -9,18 +9,14 @@ import {
   Bath,
   Users,
   Calendar,
-  Clock,
   Wifi,
   Waves,
   Umbrella,
-  MessageSquare,
   Loader2,
   X,
   AlertTriangle,
 } from "lucide-react";
-import { FaPlus } from "react-icons/fa6";
 import { MdLockOutline } from "react-icons/md";
-import { MOCK_PROPERTIES } from "@/src/constant/property";
 import {
   getMyBookings,
   cancelBooking,
@@ -28,17 +24,14 @@ import {
   useMawsemToken,
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
+import { getPropertyById } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
+import { classifyBookings } from "@/src/features/bookings/classifyBookings";
 import { ApiError } from "@/src/lib/api/client";
 import { Award, Sparkles, CheckCircle2 } from "lucide-react";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 type FilterTab = { label: string; href: string };
-
-const FILTER_TABS: FilterTab[] = [
-  { label: "All", href: "/renter/booking" },
-  { label: "Upcoming", href: "/renter/booking/upcoming" },
-  { label: "Active", href: "/renter/booking/active" },
-  { label: "Past", href: "/renter/booking/past" },
-];
 
 const INCLUDED_ICONS: Record<string, React.ReactNode> = {
   Pool: <Waves className="w-3.5 h-3.5 text-[#5E6470]" />,
@@ -89,20 +82,32 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
     }
   };
 
-  const property = MOCK_PROPERTIES.find((p) => p.id === booking.property_id);
-  
+  const [property, setProperty] = useState<Property | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getPropertyById(booking.propertyId)
+      .then((res) => {
+        if (active && res.data) setProperty(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [booking.propertyId]);
+
   // Standard fields mapped or fell back
-  const checkInDate = new Date(booking.check_in);
-  const checkOutDate = new Date(booking.check_out);
+  const checkInDate = new Date(booking.checkIn);
+  const checkOutDate = new Date(booking.checkOut);
   const checkInFormatted = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const checkOutFormatted = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const nights = Math.max(1, Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24)));
   
-  const pricePerNight = property?.pricePerNight || Math.round(booking.total_price / nights);
+  const pricePerNight = property?.pricePerNight || Math.round(booking.totalPrice / nights);
   const subtotal = pricePerNight * nights;
-  const cleaningPlusVat = booking.total_price - subtotal;
+  const cleaningPlusVat = booking.totalPrice - subtotal;
   
-  const image = booking.property_image || property?.images[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
+  const image = booking.propertyImage || property?.images[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
   const extraImages = property?.images || [
     "https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=600&q=80",
     "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80"
@@ -159,9 +164,9 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
       {/* Image gallery */}
       <div className="grid grid-cols-2 gap-1" style={{ height: 260 }}>
         <div className="col-span-1 row-span-2 relative overflow-hidden" style={{ height: 260 }}>
-          <img src={image} alt={booking.property_name} className="w-full h-full object-cover" />
+          <img src={image} alt={booking.propertyName} className="w-full h-full object-cover" />
           <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-[#1B2A41] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
-            Ref: {booking.booking_ref}
+            Ref: {booking.bookingRef}
           </span>
         </div>
         <div className="overflow-hidden" style={{ height: 129 }}>
@@ -175,10 +180,10 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
       <div className="p-5 flex flex-col gap-5">
         {/* Title & Location */}
         <div>
-          <h2 className="font-bold text-xl text-[#1A1A1A] mb-1">{booking.property_name}</h2>
+          <h2 className="font-bold text-xl text-[#1A1A1A] mb-1">{booking.propertyName}</h2>
           <p className="text-[#5E6470] text-sm flex items-center gap-1">
             <MapPin className="w-4 h-4 shrink-0 text-[#C5A572]" />
-            {booking.location || property?.location.address || "North Coast, Egypt"}
+            {booking.location || property?.location?.address || "North Coast, Egypt"}
           </p>
         </div>
 
@@ -192,15 +197,15 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <BedDouble className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{(property as any)?.bedrooms || 3} Beds</span>
+              <span>{property?.bedrooms || 3} Beds</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Bath className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{(property as any)?.bathrooms || 2} Baths</span>
+              <span>{property?.bathrooms || 2} Baths</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Users className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{booking.number_of_guests} Guests</span>
+              <span>{booking.numberOfGuests} Guests</span>
             </div>
           </div>
         </div>
@@ -288,7 +293,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
             <div className="border-t border-[#EDEBE6] flex items-center justify-between px-4 py-3 bg-[#FAFAF8]">
               <span className="text-[#1A1A1A] font-semibold text-sm">Total paid</span>
               <span className="text-[#1B2A41] font-bold text-sm">
-                {booking.currency} {(booking.total_price ?? 0).toLocaleString()}
+                {booking.currency} {(booking.totalPrice ?? 0).toLocaleString()}
               </span>
             </div>
           </div>
@@ -486,6 +491,13 @@ function EmptyState() {
 }
 
 export default function UpcomingBookingsPage() {
+  const { basePath } = useRoleBasePath();
+  const FILTER_TABS: FilterTab[] = [
+    { label: "All", href: `${basePath}/booking` },
+    { label: "Upcoming", href: `${basePath}/booking/upcoming` },
+    { label: "Active", href: `${basePath}/booking/active` },
+    { label: "Past", href: `${basePath}/booking/past` },
+  ];
   const [bookings, setBookings] = useState<BookingItemResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -495,11 +507,7 @@ export default function UpcomingBookingsPage() {
     setError(null);
     try {
       const response = await getMyBookings();
-      // Filter for upcoming bookings (confirmed status, check-in is in future)
-      const nowStr = new Date().toISOString().split("T")[0]!;
-      const upcoming = (response.data || []).filter(
-        (b) => b.status === "confirmed" && b.check_in >= nowStr
-      );
+      const { upcoming } = classifyBookings(response.data || []);
       setBookings(upcoming);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load upcoming bookings.");

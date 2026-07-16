@@ -1,18 +1,18 @@
 "use client";
 
-import { useState } from "react";
 import { MapPin, Heart, Share2 } from "lucide-react";
 import { IoStar } from "react-icons/io5";
 import { AmenityBadge } from "@/src/components/ui/AmenityBadge";
 import { cn } from "@/src/lib/utils";
 import type { Property } from "@/src/types/property";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 
 interface PropertyHeaderProps {
   property: Property;
 }
 
 export function PropertyHeader({ property }: PropertyHeaderProps) {
-  const [saved, setSaved] = useState(false);
+  const { wishlisted: saved, toggling, toggle } = useWishlistToggle(property.id);
 
   return (
     <div className="space-y-3">
@@ -30,7 +30,8 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
           </button>
           <button
             aria-label={saved ? "Remove from saved" : "Save property"}
-            onClick={() => setSaved((s) => !s)}
+            onClick={() => void toggle()}
+            disabled={toggling}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F0E8] shadow transition hover:bg-[#EDE8DE]"
           >
             <Heart

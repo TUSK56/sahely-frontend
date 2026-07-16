@@ -1,6 +1,7 @@
 import { apiFetch } from "./client";
 import type {
   GetSavedCardsResponse,
+  PayWithWalletResponse,
   RawSavedCard,
   SavedCard,
   SaveCardTokenPayload,
@@ -32,15 +33,25 @@ export async function getSavedCards(): Promise<SavedCard[]> {
   return items.map(normalizeSavedCard);
 }
 
-export async function deleteSavedCard(cardId: string): Promise<void> {
-  await apiFetch<{ success: boolean }>(`/payments/cards/${encodeURIComponent(cardId)}`, {
-    method: "DELETE",
-  });
-}
 export async function saveCardToken(payload: SaveCardTokenPayload): Promise<SavedCard> {
   const res = await apiFetch<SaveCardTokenResponse>("/payments/cards", {
     method: "POST",
     body: JSON.stringify(payload),
   });
   return normalizeSavedCard(res.data);
+}
+
+/**
+ * `POST /bookings` only creates a payment HOLD — the backend's
+ * payment-hold-expiry cron cancels it if no payment is ever taken (confirmed
+ * live via this API's own OpenAPI spec: "[TEST ONLY] Run the
+ * payment-hold-expiry cron logic now"). This settles that hold from the
+ * renter's wallet balance so the booking is actually confirmed instead of
+ * silently expiring — must be called right after a successful create.
+ */
+export async function payWithWallet(bookingId: string): Promise<PayWithWalletResponse> {
+  return apiFetch<PayWithWalletResponse>("/payments/wallet-pay", {
+    method: "POST",
+    body: JSON.stringify({ booking_id: bookingId }),
+  });
 }

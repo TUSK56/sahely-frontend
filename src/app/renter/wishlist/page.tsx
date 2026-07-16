@@ -26,7 +26,7 @@ import {
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 import type { WishlistItem } from "@/src/lib/wishlistStore";
 import CompareCollection from "./CompareCollection";
-import Sidebar from "@/src/components/layout/sidebar/sidebar";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import {
   getMyWishlists,
   createWishlist,
@@ -122,6 +122,7 @@ function slugify(str: string): string {
 
 export default function WishlistPage() {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
   const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
@@ -175,8 +176,8 @@ export default function WishlistPage() {
   // Real collection link — uses the current origin so it works in any environment
   const origin = typeof window !== "undefined" ? window.location.origin : "https://sahely.app";
   const shareUrl = activeWishlistId
-    ? `${origin}/renter/wishlist/${activeWishlistId}`
-    : `${origin}/renter/wishlist`;
+    ? `${origin}${basePath}/wishlist/${activeWishlistId}`
+    : `${origin}${basePath}/wishlist`;
 
   // Invite link — directs friends to sign up and view this wishlist
   const inviteUrl = activeWishlistId
@@ -419,8 +420,6 @@ export default function WishlistPage() {
         }
       `}</style>
 
-      <Sidebar />
-
       <main className="flex-1 flex flex-row bg-[#F4EBE1] overflow-hidden h-screen">
 
         <div className="flex-1 flex flex-col overflow-hidden h-full">
@@ -588,7 +587,7 @@ export default function WishlistPage() {
                         </div>
 
                         <button
-                          onClick={() => router.push(`/renter/property/${item.id}`)}
+                          onClick={() => router.push(`${basePath}/property/${item.id}`)}
                           className={
                             idx === 0
                               ? "w-full border border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50 text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer"
@@ -657,7 +656,7 @@ export default function WishlistPage() {
                       Explore Mediterranean villas, lofts and retreats to add them to your curated wishlist.
                     </p>
                     <button
-                      onClick={() => router.push("/renter/dashboard")}
+                      onClick={() => router.push(`${basePath}/search`)}
                       className="bg-[#1B2A41] text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer"
                     >
                       Explore Retreats

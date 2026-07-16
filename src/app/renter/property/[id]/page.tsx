@@ -1,15 +1,15 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Navbar from "@/src/components/shared/Navbar";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { ReviewsList } from "../components/ReviewsList";
 import { PropertyMap } from "../components/PropertyMap";
 import { HouseRules } from "../components/HouseRules";
 import { PropertyDescription } from "../components/PropertyDescription";
 import { PropertyHeader } from "../components/PropertyHeader";
 import { PropertyGallery } from "../components/PropertyGallery";
-import { BookingCard } from "../components/BookingCard";
 import { PropertyHighlights } from "../components/PropertyHighlights";
 import {
   getPropertyById,
@@ -22,6 +22,8 @@ import { Loader2, AlertCircle, ShieldAlert, CheckCircle2 } from "lucide-react";
 
 export default function PropertyPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -191,7 +193,12 @@ export default function PropertyPage() {
           )}
         </div>
 
-        <BookingCard property={property} />
+        <button
+          onClick={() => router.push(`${basePath}/payDetails?propertyId=${property.id}`)}
+          className="w-full rounded-xl bg-[#1B2A41] py-3.5 text-sm font-bold text-white shadow transition hover:bg-[#243552] cursor-pointer"
+        >
+          Book Now
+        </button>
       </div>
     </main>
   );

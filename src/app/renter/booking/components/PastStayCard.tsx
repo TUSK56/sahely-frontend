@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Wifi, Waves, Umbrella, CheckCircle2 } from "lucide-react";
 import { MdLockOutline } from "react-icons/md";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 export interface PastStay {
   id: string;
@@ -34,12 +35,13 @@ interface PastStayCardProps {
 
 export function PastStayCard({ stay, onBookAgain }: PastStayCardProps) {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const subtotal = stay.pricePerNight * stay.nights;
   const total = subtotal + stay.cleaningPlusVat;
 
   const handleBookAgain = () => {
     onBookAgain?.();
-    router.push("/renter/booking");
+    router.push(`${basePath}/booking`);
   };
 
   return (

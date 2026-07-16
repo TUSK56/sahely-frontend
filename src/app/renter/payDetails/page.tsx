@@ -2,12 +2,14 @@
 
 import { useState, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus, Loader2, AlertCircle } from "lucide-react";
 
 import Navbar from "@/src/components/shared/Navbar";
 import { OrderSummary } from "./components/OrderSummary";
 import { useBooking } from "@/src/features/hooks/useBooking";
-import { MOCK_PROPERTIES } from "@/src/constant/property";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+import { getPropertyById } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
 import { formatCurrency, cn } from "@/src/lib/utils";
 import { FaUserFriends } from "react-icons/fa";
 
@@ -207,9 +209,40 @@ function SectionCard({ children, className }: { children: React.ReactNode; class
 function PayDetailsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
 
-  const propertyId = searchParams.get("propertyId") ?? "1";
-  const property = MOCK_PROPERTIES.find((p) => p.id === propertyId) ?? MOCK_PROPERTIES[0]!;
+  const propertyId = searchParams.get("propertyId") ?? "";
+
+  const [property, setProperty] = useState<Property | null>(null);
+  const [loadingProperty, setLoadingProperty] = useState(true);
+  const [propertyError, setPropertyError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadProperty() {
+      if (!propertyId) {
+        setPropertyError("No property selected.");
+        setLoadingProperty(false);
+        return;
+      }
+      try {
+        setLoadingProperty(true);
+        setPropertyError(null);
+        const res = await getPropertyById(propertyId);
+        if (res.data) {
+          setProperty(res.data);
+        } else {
+          throw new Error("No data returned");
+        }
+      } catch (err) {
+        console.error("Failed to load property details:", err);
+        setPropertyError("Failed to load property details. Please try again.");
+      } finally {
+        setLoadingProperty(false);
+      }
+    }
+
+    loadProperty();
+  }, [propertyId]);
 
   const {
     checkIn,
@@ -229,13 +262,13 @@ function PayDetailsPageContent() {
     setInfants,
     handleBook,
   } = useBooking({
-    propertyId: property.id,
-    pricePerNight: property.pricePerNight,
-    serviceFee: property.serviceFee,
+    propertyId: property?.id ?? propertyId,
+    pricePerNight: property?.pricePerNight ?? 0,
+    serviceFee: property?.serviceFee ?? 0,
   });
 
   useEffect(() => {
-    if (!bookingSuccess || !bookingResponse) return;
+    if (!bookingSuccess || !bookingResponse || !property) return;
     const params = new URLSearchParams({
       propertyId: property.id,
       checkIn: checkIn?.toISOString() ?? "",
@@ -247,8 +280,8 @@ function PayDetailsPageContent() {
       ref: bookingResponse.bookingRef,
       bookingId: bookingResponse.id,
     });
-    router.push(`/renter/success?${params.toString()}`);
-  }, [bookingSuccess, bookingResponse, router]);
+    router.push(`${basePath}/success?${params.toString()}`);
+  }, [bookingSuccess, bookingResponse, router, basePath, property]);
 
   const [selectingCheckOut, setSelectingCheckOut] = useState(false);
 
@@ -272,10 +305,34 @@ function PayDetailsPageContent() {
   );
 
   const totalAdultChildren = adults + children;
-  const capacityExceeded = totalAdultChildren > property.maxGuests;
+  const capacityExceeded = property ? totalAdultChildren > property.maxGuests : false;
 
   function handleConfirm() {
+    if (!property) return;
     void handleBook(property.id);
+  }
+
+  if (loadingProperty) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-[#C5A572]" />
+        </div>
+      </main>
+    );
+  }
+
+  if (propertyError || !property) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[#5E6470] text-sm">
+          <AlertCircle className="h-6 w-6 text-red-500" />
+          {propertyError || "Property not found."}
+        </div>
+      </main>
+    );
   }
 
   return (

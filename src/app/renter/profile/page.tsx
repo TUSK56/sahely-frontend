@@ -12,7 +12,9 @@ import AccountVerificationCard from "./components/AccountVerificationCard";
 import SettingsListCard from "./components/SettingsListCard";
 import CurrencyModal from "./components/Currency";
 import { useProfile } from "@/src/features/hooks/useProfile";
-import { useCurrency } from "./components/CurrencyContext"; // ✅ إضافة
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
+import { logoutUser } from "@/src/lib/api/auth";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -43,9 +45,35 @@ const accountItems = [
 export default function ProfilePage() {
   const router = useRouter();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const { currency } = useCurrency(); // ✅ بدل الـ useState المحلي
+  const [currency, setCurrency] = useState("EGP");
   const { profile, isLoading, error, refetch } = useProfile();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemLoading,
+    error: mawsemError,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const membershipExtraInfo = isMawsemLoading
+    ? "Loading your Al Mawsem status…"
+    : mawsemError
+    ? "Unable to load Al Mawsem status"
+    : !mawsemProfile
+    ? "Join Al Mawsem to start earning stars"
+    : `${currentMawsemLevel?.name ?? "Al Mawsem"} · ${mawsemProfile.stars} ★`;
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await logoutUser();
+    } finally {
+      router.push("/login");
+    }
+  };
   const preferencesItems = [
     { Icon: Bell, label: "Notifications", onClick: () => {
       window.location.href = "/renter/profile/notification";
@@ -64,7 +92,7 @@ export default function ProfilePage() {
     {
       Icon: DollarSign,
       label: "Currency",
-      value: currency, // ✅ جاي من الـ Context دلوقتي
+      value: currency,
       onClick: () => setIsCurrencyModalOpen(true),
     },
   ];
@@ -116,7 +144,7 @@ export default function ProfilePage() {
               />
 
               <MembershipBanner tier="AL MAWSEM Season Pass"
-               extraInfo="Wave Rider · 47 ★" />
+               extraInfo={membershipExtraInfo} />
 
               <AccountVerificationCard items={verificationItems} pendingCount={pendingCount} />
 
@@ -124,21 +152,27 @@ export default function ProfilePage() {
 
               <SettingsListCard title="Preferences" items={preferencesItems} />
 
-              <button className="w-full mx-auto flex items-center justify-center gap-2 border
+              <button
+                onClick={handleLogout}
+            disabled={isLoggingOut}
+              
+              className="w-full mx-auto flex items-center justify-center gap-2 border
                 border-[#DC2626]/60 text-[#DC2626] font-semibold
                 text-sm py-3 rounded-xl hover:bg-[#DC2626]/5
                 transition-colors cursor-pointer">
-                <LogOut className="w-4 h-4" />
-                Log Out
+                           <LogOut className="w-5 h-5" />
+                           <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
               </button>
             </div>
           )}
         </div>
       </main>
 
-      <CurrencyModal
+      <CurrencyModal                                               
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
+        selectedCurrency={currency}
+        onApply={(code: string) => setCurrency(code)}
       />
     </div>
   );

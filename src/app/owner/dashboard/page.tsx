@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -20,6 +20,12 @@ import Link from "next/link";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
+import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
+
+function formatCompactEgp(amount: number): string {
+  if (amount >= 1000) return `${(amount / 1000).toFixed(1)}k`;
+  return amount.toLocaleString();
+}
 
 interface DashboardProperty {
   id: string;
@@ -86,8 +92,12 @@ const initialRequests: PendingRequest[] = [
 ];
 
 function PropertyCard({ property }: { property: DashboardProperty }) {
+  const router = useRouter();
   return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100">
+    <div
+      onClick={() => router.push(`/owner/stay/property/${property.id}`)}
+      className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100 cursor-pointer"
+    >
       <div className="relative h-40 overflow-hidden bg-[#EAEAEA]">
         {property.image ? (
           <img
@@ -168,6 +178,27 @@ export default function OwnerDashboardPage() {
   const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
   const { properties, isLoading, error } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
+
+  const [monthlyRevenue, setMonthlyRevenue] = useState<number | null>(null);
+  const [revenueLoading, setRevenueLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRevenueLoading(true);
+    getOwnerMonthlyRevenue()
+      .then((amount) => {
+        if (!cancelled) setMonthlyRevenue(amount);
+      })
+      .catch(() => {
+        if (!cancelled) setMonthlyRevenue(null);
+      })
+      .finally(() => {
+        if (!cancelled) setRevenueLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activeProperties = properties
     .filter((p) => p.status === "active")
@@ -262,11 +293,16 @@ export default function OwnerDashboardPage() {
 
         <div className="w-full px-8 pb-8 pt-4">
           {/* Wave Rider */}
-          <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+          <div
+            onClick={() => router.push("/owner/stay/mawsem")}
+            className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4 cursor-pointer"
+          >
             <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-white/[0.04] border border-white/[0.08] pointer-events-none" />
             <div className="relative z-10 flex justify-between items-center w-full">
               <div className="flex items-center gap-4">
-                <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br from-[#0EA5E9] to-[#22D3EE] flex items-center justify-center shrink-0 shadow-md">
+                <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br
+                 from-[#0EA5E9] to-[#22D3EE] flex items-center 
+                 justify-center shrink-0 shadow-md">
                   <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
                     <path
                       d="M2 12c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 16c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 8c3-2 5 2 8 0s5-2 8 0 4-1 6-2"
@@ -287,7 +323,7 @@ export default function OwnerDashboardPage() {
                 </div>
               </div>
               <button
-                onClick={() => router.push("/renter/mawsem")}
+                onClick={() => router.push("/owner/stay/mawsem")}
                 className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
               >
                 <ChevronRight className="w-6 h-6" />
@@ -423,13 +459,15 @@ export default function OwnerDashboardPage() {
                 </p>
               </div>
               <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 text-center">
-                <p className="text-[#1B2A41] font-bold text-3xl mb-1">7</p>
+                <p className="text-[#1B2A41] font-bold text-3xl mb-1">—</p>
                 <p className="text-[#5E6470] text-xs font-semibold uppercase tracking-wider">
                   Active Bookings
                 </p>
               </div>
               <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 text-center">
-                <p className="text-[#1B2A41] font-bold text-3xl mb-1">68.4k</p>
+                <p className="text-[#1B2A41] font-bold text-3xl mb-1">
+                  {revenueLoading ? "…" : formatCompactEgp(monthlyRevenue ?? 0)}
+                </p>
                 <p className="text-[#5E6470] text-xs font-semibold uppercase tracking-wider">
                   EGP / Month
                 </p>

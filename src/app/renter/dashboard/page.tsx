@@ -18,8 +18,9 @@ import Link from "next/link";
 
 import { searchProperties } from "@/src/app/renter/propertyService";
 import type { WishlistItem } from "@/src/lib/wishlistStore";
-import { getWishlistMembership, isPropertyInAnyWishlist } from "@/src/lib/api/wishlistMembership";
-import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 
 const defaultImage = "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
 
@@ -71,22 +72,11 @@ function mapApiPropertyToWishlistItem(p: any): WishlistItem {
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
-  const [wishlisted, setWishlisted] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-
-  const refreshMembership = () => setWishlisted(isPropertyInAnyWishlist(property.id));
-
-  useEffect(() => {
-    getWishlistMembership().then(refreshMembership).catch(() => {});
-    const handleUpdate = () => refreshMembership();
-    window.addEventListener("wishlist-membership-updated", handleUpdate);
-    return () => window.removeEventListener("wishlist-membership-updated", handleUpdate);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [property.id]);
+  const { wishlisted, toggle } = useWishlistToggle(property.id);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setPickerOpen(true);
+    void toggle();
   };
 
   return (
@@ -143,15 +133,6 @@ function PropertyCard({ property }: { property: WishlistItem }) {
           </div>
         </div>
       </div>
-
-      {pickerOpen && (
-        <WishlistPickerPopup
-          propertyId={property.id}
-          propertyTitle={property.title}
-          onClose={() => setPickerOpen(false)}
-          onChanged={refreshMembership}
-        />
-      )}
     </div>
   );
 }
@@ -165,6 +146,23 @@ export default function HomePage() {
   const [featuredProperties, setFeaturedProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemProfileLoading,
+    error: mawsemProfileError,
+    refetch: refetchMawsemProfile,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
+  const mawsemStars = mawsemProfile?.stars ?? 0;
+  const mawsemStarsToNext = mawsemProfile?.stars_to_next ?? 0;
+  const mawsemProgressPct = mawsemProfile?.next_threshold
+    ? Math.min(100, Math.round((mawsemStars / mawsemProfile.next_threshold) * 100))
+    : 0;
+  const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
 
   useEffect(() => {
     async function loadProperties() {
@@ -306,12 +304,33 @@ export default function HomePage() {
                     />
                   </svg>
                 </div>
-                <div className="flex flex-col gap-0.5">
-                  <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Wave Rider</h3>
-                  <p className="text-[#38BDF8] text-[13px] font-semibold flex items-center gap-1 font-sans">
-                    47 ★ this season
-                  </p>
-                </div>
+                {isMawsemProfileLoading ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="h-[19px] w-32 bg-white/10 rounded animate-pulse" />
+                    <div className="h-[13px] w-24 bg-white/10 rounded animate-pulse" />
+                  </div>
+                ) : mawsemProfileError ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
+                    <p className="text-red-300 text-[13px] font-medium font-sans">{mawsemProfileError}</p>
+                  </div>
+                ) : isMawsemEmpty ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
+                    <p className="text-white/50 text-[13px] font-medium font-sans">
+                      Join to start earning stars
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">
+                      {currentMawsemLevel?.name ?? "Al Mawsem"}
+                    </h3>
+                    <p className="text-[#38BDF8] text-[13px] font-semibold flex items-center gap-1 font-sans">
+                      {mawsemStars} ★ this season
+                    </p>
+                  </div>
+                )}
               </div>
             <button
                 onClick={() => router.push("/renter/mawsem")}
@@ -324,15 +343,35 @@ export default function HomePage() {
             {/* Progress bar */}
             <div className="relative z-10 w-full">
               <div className="h-[7px] bg-white/10 rounded-full overflow-hidden w-full">
-                <div className="h-full w-[70%] bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full" />
+                <div
+                  className="h-full bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full transition-all"
+                  style={{
+                    width: `${isMawsemProfileLoading || mawsemProfileError || isMawsemEmpty ? 0 : mawsemProgressPct}%`,
+                  }}
+                />
               </div>
             </div>
 
             {/* Bottom section */}
             <div className="relative z-10 flex justify-between items-center w-full">
-              <p className="text-white/60 text-[12.5px] font-medium font-sans">
-                33 ★ to Coastal Regular
-              </p>
+              {isMawsemProfileLoading ? (
+                <div className="h-[12.5px] w-40 bg-white/10 rounded animate-pulse" />
+              ) : mawsemProfileError ? (
+                <button
+                  onClick={refetchMawsemProfile}
+                  className="text-white/60 text-[12.5px] font-medium font-sans hover:text-white transition-colors cursor-pointer"
+                >
+                  Try again
+                </button>
+              ) : isMawsemEmpty ? (
+                <p className="text-white/60 text-[12.5px] font-medium font-sans">No Mawsem data yet</p>
+              ) : nextMawsemLevel ? (
+                <p className="text-white/60 text-[12.5px] font-medium font-sans">
+                  {mawsemStarsToNext} ★ to {nextMawsemLevel.name}
+                </p>
+              ) : (
+                <p className="text-white/60 text-[12.5px] font-medium font-sans">Top level reached</p>
+              )}
             </div>
           </div>
 

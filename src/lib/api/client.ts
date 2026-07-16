@@ -150,10 +150,24 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
 
   if (!response.ok) {
-    const message =
+    const errorObj = (data as { error?: { message?: string; details?: unknown } })?.error;
+    const baseMessage =
       (data as { message?: string })?.message ??
-      (data as { error?: { message?: string } })?.error?.message ??
+      errorObj?.message ??
       `Request failed (${response.status})`;
+
+    // NestJS-style validation errors (ERR_VALIDATION) put the actual failing
+    // field(s) under `error.details`, separate from the generic summary
+    // message ("Validation failed") — surface both instead of just the
+    // summary, or the real cause never reaches the UI/console.
+    const details = errorObj?.details;
+    const detailsText = Array.isArray(details)
+      ? details.map((d) => (typeof d === "string" ? d : JSON.stringify(d))).join("; ")
+      : details && typeof details === "object"
+      ? JSON.stringify(details)
+      : undefined;
+
+    const message = detailsText ? `${baseMessage}: ${detailsText}` : baseMessage;
     throw new ApiError(message, response.status, data);
   }
 

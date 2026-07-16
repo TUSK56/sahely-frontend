@@ -3,8 +3,11 @@
 import {
   getMyWishlists,
   getWishlistById,
+  createWishlist,
   WishlistSummary,
 } from "./wishlists";
+
+const DEFAULT_WISHLIST_NAME = "My Wishlist";
 
 type MembershipMap = Record<string, Set<string>>; // wishlistId -> Set<propertyId>
 
@@ -87,4 +90,29 @@ export function isPropertyInAnyWishlist(propertyId: string | number): boolean {
   if (!cache) return false;
   const id = String(propertyId);
   return Object.values(cache.membership).some((set) => set.has(id));
+}
+
+let defaultWishlistIdPromise: Promise<string> | null = null;
+
+/**
+ * Resolves the single wishlist that the heart button (Search, Dashboard,
+ * Property Details) adds/removes properties from with one click. Reuses
+ * the user's first existing wishlist if any, otherwise creates one.
+ */
+export async function getOrCreateDefaultWishlistId(): Promise<string> {
+  if (defaultWishlistIdPromise) return defaultWishlistIdPromise;
+
+  defaultWishlistIdPromise = (async () => {
+    const { wishlists } = await getWishlistMembership();
+    if (wishlists.length > 0) return wishlists[0].id;
+
+    const created = await createWishlist(DEFAULT_WISHLIST_NAME);
+    invalidateWishlistMembership();
+    return created.id;
+  })().catch((err) => {
+    defaultWishlistIdPromise = null;
+    throw err;
+  });
+
+  return defaultWishlistIdPromise;
 }

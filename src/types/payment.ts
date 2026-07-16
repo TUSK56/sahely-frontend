@@ -49,3 +49,9 @@ export interface SaveCardTokenResponse {
   success: boolean;
   data: RawSavedCard;
 }
+
+export interface PayWithWalletResponse {
+  success: boolean;
+  message?: string;
+  data?: unknown;
+}

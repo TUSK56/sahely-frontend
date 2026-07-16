@@ -35,7 +35,7 @@ export function useDoorAccess({
       const bookingsResponse = await getMyBookings();
       const bookings = bookingsResponse.data || [];
       const activeBooking = bookings.find(
-        (b) => b.property_id === propertyId || b.property_name.toLowerCase().includes(propertyId.toLowerCase())
+        (b) => b.propertyId === propertyId || b.propertyName.toLowerCase().includes(propertyId.toLowerCase())
       );
 
       if (!activeBooking) {

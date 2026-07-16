@@ -1,5 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
-import type { Property } from "@/src/types/property";
+import type { Property, PropertyLocation } from "@/src/types/property";
 
 export interface PropertyListResponse {
   status?: string;
@@ -79,12 +79,83 @@ export async function getFeaturedProperties(): Promise<FeaturedPropertiesRespons
 }
 
 /**
+ * The `/properties/:id` endpoint returns the raw DB-shaped property record,
+ * not the normalized `Property` shape the rest of the app renders (verified
+ * against the live API): no `pricePerNight`/`serviceFee`/`currency`/`type`/
+ * `location` object — instead `nightlyRate` (decimal string), `basePricePerNight`
+ * (integer piastres), `cleaningFee` (integer piastres), `propertyType`, and flat
+ * `city`/`governorate`/`country`/`latitude`/`longitude`. Without this mapping,
+ * every consumer reading `property.pricePerNight`/`location`/`type` gets
+ * `undefined`, which is what produced "NaN" prices and broke the Active-stay
+ * view (property never resolved) throughout the booking flow.
+ */
+function normalizePropertyFromApi(raw: Property): Property {
+  const data = raw as unknown as Record<string, unknown>;
+
+  const nightlyRate = parseFloat(data.nightlyRate as string);
+  const pricePerNight =
+    typeof raw.pricePerNight === "number"
+      ? raw.pricePerNight
+      : !Number.isNaN(nightlyRate) && nightlyRate > 0
+      ? nightlyRate
+      : typeof data.basePricePerNight === "number"
+      ? (data.basePricePerNight as number) / 100
+      : 0;
+
+  const serviceFee =
+    typeof raw.serviceFee === "number"
+      ? raw.serviceFee
+      : typeof data.cleaningFee === "number"
+      ? (data.cleaningFee as number) / 100
+      : 0;
+
+  const ratingFromAverage = parseFloat(data.averageRating as string);
+  const rating =
+    typeof raw.rating === "number"
+      ? raw.rating
+      : !Number.isNaN(ratingFromAverage)
+      ? ratingFromAverage
+      : 0;
+
+  const lat = typeof data.latitude === "number" ? data.latitude : undefined;
+  const lng = typeof data.longitude === "number" ? data.longitude : undefined;
+  const city = (data.city as string | null) ?? raw.location?.city;
+  const country = (data.country as string | null) ?? raw.location?.country ?? "Egypt";
+  const location: PropertyLocation | undefined =
+    raw.location ??
+    (lat !== undefined && lng !== undefined
+      ? {
+          lat,
+          lng,
+          address: (data.addressLine1 as string | null) || city || "",
+          city: city || "",
+          country,
+        }
+      : undefined);
+
+  return {
+    ...raw,
+    pricePerNight,
+    serviceFee,
+    currency: raw.currency ?? "EGP",
+    type: raw.type ?? (data.propertyType as string) ?? "Villa",
+    unit: raw.unit ?? ((data.unitNumber as string | null) || undefined),
+    rating,
+    reviewCount: raw.reviewCount ?? (data.totalReviews as number) ?? 0,
+    bedrooms: raw.bedrooms ?? (typeof data.bedrooms === "number" ? data.bedrooms : undefined),
+    bathrooms: raw.bathrooms ?? (typeof data.bathrooms === "number" ? data.bathrooms : undefined),
+    location,
+  };
+}
+
+/**
  * 3. Get Property by ID
  */
 export async function getPropertyById(id: string): Promise<PropertyDetailResponse> {
-  return apiFetch<PropertyDetailResponse>(`/properties/${id}`, {
+  const res = await apiFetch<PropertyDetailResponse>(`/properties/${id}`, {
     auth: false,
   });
+  return { ...res, data: normalizePropertyFromApi(res.data) };
 }
 
 /**

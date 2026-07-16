@@ -5,6 +5,7 @@ import {
   calculateBookingPrice,
   createBooking,
 } from "@/src/app/renter/booking/bookingService";
+import { payWithWallet } from "@/src/lib/api/payment";
 import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
 
 interface UseBookingOptions {
@@ -85,15 +86,22 @@ export function useBooking({
           number_of_guests: guests,
         });
 
-        if (active && response.status === "success" && response.data) {
+        if (!response.success || !response.data) {
+          throw new Error("Booking price calculation failed.");
+        }
+
+        if (active) {
           const apiData = response.data;
+          const subtotal = Number(apiData.base_amount);
+          const serviceFeeAmount = Number(apiData.service_fee);
+          const vat = Math.round((subtotal + serviceFeeAmount) * 0.14);
           setPriceBreakdown({
-            nights: apiData.nights,
-            pricePerNight: apiData.price_per_night,
-            subtotal: apiData.subtotal,
-            serviceFee: apiData.service_fee,
-            vat: apiData.vat,
-            total: apiData.total,
+            nights: apiData.number_of_nights,
+            pricePerNight: apiData.number_of_nights > 0 ? subtotal / apiData.number_of_nights : 0,
+            subtotal,
+            serviceFee: serviceFeeAmount,
+            vat,
+            total: subtotal + serviceFeeAmount + vat,
           });
         }
       } catch (err) {
@@ -141,23 +149,45 @@ export function useBooking({
         number_of_guests: guests,
       });
 
-      if (response.status === "success" && response.data) {
-        const apiData = response.data;
-        setBookingResponse({
-          id: apiData.id,
-          bookingRef: apiData.booking_ref,
-          status: apiData.status === "cancelled" ? "failed" : "confirmed",
-          propertyId: apiData.property_id,
-          checkIn: apiData.check_in,
-          checkOut: apiData.check_out,
-          guests: apiData.number_of_guests,
-          totalPrice: apiData.total_price,
-          currency: apiData.currency,
-        });
-        setBookingSuccess(true);
-      } else {
+      if (!response.success || !response.data) {
         throw new Error("Invalid response from server.");
       }
+
+      const apiData = response.data;
+
+      // POST /bookings only opens a payment hold — it expires (and the
+      // booking gets cancelled) unless payment is actually taken, so it
+      // never shows up as a real reservation. Settle it from the renter's
+      // wallet balance right away so the booking is genuinely confirmed.
+      //
+      // A failure here (insufficient balance, no funding source, etc.) is a
+      // real rejection from the payment endpoint, not a malformed request —
+      // it can arrive either as a thrown ApiError (non-2xx) or as a resolved
+      // `{ success: false }` body, so both are caught and turned into one
+      // clear, actionable message instead of the raw backend error text.
+      try {
+        const paymentResponse = await payWithWallet(apiData.id);
+        if (!paymentResponse.success) {
+          throw new Error(paymentResponse.message || "Payment was declined.");
+        }
+      } catch {
+        throw new Error(
+          "Your reservation was created, but the payment couldn't be completed. Please add funds to your wallet from the Wallet page and try again."
+        );
+      }
+
+      setBookingResponse({
+        id: apiData.id,
+        bookingRef: apiData.bookingRef,
+        status: apiData.status === "cancelled" ? "failed" : "confirmed",
+        propertyId: apiData.propertyId,
+        checkIn: apiData.checkIn,
+        checkOut: apiData.checkOut,
+        guests: apiData.numberOfGuests,
+        totalPrice: apiData.totalPrice,
+        currency: apiData.currency,
+      });
+      setBookingSuccess(true);
     } catch (err) {
       setBookingError(
         err instanceof Error ? err.message : "Booking failed. Please try again."

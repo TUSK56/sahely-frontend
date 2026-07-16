@@ -5,11 +5,13 @@ import { Sparkles } from "lucide-react";
 import { RatingStars } from "@/src/components/ui/RatingStars";
 import { useRouter } from "next/navigation";
 import { getBookingReview } from "@/src/lib/bookingReviewsStore";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 export function StayReviewPrompt({ propertyId }: { propertyId: string }) {
   const [rating, setRating] = useState(0);
   const [reviewedRating, setReviewedRating] = useState<number | null>(null);
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
 
   useEffect(() => {
     const loadReview = () => {
@@ -28,7 +30,7 @@ export function StayReviewPrompt({ propertyId }: { propertyId: string }) {
           <h3 className="text-[#1A1A1A] font-bold text-base">Your Rating</h3>
           <RatingStars rating={reviewedRating} size={22} className="mt-1" />
           <button
-            onClick={() => router.push(`/renter/booking/review?id=${propertyId}`)}
+            onClick={() => router.push(`${basePath}/booking/review?id=${propertyId}`)}
             className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#EDEBE6] bg-white px-4 py-3 text-sm font-semibold text-[#1A1A1A] transition-colors hover:border-[#1B2A41] cursor-pointer"
           >
             Edit review
@@ -57,7 +59,7 @@ export function StayReviewPrompt({ propertyId }: { propertyId: string }) {
         <RatingStars interactive rating={rating} onRate={setRating} size={22} className="mt-2" />
 
         <button
-          onClick={() => router.push(`/renter/booking/review?id=${propertyId}&rating=${rating}`)}
+          onClick={() => router.push(`${basePath}/booking/review?id=${propertyId}&rating=${rating}`)}
           className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#EDEBE6] bg-white px-4 py-3 text-sm font-semibold text-[#1A1A1A] transition-colors hover:border-[#1B2A41] cursor-pointer"
         >
           <Sparkles className="h-3.5 w-3.5 text-[#C9A04A]" />

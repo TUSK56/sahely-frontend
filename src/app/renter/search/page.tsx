@@ -7,8 +7,8 @@ import {
   Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
   BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
 } from "lucide-react";
-import { getWishlistMembership, isPropertyInAnyWishlist } from "@/src/lib/api/wishlistMembership";
-import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
 import type { Property as BackendProperty } from "@/src/types/property";
 
@@ -50,30 +50,20 @@ const badgeStyles: Record<string, React.CSSProperties> = {
 /* ─────────────── Property Card ─────────────── */
 function PropertyCard({ property }: { property: Property }) {
   const router = useRouter();
-  const [wishlisted, setWishlisted] = useState(false);
+  const { basePath } = useRoleBasePath();
   const [hovered, setHovered] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const linkId = property.realId ?? property.id;
-
-  const refreshMembership = () => setWishlisted(isPropertyInAnyWishlist(linkId));
-
-  useEffect(() => {
-    getWishlistMembership().then(refreshMembership).catch(() => {});
-    const handleUpdate = () => refreshMembership();
-    window.addEventListener("wishlist-membership-updated", handleUpdate);
-    return () => window.removeEventListener("wishlist-membership-updated", handleUpdate);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkId]);
+  const { wishlisted, toggle } = useWishlistToggle(linkId);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setPickerOpen(true);
+    void toggle();
   };
 
   return (
     <div
-      onClick={() => router.push(`/renter/property/${linkId}`)}
+      onClick={() => router.push(`${basePath}/property/${linkId}`)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -259,7 +249,7 @@ function PropertyCard({ property }: { property: Property }) {
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>
           <Link
-            href={`/renter/property/${linkId}`}
+            href={`${basePath}/property/${linkId}`}
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "#1B2A41",
@@ -280,15 +270,6 @@ function PropertyCard({ property }: { property: Property }) {
           </Link>
         </div>
       </div>
-
-      {pickerOpen && (
-        <WishlistPickerPopup
-          propertyId={linkId}
-          propertyTitle={property.title}
-          onClose={() => setPickerOpen(false)}
-          onChanged={refreshMembership}
-        />
-      )}
     </div>
   );
 }
@@ -773,6 +754,7 @@ const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
 /* ─────────────── Search page content (uses useSearchParams, must be wrapped in Suspense) ─────────────── */
 function SearchPageContent() {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const searchParams = useSearchParams();
   const locationParam = searchParams.get("location") ?? "";
   const guestsParam = searchParams.get("guests") ?? "";
@@ -974,7 +956,7 @@ function SearchPageContent() {
   const filteredProperties = properties;
 
   const clearFilters = () => {
-    router.push("/renter/search/filters");
+    router.push(`${basePath}/search/filters`);
   };
 
   return (

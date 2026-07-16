@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/src/components/shared/Navbar";
-import { MOCK_PROPERTIES } from "@/src/constant/property";
+import { Loader2 } from "lucide-react";
+import { getPropertyById } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
 import { FiAlertTriangle } from "react-icons/fi";
 import { CiLock } from "react-icons/ci";
-import { ArrivalChecklist, INITIAL_CHECKLIST, type ChecklistItem } from "./ArrivalChecklist";
+import { ArrivalChecklistSection } from "./ArrivalChecklistSection";
 import { PropertyMap } from "../../property/components/PropertyMap";
 import { BookingGallery } from "./BookingGallery";
 import { PropertyDetailsGrid } from "./PropertyDetailsGrid";
@@ -13,11 +15,16 @@ import { RateYourStay } from "./RateYourStay";
 import { AskAIBox } from "./AskAIBox";
 import { BookingHeaderTabs } from "./BookingHeaderTabs";
 import { useRouter } from "next/navigation";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 export interface StayDetails {
   propertyId: string;
-  bedrooms: number;
-  bathrooms: number;
+  bookingId?: string;
+  bedrooms?: number;
+  bathrooms?: number;
   guestCount: number;
+  checkIn?: string;
+  checkOut?: string;
+  status?: string;
 }
 
 interface BookingStayViewProps {
@@ -25,17 +32,42 @@ interface BookingStayViewProps {
   activeTabLabel: "Active" | "Past";
   notFoundMessage: string;
 }
-
 export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: BookingStayViewProps) {
-  const [checklist, setChecklist] = useState<ChecklistItem[]>(INITIAL_CHECKLIST);
   const [sosSent, setSosSent] = useState(false);
-const router = useRouter();
-  const property = MOCK_PROPERTIES.find((p) => p.id === stay.propertyId);
+  const router = useRouter();
+  const { basePath, supportPath } = useRoleBasePath();
 
-  const toggleChecklist = (id: number) =>
-    setChecklist((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
+  const [property, setProperty] = useState<Property | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    getPropertyById(stay.propertyId)
+      .then((res) => {
+        if (active) setProperty(res.data ?? null);
+      })
+      .catch(() => {
+        if (active) setProperty(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [stay.propertyId]);
+
+  if (loading) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-[#C5A572]" />
+        </div>
+      </main>
     );
+  }
 
   if (!property) {
     return (
@@ -47,6 +79,19 @@ const router = useRouter();
       </main>
     );
   }
+
+  const checkInLabel = stay.checkIn
+    ? new Date(stay.checkIn).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+    : undefined;
+  const checkOutLabel = stay.checkOut
+    ? new Date(stay.checkOut).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      })
+    : undefined;
 
   return (
     <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
@@ -60,21 +105,33 @@ const router = useRouter();
           <div className="flex flex-col gap-5">
             <BookingGallery
               title={property.title}
-              location={`${property.location.city}, ${property.location.country}`}
+              location={
+                property.location
+                  ? `${property.location.city}, ${property.location.country}`
+                  : "North Coast, Egypt"
+              }
               images={property.images}
+              checkInLabel={checkInLabel}
+              checkOutLabel={checkOutLabel}
+              status={stay.status}
             />
 
             {/* Action buttons */}
             <div className="flex justify-center items-center gap-2">
               <button className="flex  items-center justify-center gap-2 rounded-xl border border-[#E4DCC9] 
               bg-[#C5A572] px-6 py-2.5 text-sm font-semibold text-[#1A1A1A]
-               transition-colors hover:bg-[#EDE4D3] cursor-pointer"  onClick={() => router.push(`/renter/booking/codeLocked`)}>
+               transition-colors hover:bg-[#EDE4D3] cursor-pointer"  onClick={() => router.push(`${basePath}/booking/codeLocked`)}>
                 <CiLock className="w-4 h-4" />
                 Door Pascode
               </button>
               <button
-          onClick={() => router.push("/renter/support/sos")}
-                className="flex  items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C11F1F] cursor-pointer"
+          onClick={() => router.push(supportPath)}
+                className="flex  items-center
+                 justify-center gap-2 rounded-xl 
+                 bg-[#DC2626] px-6 py-2.5 text-sm
+                  font-bold text-white shadow-sm 
+                  transition-colors hover:bg-[#C11F1F] 
+                  cursor-pointer"
               >
                 <FiAlertTriangle className="w-4 h-4" />
                 SOS
@@ -82,20 +139,26 @@ const router = useRouter();
             </div>
            
             <PropertyDetailsGrid
-              bedrooms={stay.bedrooms}
-              bathrooms={stay.bathrooms}
+              bedrooms={stay.bedrooms ?? property.bedrooms ?? 0}
+              bathrooms={stay.bathrooms ?? property.bathrooms ?? 0}
               guestCount={stay.guestCount}
               type={property.type}
             />
 
-            <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5">
-              <PropertyMap location={property.location} />
-            </div>
+            {property.location && (
+              <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5">
+                <PropertyMap location={property.location} />
+              </div>
+            )}
           </div>
 
           {/* Side column */}
           <div className="w-full flex flex-col gap-4">
-            <ArrivalChecklist items={checklist} onToggle={toggleChecklist} />
+            <ArrivalChecklistSection
+              variant="active"
+              bookingId={stay.bookingId}
+              onReportIssue={() => router.push(`${basePath}/booking/ArrivalCheckList`)}
+            />
             <RateYourStay />
             <AskAIBox />
           </div>

@@ -52,9 +52,11 @@ export interface Property {
   description: string;
   houseRules: HouseRule[];
   reviews: Review[];
-  location: PropertyLocation;
+  location?: PropertyLocation;
   pricePerNight: number;
   currency: string;
   maxGuests: number;
   serviceFee: number;
+  bedrooms?: number;
+  bathrooms?: number;
 }

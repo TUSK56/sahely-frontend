@@ -9,11 +9,14 @@ import Loader from "@/src/components/ui/loader";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useReviews } from "@/src/features/hooks/useReviews";
+import { logoutUser } from "@/src/lib/api/auth";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
 export default function ReviewsPage() {
   const router = useRouter();
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
+  
   const [activeTab, setActiveTab] = useState<"reviews" | "about">("reviews");
   const { profile, isLoading: isProfileLoading } = useProfile();
   const {
@@ -32,6 +35,16 @@ export default function ReviewsPage() {
     profile?.email ||
     "";
 
+
+      const handleLogout = async () => {
+        if (isLoggingOut) return;
+        setIsLoggingOut(true);
+        try {
+          await logoutUser();
+        } finally {
+          router.push("/login");
+        }
+      };
   return (
     <div className="min-h-screen bg-[#F4EBE1] premium-dashboard">
       <style>{`
@@ -235,9 +248,16 @@ export default function ReviewsPage() {
         )}
 
         <div className="mt-12 flex justify-center w-full">
-          <button className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-[12px] font-bold border border-red-200 text-red-500 bg-red-50/50 hover:bg-red-50 transition-colors cursor-pointer">
+          <button
+           onClick={handleLogout}
+            disabled={isLoggingOut}
+          className="flex items-center gap-2 px-12 py-2.5
+           rounded-xl text-[12px] font-bold border border-red-200
+            text-red-500 bg-red-50/50 hover:bg-red-50 transition-colors
+             cursor-pointer">
             <LogOut className="w-3.5 h-3.5" />
-            Log Out
+                        <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
+
           </button>
         </div>
       </div>

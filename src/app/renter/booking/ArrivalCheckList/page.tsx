@@ -5,31 +5,14 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Clock, Check, Camera, AlertTriangle, Sparkles } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import { BookingHeaderTabs } from "../components/BookingHeaderTabs";
-
-interface ChecklistItem {
-  id: number;
-  label: string;
-  checked: boolean;
-}
-
-const INITIAL_ITEMS: ChecklistItem[] = [
-  { id: 1, label: "Pool clean & working", checked: true },
-  { id: 2, label: "WiFi connects", checked: true },
-  { id: 3, label: "AC works in all rooms", checked: true },
-  { id: 4, label: "5 beds & fresh linens", checked: true },
-  { id: 5, label: "Kitchen fully equipped", checked: false },
-  { id: 6, label: "Beach access tags (4)", checked: false },
-];
+import { useArrivalChecklist } from "../hooks/useArrivalChecklist";
 
 export default function ArrivalCheckListPage() {
   const router = useRouter();
-  const [items, setItems] = useState<ChecklistItem[]>(INITIAL_ITEMS);
+  const { items, toggleItem } = useArrivalChecklist();
   const [issueText, setIssueText] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
-
-  const toggleItem = (id: number) =>
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, checked: !i.checked } : i)));
 
   const handleAddPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -87,7 +70,7 @@ export default function ArrivalCheckListPage() {
           {/* Checklist */}
           <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5">
             <div className="flex flex-col gap-3">
-              {items.map((item) => (
+              {(items ?? []).map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between gap-3 w-full px-3 py-3 bg-[#5E647017] rounded-xl"

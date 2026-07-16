@@ -5,11 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { MapPin, CheckCircle2, Sparkles, Plus } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import { RatingStars } from "@/src/components/ui/RatingStars";
-import { MOCK_PAST_STAYS } from "../data/pastStays";
+import {
+  getBookingById,
+  type BookingItemResponse,
+} from "@/src/app/renter/booking/bookingService";
 import { getBookingReview, saveBookingReview } from "@/src/lib/bookingReviewsStore";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 const FALLBACK_PROPERTY = {
-  name: "Lagoon Retreat",
+  name: "Your Stay",
   location: "North Coast, Egypt",
   image:
     "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
@@ -18,11 +22,32 @@ const FALLBACK_PROPERTY = {
 function WriteReviewContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { basePath } = useRoleBasePath();
   const bookingId = searchParams.get("id");
 
-  const stay = MOCK_PAST_STAYS.find((s) => s.id === bookingId);
-  const property = stay
-    ? { name: stay.propertyName, location: stay.location, image: stay.image }
+  const [booking, setBooking] = useState<BookingItemResponse | null>(null);
+
+  useEffect(() => {
+    if (!bookingId) return;
+    let active = true;
+    getBookingById(bookingId)
+      .then((res) => {
+        if (active) setBooking(res.data ?? null);
+      })
+      .catch(() => {
+        if (active) setBooking(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bookingId]);
+
+  const property = booking
+    ? {
+        name: booking.propertyName,
+        location: booking.location || "North Coast, Egypt",
+        image: booking.propertyImage || FALLBACK_PROPERTY.image,
+      }
     : FALLBACK_PROPERTY;
 
   const [rating, setRating] = useState(0);
@@ -53,7 +78,7 @@ function WriteReviewContent() {
     if (!bookingId || rating === 0) return;
     saveBookingReview(bookingId, { rating, comment: review });
     setSubmitted(true);
-    router.push(`/renter/booking/past?id=${bookingId}`);
+    router.push(`${basePath}/booking/past?id=${bookingId}`);
   };
 
   return (

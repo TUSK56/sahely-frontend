@@ -8,12 +8,18 @@ interface BookingGalleryProps {
   title: string;
   location: string;
   images: string[];
+  checkInLabel?: string;
+  checkOutLabel?: string;
+  status?: string;
 }
 
 export function BookingGallery({
   title,
   location,
   images,
+  checkInLabel,
+  checkOutLabel,
+  status,
 }: BookingGalleryProps) {
   const [saved, setSaved] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -64,8 +70,24 @@ export function BookingGallery({
             <h1 className="text-white font-bold text-xl sm:text-2xl leading-tight drop-shadow">
               {title}
             </h1>
-            <p className="text-white/70 text-xs sm:text-sm mt-0.5">{location}</p>
+            <div className="flex items-center gap-2 text-white/70 text-xs sm:text-sm mt-0.5">
+              <span>{location}</span>
+              {checkInLabel && checkOutLabel && (
+                <>
+                  <span className="text-white/40">•</span>
+                  <span>
+                    {checkInLabel} – {checkOutLabel}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
+
+          {status && (
+            <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold capitalize text-[#1A1A1A] shadow backdrop-blur-sm">
+              {status}
+            </span>
+          )}
 
           <span
             role="button"
