@@ -11,6 +11,7 @@ import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
 import type { Property as BackendProperty } from "@/src/types/property";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -50,6 +51,7 @@ const badgeStyles: Record<string, React.CSSProperties> = {
 /* ─────────────── Property Card ─────────────── */
 function PropertyCard({ property }: { property: Property }) {
   const router = useRouter();
+  const { formatPrice } = useCurrency();
   const { basePath } = useRoleBasePath();
   const [hovered, setHovered] = useState(false);
 
@@ -244,7 +246,7 @@ function PropertyCard({ property }: { property: Property }) {
         >
           <div style={{ lineHeight: 1.2 }}>
             <span style={{ fontWeight: 800, fontSize: 14, color: "#1A1A1A" }}>
-              EGP {property.price.toLocaleString()}
+              {formatPrice(property.price)}
             </span>
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>
@@ -296,6 +298,7 @@ function FiltersPanel({
   onClose: () => void;
   onApply: (filters: any) => void;
 }) {
+  const { formatPrice } = useCurrency();
   const [bedrooms, setBedrooms] = useState<string>("Any");
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(1);
@@ -580,7 +583,7 @@ function FiltersPanel({
                 </span>
               </div>
               <span style={{ fontSize: 12.5, fontWeight: 700, color: "#C5A572" }}>
-                EGP {Math.round(minPrice / 1000)}K — EGP {Math.round(maxPrice / 1000)}K
+                {formatPrice(minPrice)} — {formatPrice(maxPrice)}
               </span>
             </div>
 
@@ -625,18 +628,18 @@ function FiltersPanel({
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14 }}>
               <div>
                 <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
-                  MIN EGP
+                  MIN
                 </p>
                 <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
-                  {minPrice.toLocaleString()}
+                  {formatPrice(minPrice)}
                 </p>
               </div>
               <div style={{ textAlign: "right" }}>
                 <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
-                  MAX EGP
+                  MAX
                 </p>
                 <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
-                  {maxPrice.toLocaleString()}
+                  {formatPrice(maxPrice)}
                 </p>
               </div>
             </div>

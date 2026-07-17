@@ -55,3 +55,8 @@ export interface PayWithWalletResponse {
   message?: string;
   data?: unknown;
 }
+
+export interface CurrencyRatesResponse {
+  base: string;
+  rates: Record<string, number>;
+}

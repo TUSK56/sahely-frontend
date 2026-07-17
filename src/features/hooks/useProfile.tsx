@@ -42,6 +42,9 @@ function useProfileState(): UseProfileReturn {
         if (!data.avatarUrl && (data as Record<string, unknown>).avatar_url) {
           data.avatarUrl = (data as Record<string, unknown>).avatar_url as string;
         }
+        if (!data.preferredCurrency && (data as Record<string, unknown>).preferred_currency) {
+          data.preferredCurrency = (data as Record<string, unknown>).preferred_currency as string;
+        }
         setProfile(data);
       })
       .catch((err) => {
@@ -89,6 +92,7 @@ function useProfileState(): UseProfileReturn {
         if (payload.facebookUrl !== undefined) {
           mappedPayload.facebook_url = payload.facebookUrl.trim();
         }
+        if (payload.preferredCurrency !== undefined) mappedPayload.preferred_currency = payload.preferredCurrency;
 
         const response = await updateMyProfile(mappedPayload);
         // Merge rather than replace: guards against a backend response that omits

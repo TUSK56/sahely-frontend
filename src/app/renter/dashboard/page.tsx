@@ -21,6 +21,7 @@
   import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
   import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
   import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
+  import { useCurrency } from "@/src/features/context/CurrencyContext";
 
  
   
@@ -65,6 +66,7 @@
 
   function PropertyCard({ property }: { property: WishlistItem }) {
     const router = useRouter();
+    const { formatPrice } = useCurrency();
     const { wishlisted, toggle } = useWishlistToggle(property.id);
 
     const handleWishlistClick = (e: React.MouseEvent) => {
@@ -126,7 +128,7 @@
           <div className="flex items-center justify-between pt-2 border-t border-gray-50">
             <div>
               <span className="text-[#1A1A1A] font-bold text-sm">
-                EGP {property.price.toLocaleString()}
+                {formatPrice(property.price)}
               </span>
               <span className="text-[#5E6470] text-xs"> / night</span>
             </div>
@@ -142,6 +144,7 @@
 
   export default function HomePage() {
     const router = useRouter();
+    const { formatPrice } = useCurrency();
     const [searchLocation, setSearchLocation] = useState("");
     const [dates, setDates] = useState("");
     const [guests, setGuests] = useState("");
@@ -504,8 +507,8 @@
                     Private Chef
                   </span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-white font-bold text-4xl">1,200</span>
-                    <span className="text-white/50 text-sm">From EGP</span>
+                    <span className="text-white/50 text-sm">From</span>
+                    <span className="text-white font-bold text-4xl">{formatPrice(1200)}</span>
                   </div>
                 </div>
                 <div className="flex flex-col gap-3 h-full">
@@ -514,10 +517,10 @@
                       Airport Transfer
                     </span>
                     <div className="flex items-baseline gap-2">
+                      <span className="text-[#5E6470] text-sm">From</span>
                       <span className="text-[#1B2A41] font-bold text-3xl">
-                        800
+                        {formatPrice(800)}
                       </span>
-                      <span className="text-[#5E6470] text-sm">From EGP</span>
                     </div>
                   </div>
                   <div className="bg-[#6B9ECA] rounded-2xl px-5 py-4 flex flex-col justify-between flex-1 cursor-pointer hover:opacity-90 transition-opacity">
@@ -525,8 +528,8 @@
                       Beach Setup
                     </span>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-white font-bold text-3xl">400</span>
-                      <span className="text-white/70 text-sm">From EGP</span>
+                      <span className="text-white/70 text-sm">From</span>
+                      <span className="text-white font-bold text-3xl">{formatPrice(400)}</span>
                     </div>
                   </div>
                 </div>

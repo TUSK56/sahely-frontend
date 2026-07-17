@@ -19,6 +19,7 @@ export interface UserProfile {
   instagramUrl?: string;
   facebookUrl?: string;
   tiktokUrl?: string;
+  preferredCurrency?: string;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: unknown;
@@ -37,6 +38,7 @@ export interface UpdateProfilePayload {
   instagramUrl?: string;
   facebookUrl?: string;
   tiktokUrl?: string;
+  preferredCurrency?: string;
 }
 export interface UpdateProfileResponse {
   success: boolean;

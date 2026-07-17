@@ -6,7 +6,15 @@ import type {
   SavedCard,
   SaveCardTokenPayload,
   SaveCardTokenResponse,
+  CurrencyRatesResponse,
 } from "@/src/types/payment";
+
+export async function getCurrencyRates(): Promise<CurrencyRatesResponse> {
+  return apiFetch<CurrencyRatesResponse>("/payments/currency/rates", {
+    method: "GET",
+    auth: false,
+  });
+}
 
 function extractLast4(card: RawSavedCard): string {
   if (card.last4) return card.last4;
