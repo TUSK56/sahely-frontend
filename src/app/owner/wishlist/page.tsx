@@ -39,7 +39,7 @@ interface WishlistItem {
   image: string | null;
   badge?: string;
   availability?: string;
-  availabilityStatus?: string;
+  availabilityStatus?: "normal" | "limited" | "anytime";
   comment?: string;
   category: string;
 }

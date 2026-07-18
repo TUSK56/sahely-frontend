@@ -9,7 +9,7 @@ import {
   getBookingById,
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
-import { getBookingReview, saveBookingReview } from "@/src/lib/bookingReviewsStore";
+import { getBookingReview, saveBookingReview } from "@/src/lib/api/bookingReviewsStore";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 const FALLBACK_PROPERTY = {

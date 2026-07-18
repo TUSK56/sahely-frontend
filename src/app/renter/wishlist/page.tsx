@@ -534,7 +534,7 @@ export default function WishlistPage() {
                     >
                       <div className="relative h-[190px] overflow-hidden shrink-0">
                         <img
-                          src={item.image}
+                          src={item.image ?? ""}
                           alt={item.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                         />
@@ -679,7 +679,7 @@ export default function WishlistPage() {
                         >
                           <div className="relative h-[190px] overflow-hidden shrink-0">
                             <img
-                              src={item.image}
+                              src={item.image ?? ""}
                               alt={item.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
@@ -871,7 +871,7 @@ export default function WishlistPage() {
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
                     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={chatPropA.image}
+                        src={chatPropA.image ?? ""}
                         alt={chatPropA.title}
                         className="w-full h-full object-cover"
                       />
@@ -892,7 +892,7 @@ export default function WishlistPage() {
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
                     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={chatPropB.image}
+                        src={chatPropB.image ?? ""}
                         alt={chatPropB.title}
                         className="w-full h-full object-cover"
                       />
@@ -977,7 +977,7 @@ export default function WishlistPage() {
                         key={item.id}
                         className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
                       >
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                        <img src={item.image ?? ""} alt={item.title} className="w-full h-full object-cover" />
                       </div>
                     ))
                   )}
