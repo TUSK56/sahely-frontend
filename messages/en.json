@@ -50,6 +50,36 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "sahelyLogo": "Sahely logo",
-    "guest": "Guest"
-  }
+    "guest": "Guest",
+    "brand": "Sahely"
+  },
+  "Profile": {
+  "editProfile": "Edit Profile",
+  "addSocial": "Add social",
+  "exclusiveBenefits": "Enjoy your exclusive benefits!",
+  "confirmed": "Confirmed",
+  "verifyNow": "Verify Now",
+  "accountVerification": "Account Verification",
+  "wallet": "Wallet & Credit",
+  "myReviews": "My Reviews",
+  "paymentMethods": "Payment Methods",
+  "notifications": "Notifications",
+  "changePassword": "Change Password",
+  "language": "Language",
+  "languageValue": "English",
+  "currency": "Currency",
+  "kyc": "Identity Verification (KYC)",
+  "livenessCheck": "Liveness Check",
+  "membershipTier": "AL MAWSEM Season Pass",
+  "loadingMawsem": "Loading your Al Mawsem status…",
+  "mawsemError": "Unable to load Al Mawsem status",
+  "joinMawsem": "Join Al Mawsem to start earning stars",
+  "mawsemDefault": "Al Mawsem",
+  "noProfileTitle": "No profile data",
+  "noProfileMessage": "We couldn't find any profile information for your account.",
+  "notProvided": "Not provided",
+  "loggingOut": "Logging out...",
+  "logout": "Logout",
+  "preferences": "Preferences"
+}
 }

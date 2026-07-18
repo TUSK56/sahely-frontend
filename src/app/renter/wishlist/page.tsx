@@ -37,6 +37,7 @@ import {
 } from "@/src/lib/api/wishlists";
 import { ApiError } from "@/src/lib/api/client";
 import { Loader2, Plus, AlertCircle, RefreshCw } from "lucide-react";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
   <svg
@@ -123,6 +124,7 @@ function slugify(str: string): string {
 export default function WishlistPage() {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
   const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
@@ -532,7 +534,7 @@ export default function WishlistPage() {
                     >
                       <div className="relative h-[190px] overflow-hidden shrink-0">
                         <img
-                          src={item.image}
+                          src={item.image ?? ""}
                           alt={item.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                         />
@@ -563,7 +565,7 @@ export default function WishlistPage() {
                             <span className="truncate">{item.location}</span>
                           </div>
                           <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                            EGP {item.price.toLocaleString()} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                            {formatPrice(item.price)} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
                           </div>
                         </div>
 
@@ -677,7 +679,7 @@ export default function WishlistPage() {
                         >
                           <div className="relative h-[190px] overflow-hidden shrink-0">
                             <img
-                              src={item.image}
+                              src={item.image ?? ""}
                               alt={item.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
@@ -756,7 +758,7 @@ export default function WishlistPage() {
 
                               <div className="flex flex-col items-end gap-0.5 shrink-0">
                                 <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
-                                  EGP {item.price.toLocaleString()}
+                                  {formatPrice(item.price)}
                                 </span>
                                 <span className="text-[#5E6470] text-[10px] font-medium">
                                   per/night
@@ -869,7 +871,7 @@ export default function WishlistPage() {
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
                     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={chatPropA.image}
+                        src={chatPropA.image ?? ""}
                         alt={chatPropA.title}
                         className="w-full h-full object-cover"
                       />
@@ -880,7 +882,7 @@ export default function WishlistPage() {
                       </div>
                       <div className="text-[10px] text-[#5E6470] font-semibold">
                         <span className="text-[#C5A572] mr-0.5">*</span>
-                        {chatPropA.rating.toFixed(1)} - {chatPropA.price.toLocaleString()}
+                        {chatPropA.rating.toFixed(1)} - {formatPrice(chatPropA.price)}
                       </div>
                     </div>
                   </div>
@@ -890,7 +892,7 @@ export default function WishlistPage() {
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
                     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
                       <img
-                        src={chatPropB.image}
+                        src={chatPropB.image ?? ""}
                         alt={chatPropB.title}
                         className="w-full h-full object-cover"
                       />
@@ -901,7 +903,7 @@ export default function WishlistPage() {
                       </div>
                       <div className="text-[10px] text-[#5E6470] font-semibold">
                         <span className="text-[#C5A572] mr-0.5">*</span>
-                        {chatPropB.rating.toFixed(1)} - {chatPropB.price.toLocaleString()}
+                        {chatPropB.rating.toFixed(1)} - {formatPrice(chatPropB.price)}
                       </div>
                     </div>
                   </div>
@@ -945,7 +947,7 @@ export default function WishlistPage() {
                       </p>
                       <p>
                         <span className="font-bold text-[#1B2A41]">{getShortLabel(chatPropA.title)}:</span>{" "}
-                        {chatPropA.rating.toFixed(1)} star, EGP {chatPropA.price.toLocaleString()}/night.
+                        {chatPropA.rating.toFixed(1)} star, {formatPrice(chatPropA.price)}/night.
                       </p>
                       <p className="font-bold text-[#1B2A41] pt-1">
                         Better value:{" "}
@@ -975,7 +977,7 @@ export default function WishlistPage() {
                         key={item.id}
                         className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
                       >
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                        <img src={item.image ?? ""} alt={item.title} className="w-full h-full object-cover" />
                       </div>
                     ))
                   )}

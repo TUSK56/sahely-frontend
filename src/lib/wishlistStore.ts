@@ -13,7 +13,7 @@ export interface WishlistItem {
   location: string;
   price: number;
   rating: number;
-  image: string;
+ image: string | null;
   beds: number;
   baths?: number;
   pool?: boolean;

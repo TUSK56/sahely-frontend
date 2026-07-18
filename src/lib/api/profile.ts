@@ -19,6 +19,7 @@ export interface UpdateProfileApiPayload {
   instagram_url?: string;
   tiktok_url?: string;
   facebook_url?: string;
+  preferred_currency?: string;
 }
 
 export async function getMyProfile(): Promise<GetMyProfileResponse> {

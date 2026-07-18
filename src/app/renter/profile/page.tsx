@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Wallet, Star, CreditCard, Bell, Lock, Globe, DollarSign, LogOut } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import Loader from "@/src/components/ui/loader";
@@ -13,39 +14,17 @@ import SettingsListCard from "./components/SettingsListCard";
 import CurrencyModal from "./components/Currency";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useCurrency } from "./components/CurrencyContext";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { logoutUser } from "@/src/lib/api/auth";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
-const accountItems = [
-  {
-    Icon: Wallet,
-    label: "Wallet & Credit",
-    onClick: () => {
-      window.location.href = "/renter/wallet";
-    },
-  },
-  {
-    Icon: Star,
-    label: "My Reviews",
-    onClick: () => {
-      window.location.href = "/renter/profile/reviews";
-    },
-  },
-  {
-    Icon: CreditCard,
-    label: "Payment Methods",
-    onClick: () => {
-      window.location.href = "/renter/profile/paymentMethod";
-    },
-  },
-];
-
 export default function ProfilePage() {
   const router = useRouter();
+  const t = useTranslations("Profile");
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const [currency, setCurrency] = useState("EGP");
+const { currency } = useCurrency();
   const { profile, isLoading, error, refetch } = useProfile();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -58,12 +37,36 @@ export default function ProfilePage() {
 
   const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
   const membershipExtraInfo = isMawsemLoading
-    ? "Loading your Al Mawsem status…"
+    ? t("loadingMawsem")
     : mawsemError
-    ? "Unable to load Al Mawsem status"
+    ? t("mawsemError")
     : !mawsemProfile
-    ? "Join Al Mawsem to start earning stars"
-    : `${currentMawsemLevel?.name ?? "Al Mawsem"} · ${mawsemProfile.stars} ★`;
+    ? t("joinMawsem")
+    : `${currentMawsemLevel?.name ?? t("mawsemDefault")} · ${mawsemProfile.stars} ★`;
+
+  const accountItems = [
+    {
+      Icon: Wallet,
+      label: t("wallet"),
+      onClick: () => {
+        window.location.href = "/renter/wallet";
+      },
+    },
+    {
+      Icon: Star,
+      label: t("myReviews"),
+      onClick: () => {
+        window.location.href = "/renter/profile/reviews";
+      },
+    },
+    {
+      Icon: CreditCard,
+      label: t("paymentMethods"),
+      onClick: () => {
+        window.location.href = "/renter/profile/paymentMethod";
+      },
+    },
+  ];
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -74,24 +77,33 @@ export default function ProfilePage() {
       router.push("/login");
     }
   };
+
   const preferencesItems = [
-    { Icon: Bell, label: "Notifications", onClick: () => {
-      window.location.href = "/renter/profile/notification";
-    }},
-    { Icon: Lock, label: "Change Password" , onClick: () => {
-      window.location.href = "/reset-access";
-    }},
+    {
+      Icon: Bell,
+      label: t("notifications"),
+      onClick: () => {
+        window.location.href = "/renter/profile/notification";
+      },
+    },
+    {
+      Icon: Lock,
+      label: t("changePassword"),
+      onClick: () => {
+        window.location.href = "/reset-access";
+      },
+    },
     {
       Icon: Globe,
-      label: "Language",
-      value: "English",
+      label: t("language"),
+      value: t("languageValue"),
       onClick: () => {
         window.location.href = "/renter/profile/language";
       },
     },
     {
       Icon: DollarSign,
-      label: "Currency",
+      label: t("currency"),
       value: currency,
       onClick: () => setIsCurrencyModalOpen(true),
     },
@@ -99,10 +111,10 @@ export default function ProfilePage() {
 
   const verificationItems = [
     {
-      label: "Identity Verification (KYC)",
+      label: t("kyc"),
       verified: profile?.kycStatus === "APPROVED" || profile?.kycStatus === "VERIFIED",
     },
-    { label: "Liveness Check", verified: Boolean(profile?.livenessVerified) },
+    { label: t("livenessCheck"), verified: Boolean(profile?.livenessVerified) },
   ];
   const pendingCount = verificationItems.filter((item) => !item.verified).length;
 
@@ -120,8 +132,8 @@ export default function ProfilePage() {
             <ErrorState message={error} onRetry={refetch} />
           ) : !profile ? (
             <ErrorState
-              title="No profile data"
-              message="We couldn't find any profile information for your account."
+              title={t("noProfileTitle")}
+              message={t("noProfileMessage")}
               onRetry={refetch}
             />
           ) : (
@@ -134,7 +146,7 @@ export default function ProfilePage() {
                 }
                 handle={`@${profile.email.split("@")[0]}`}
                 email={profile.email}
-                phone={profile.phone || "Not provided"}
+                phone={profile.phone || t("notProvided")}
                 avatarUrl={profile.avatarUrl || DEFAULT_AVATAR_URL}
                 aboutYou={profile.aboutYou}
                 instagramUrl={profile.instagramUrl}
@@ -143,36 +155,33 @@ export default function ProfilePage() {
                 onEditProfile={() => router.push("/renter/profile/editbio")}
               />
 
-              <MembershipBanner tier="AL MAWSEM Season Pass"
-               extraInfo={membershipExtraInfo} />
+              <MembershipBanner tier={t("membershipTier")} extraInfo={membershipExtraInfo} />
 
               <AccountVerificationCard items={verificationItems} pendingCount={pendingCount} />
 
               <SettingsListCard items={accountItems} />
 
-              <SettingsListCard title="Preferences" items={preferencesItems} />
+              <SettingsListCard title={t("preferences")} items={preferencesItems} />
 
               <button
                 onClick={handleLogout}
-            disabled={isLoggingOut}
-              
-              className="w-full mx-auto flex items-center justify-center gap-2 border
+                disabled={isLoggingOut}
+                className="w-full mx-auto flex items-center justify-center gap-2 border
                 border-[#DC2626]/60 text-[#DC2626] font-semibold
                 text-sm py-3 rounded-xl hover:bg-[#DC2626]/5
-                transition-colors cursor-pointer">
-                           <LogOut className="w-5 h-5" />
-                           <span className="text-sm">{isLoggingOut ? "Logging out..." : "Logout"}</span>
+                transition-colors cursor-pointer"
+              >
+                <LogOut className="w-5 h-5" />
+                <span className="text-sm">{isLoggingOut ? t("loggingOut") : t("logout")}</span>
               </button>
             </div>
           )}
         </div>
       </main>
 
-      <CurrencyModal                                               
+     <CurrencyModal
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
-        selectedCurrency={currency}
-        onApply={(code: string) => setCurrency(code)}
       />
     </div>
   );

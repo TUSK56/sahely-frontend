@@ -19,7 +19,7 @@ import { USE_MOCK_CHECKLIST } from "./data/checklist";
 import {
   getBookingReview,
   type BookingReview,
-} from "@/src/lib/bookingReviewsStore";
+} from "@/src/lib/api/bookingReviewsStore";
 import {
   getMyBookings,
   getBookingReceipt,

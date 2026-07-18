@@ -212,7 +212,7 @@ export default function CompareCollection({
                           {/* Cover Image + Overlaid Name */}
                           <div className="relative h-[180px] rounded-[24px] overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-[#1B2A41]/5 mb-4 bg-white group">
                             <img
-                              src={p.image}
+                              src={p.image ?? ""}
                               alt={p.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />

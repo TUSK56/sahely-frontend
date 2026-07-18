@@ -52,6 +52,8 @@ function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
     rating: p.totalReviews > 0 ? Number(p.averageRating) : 0,
     beds: p.bedrooms,
     image: p.coverImageUrl ?? "",
+    // TODO: `/properties/mine` currently does not include amenities, so
+    // Beachfront/Pool cannot be derived for owner dashboard cards yet.
     tags: [],
     guests: p.maxGuests,
   };
@@ -176,6 +178,10 @@ export default function OwnerDashboardPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
   const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
+  const [heroLocation, setHeroLocation] = useState("");
+  const [heroCheckIn, setHeroCheckIn] = useState("");
+  const [heroCheckOut, setHeroCheckOut] = useState("");
+  const [heroGuests, setHeroGuests] = useState(0);
   const { properties, isLoading, error } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
 
@@ -206,8 +212,12 @@ export default function OwnerDashboardPage() {
 
   const filteredProperties = activeProperties.filter((p) => {
     if (filter === "all") return true;
-    if (filter === "beachfront") return p.tags.includes("Beachfront");
-    if (filter === "pool") return p.tags.includes("Pool");
+    if (filter === "beachfront") {
+      return p.tags.some((tag) => /beach|beachfront/i.test(tag));
+    }
+    if (filter === "pool") {
+      return p.tags.some((tag) => /pool/i.test(tag));
+    }
     return true;
   });
 
@@ -223,6 +233,18 @@ export default function OwnerDashboardPage() {
 
   const handleDecline = (id: string) => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleHeroSearch = () => {
+    const params = new URLSearchParams();
+    if (heroLocation.trim()) params.set("location", heroLocation.trim());
+
+    const dates = [heroCheckIn, heroCheckOut].filter(Boolean).join(" to ");
+    if (dates) params.set("dates", dates);
+    if (heroGuests > 0) params.set("guests", String(heroGuests));
+
+    const query = params.toString();
+    router.push(query ? `/owner/search?${query}` : "/owner/search");
   };
 
   return (
@@ -258,9 +280,13 @@ export default function OwnerDashboardPage() {
                     Location
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Where to?
-                </span>
+                <input
+                  type="text"
+                  value={heroLocation}
+                  onChange={(e) => setHeroLocation(e.target.value)}
+                  placeholder="Where to?"
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
+                />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-[45%] md:min-w-0 px-5 md:border-r border-gray-100">
                 <div className="flex items-center gap-1.5">
@@ -269,9 +295,23 @@ export default function OwnerDashboardPage() {
                     Dates
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Add dates
-                </span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="date"
+                    value={heroCheckIn}
+                    onChange={(e) => setHeroCheckIn(e.target.value)}
+                    aria-label="Check-in date"
+                    className="min-w-0 text-[11px] font-medium text-[#1A1A1A] outline-none bg-transparent font-sans"
+                  />
+                  <span className="text-[#5E6470]/60">–</span>
+                  <input
+                    type="date"
+                    value={heroCheckOut}
+                    onChange={(e) => setHeroCheckOut(e.target.value)}
+                    aria-label="Check-out date"
+                    className="min-w-0 text-[11px] font-medium text-[#1A1A1A] outline-none bg-transparent font-sans"
+                  />
+                </div>
               </div>
               <div className="flex flex-col gap-0.5 flex-1 px-5">
                 <div className="flex items-center gap-1.5">
@@ -280,11 +320,16 @@ export default function OwnerDashboardPage() {
                     Guests
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Add guests
-                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={heroGuests || ""}
+                  onChange={(e) => setHeroGuests(Math.max(0, Number(e.target.value) || 0))}
+                  placeholder="Add guests"
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
+                />
               </div>
-              <button className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+              <button onClick={handleHeroSearch} className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>

@@ -6,7 +6,15 @@ import type {
   SavedCard,
   SaveCardTokenPayload,
   SaveCardTokenResponse,
+  CurrencyRatesResponse,
 } from "@/src/types/payment";
+
+export async function getCurrencyRates(): Promise<CurrencyRatesResponse> {
+  return apiFetch<CurrencyRatesResponse>("/payments/currency/rates", {
+    method: "GET",
+    auth: false,
+  });
+}
 
 function extractLast4(card: RawSavedCard): string {
   if (card.last4) return card.last4;
@@ -40,7 +48,11 @@ export async function saveCardToken(payload: SaveCardTokenPayload): Promise<Save
   });
   return normalizeSavedCard(res.data);
 }
-
+export async function deleteSavedCard(cardId: string): Promise<void> {
+  await apiFetch<void>(`/payments/cards/${cardId}`, {
+    method: "DELETE",
+  });
+}
 /**
  * `POST /bookings` only creates a payment HOLD — the backend's
  * payment-hold-expiry cron cancels it if no payment is ever taken (confirmed

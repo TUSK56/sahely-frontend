@@ -24,7 +24,7 @@ export default function CurrencyModal({ isOpen, onClose }: CurrencyModalProps) {
     onClose();
   };
 
-  const currencyList = Object.values(CURRENCIES);
+  const currencyList = Object.values(CURRENCY_META);
 
   return (
     <div

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { RatingStars } from "@/src/components/ui/RatingStars";
 import { useRouter } from "next/navigation";
-import { getBookingReview } from "@/src/lib/bookingReviewsStore";
+import { getBookingReview, saveBookingReview } from "@/src/lib/api/bookingReviewsStore";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
 export function StayReviewPrompt({ propertyId }: { propertyId: string }) {
