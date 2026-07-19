@@ -23,6 +23,7 @@ export interface OccupancySummary {
   ratePercent: number;
   ringCaption: string;
   changeCaption: string;
+  changeTone?: "positive" | "negative";
   subCaption: string;
   activeBookings: number;
   upcomingArrivals: number;

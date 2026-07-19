@@ -5,19 +5,26 @@ export interface BookingPayload {
   guests: number;
 }
 
+// Every field here is either a direct backend value (from POST /bookings/calculate)
+// or an exact arithmetic remainder of backend values — never an independently
+// assumed rate. `total` is always the backend's own `total_charged`, verbatim.
 export interface BookingPriceBreakdown {
   nights: number;
   pricePerNight: number;
-  subtotal: number;
-  serviceFee: number; // cleaning fee
-  vat: number;        // 14% VAT on (subtotal + serviceFee)
-  total: number;
+  subtotal: number;        // base_amount
+  serviceFee: number;      // service_fee (cleaning fee)
+  securityDeposit: number; // security_deposit
+  otherFees: number;       // total - subtotal - serviceFee - securityDeposit (unlabeled backend charges, if any)
+  total: number;           // total_charged, verbatim — never recomputed client-side
 }
 
 export interface BookingResponse {
   id: string;
   bookingRef: string;
-  status: "confirmed" | "pending" | "failed";
+  // The real backend status, passed through as-is — never collapsed/overridden
+  // into an invented subset. "failed" only exists here for the mock booking
+  // service; a real booking response never returns it.
+  status: "pending" | "confirmed" | "cancelled" | "completed" | "disputed" | "failed";
   propertyId: string;
   checkIn: string;
   checkOut: string;

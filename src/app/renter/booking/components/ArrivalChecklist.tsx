@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 export interface ChecklistItem {
   id: number;
@@ -18,13 +18,46 @@ export const INITIAL_CHECKLIST: ChecklistItem[] = [
   { id: 6, label: "Kitchen fully equipped", checked: false },
 ];
 interface ArrivalChecklistProps {
-  items: ChecklistItem[];
+  items: ChecklistItem[] | null;
+  loading?: boolean;
+  error?: string | null;
   onToggle: (id: number) => void;
   onReportIssue?: () => void;
 }
 
-export function ArrivalChecklist({ items, onToggle, onReportIssue }: ArrivalChecklistProps) {
+export function ArrivalChecklist({
+  items,
+  loading,
+  error,
+  onToggle,
+  onReportIssue,
+}: ArrivalChecklistProps) {
   const router = useRouter();
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 flex items-center justify-center py-10">
+        <Loader2 className="h-6 w-6 animate-spin text-[#C5A572]" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 text-center text-xs text-[#5E6470]">
+        {error}
+      </div>
+    );
+  }
+
+  if (!items || items.length === 0) {
+    return (
+      <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 text-center text-xs text-[#5E6470]">
+        No arrival checklist available yet.
+      </div>
+    );
+  }
+
   const checkedCount = items.filter((i) => i.checked).length;
 
   return (

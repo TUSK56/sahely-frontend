@@ -4,9 +4,11 @@ import { IoMdStar } from "react-icons/io";
 interface BookingDetailGuestProps {
   name: string;
   avatarUrl: string;
-  rating: number;
-  trips: number;
-  joinedYear: number;
+  rating?: number;
+  trips?: number;
+  joinedYear?: number;
+  email?: string;
+  phone?: string;
 }
 
 export function BookingDetailGuest({
@@ -15,7 +17,16 @@ export function BookingDetailGuest({
   rating,
   trips,
   joinedYear,
+  email,
+  phone,
 }: BookingDetailGuestProps) {
+  const ratingMeta = [
+    rating !== undefined ? `${rating}` : null,
+    trips !== undefined ? `${trips} trips` : null,
+    joinedYear !== undefined ? `joined ${joinedYear}` : null,
+  ].filter(Boolean);
+  const contactMeta = [email, phone].filter(Boolean).join(" · ");
+
   return (
     <div className="mt-6">
 <h3 className="text-md font-bold text-[#1B2A4E]">Guest</h3>
@@ -28,13 +39,17 @@ export function BookingDetailGuest({
           />
           <div>
             <p className="text-sm font-semibold text-[#1B2A4E]">{name}</p>
-            <p className="text-xs text-[#9CA3AF]">
-              <span className="flex items-center gap-1">
-                <IoMdStar size={12} className="text-[#9CA3AF]" />
-                {rating}· {trips} trips · joined {joinedYear}
-              </span>
-
-            </p>
+            {ratingMeta.length > 0 && (
+              <p className="text-xs text-[#9CA3AF]">
+                <span className="flex items-center gap-1">
+                  <IoMdStar size={12} className="text-[#9CA3AF]" />
+                  {ratingMeta.join(" · ")}
+                </span>
+              </p>
+            )}
+            {contactMeta && (
+              <p className="text-xs text-[#9CA3AF] mt-0.5">{contactMeta}</p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1.5 rounded-md bg-[#ECFDF5]

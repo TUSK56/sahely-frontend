@@ -10,8 +10,8 @@ import {
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
+import { piastresToEgp } from "@/src/lib/utils";
 import type { Property as BackendProperty } from "@/src/types/property";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -51,7 +51,6 @@ const badgeStyles: Record<string, React.CSSProperties> = {
 /* ─────────────── Property Card ─────────────── */
 function PropertyCard({ property }: { property: Property }) {
   const router = useRouter();
-  const { formatPrice } = useCurrency();
   const { basePath } = useRoleBasePath();
   const [hovered, setHovered] = useState(false);
 
@@ -246,7 +245,7 @@ function PropertyCard({ property }: { property: Property }) {
         >
           <div style={{ lineHeight: 1.2 }}>
             <span style={{ fontWeight: 800, fontSize: 14, color: "#1A1A1A" }}>
-              {formatPrice(property.price)}
+              EGP {property.price.toLocaleString()}
             </span>
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>
@@ -298,7 +297,6 @@ function FiltersPanel({
   onClose: () => void;
   onApply: (filters: any) => void;
 }) {
-  const { formatPrice } = useCurrency();
   const [bedrooms, setBedrooms] = useState<string>("Any");
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(1);
@@ -583,7 +581,7 @@ function FiltersPanel({
                 </span>
               </div>
               <span style={{ fontSize: 12.5, fontWeight: 700, color: "#C5A572" }}>
-                {formatPrice(minPrice)} — {formatPrice(maxPrice)}
+                EGP {Math.round(minPrice / 1000)}K — EGP {Math.round(maxPrice / 1000)}K
               </span>
             </div>
 
@@ -628,18 +626,18 @@ function FiltersPanel({
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14 }}>
               <div>
                 <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
-                  MIN
+                  MIN EGP
                 </p>
                 <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
-                  {formatPrice(minPrice)}
+                  {minPrice.toLocaleString()}
                 </p>
               </div>
               <div style={{ textAlign: "right" }}>
                 <p style={{ fontSize: 10, color: "#9CA3AF", margin: "0 0 2px", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>
-                  MAX
+                  MAX EGP
                 </p>
                 <p style={{ fontSize: 14, fontWeight: 700, color: "#1A1A1A", margin: 0 }}>
-                  {formatPrice(maxPrice)}
+                  {maxPrice.toLocaleString()}
                 </p>
               </div>
             </div>
@@ -809,7 +807,7 @@ function SearchPageContent() {
     const priceFromEgpField = parseFloat(raw.price_per_night_egp as string);
     const priceFromNightlyRate = parseFloat(raw.nightlyRate as string);
     const priceFromBasePrice =
-      typeof raw.basePricePerNight === "number" ? raw.basePricePerNight / 100 : undefined;
+      typeof raw.basePricePerNight === "number" ? piastresToEgp(raw.basePricePerNight) : undefined;
     const price =
       p.pricePerNight ??
       (!Number.isNaN(priceFromEgpField) ? priceFromEgpField : undefined) ??

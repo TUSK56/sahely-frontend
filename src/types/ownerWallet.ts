@@ -16,6 +16,18 @@ export interface OwnerWalletSummary {
   pendingBalance: number;
 }
 
+// Straight passthrough of GET /wallets/me/dashboard's `*Egp` fields — these are
+// decimal strings meant for direct display and must never be parsed/recomputed
+// on the frontend.
+export interface OwnerWalletDashboard {
+  thisMonthEgp: string;
+  last6MonthsEgp: string;
+  thisYearEgp: string;
+  upcomingEgp: string;
+  paidEgp: string;
+  pendingEgp: string;
+}
+
 export interface OwnerWithdrawalResult {
   id: string;
   amount: number;

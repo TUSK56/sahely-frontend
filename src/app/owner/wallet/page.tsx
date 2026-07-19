@@ -12,27 +12,34 @@ import {
 import Navbar from "@/src/components/shared/Navbar";
 import Loader from "@/src/components/ui/loader";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
-import { formatShortDate } from "@/src/lib/utils";
+import { formatCurrency, formatShortDate } from "@/src/lib/utils";
 import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
 import type {
+  OwnerWalletDashboard,
   OwnerWalletTransaction as Transaction,
   OwnerWithdrawalResult,
 } from "@/src/types/ownerWallet";
 
 /* ───────── types ───────── */
-type Period = "Month" | "Quarter" | "Year";
+type Period = "This Month" | "Last 6 Months" | "This Year";
 
-// TODO(backend): GET /wallets/me has no season-over-season change percentage, no
-// "upcoming" payouts bucket, and no violations count/endpoint. These stay as
-// placeholder values (unchanged from the previous mock) until the backend exposes them.
+const PERIOD_EGP_KEY: Record<Period, keyof OwnerWalletDashboard> = {
+  "This Month": "thisMonthEgp",
+  "Last 6 Months": "last6MonthsEgp",
+  "This Year": "thisYearEgp",
+};
+
+// TODO(backend): GET /wallets/me/dashboard has no season-over-season change
+// percentage and no violations count/endpoint. These stay as placeholder values
+// (unchanged from the previous mock) until the backend exposes them.
 const CHANGE_PCT  = 12;
-const UPCOMING    = 24_500;
 const VIOLATIONS  = 1;
 
 /* ───────── helpers ───────── */
-function shortAmount(n: number) {
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  return n.toLocaleString();
+// The `*Egp` fields are decimal strings returned by the backend for direct display —
+// this only adds the currency label, it never parses or recomputes the value itself.
+function displayEgp(value: string): string {
+  return `EGP ${value}`;
 }
 
 function formatRequestedAt(iso: string): string {
@@ -51,7 +58,7 @@ function PeriodTabs({
   active: Period;
   onChange: (p: Period) => void;
 }) {
-  const items: Period[] = ["Month", "Quarter", "Year"];
+  const items: Period[] = ["This Month", "Last 6 Months", "This Year"];
   return (
     <div className="flex gap-2">
       {items.map((p) => (
@@ -71,13 +78,13 @@ function PeriodTabs({
   );
 }
 
-function BalanceCard({ balance }: { balance: number }) {
+function BalanceCard({ label, revenueEgp }: { label: string; revenueEgp: string }) {
   return (
     <div className="bg-[#1B2A41] rounded-2xl px-7 py-6">
-      <p className="text-white/60 text-xs font-medium mb-1 tracking-wide">This Month</p>
+      <p className="text-white/60 text-xs font-medium mb-1 tracking-wide">{label}</p>
       <div className="flex items-baseline gap-3">
         <span className="text-white text-3xl font-bold tracking-tight">
-          EGP {balance.toLocaleString()}
+          {displayEgp(revenueEgp)}
         </span>
         <span className="text-[#34D399] text-sm font-semibold">+{CHANGE_PCT}%</span>
       </div>
@@ -85,11 +92,19 @@ function BalanceCard({ balance }: { balance: number }) {
   );
 }
 
-function StatsRow({ paid, pending}: { paid: number; pending: number }) {
+function StatsRow({
+  upcomingEgp,
+  paidEgp,
+  pendingEgp,
+}: {
+  upcomingEgp: string;
+  paidEgp: string;
+  pendingEgp: string;
+}) {
   const stats = [
-    { label: "UPCOMING", value: shortAmount(UPCOMING), color: "text-[#1B2A41]" },
-    { label: "PAID",     value: shortAmount(paid),     color: "text-[#059669]" },
-    { label: "PENDING",  value: shortAmount(pending),  color: "text-[#D97706]" },
+    { label: "UPCOMING", value: displayEgp(upcomingEgp), color: "text-[#1B2A41]" },
+    { label: "PAID",     value: displayEgp(paidEgp),     color: "text-[#059669]" },
+    { label: "PENDING",  value: displayEgp(pendingEgp),  color: "text-[#D97706]" },
   ];
 
   return (
@@ -130,7 +145,7 @@ function TransactionRow({ tx, onClick }: { tx: Transaction; onClick: () => void 
       </div>
       <div className="flex items-center gap-3">
         <span className="text-[#1B2A41] text-sm font-bold">
-          {isWithdrawal ? "-" : "+"}{Math.abs(tx.amount).toLocaleString()}
+          {isWithdrawal ? "-" : "+"}{formatCurrency(Math.abs(tx.amount))}
         </span>
         {tx.status && (
           <span
@@ -186,6 +201,7 @@ function ViolationsCard() {
 export default function OwnerWalletPage() {
   const {
     summary,
+    dashboard,
     transactions,
     isLoading,
     error,
@@ -195,13 +211,13 @@ export default function OwnerWalletPage() {
     refetch,
   } = useOwnerWallet();
 
-  // "Balance" (dashboard) and "available to withdraw" (withdraw flow) both map to the
-  // same real field — GET /wallets/me only exposes one `balance`, not the separate
-  // upcoming/paid/pending breakdown the previous mock invented.
+  // "Available to withdraw" (withdraw flow) maps to GET /wallets/me's real balance —
+  // a separate concern from the dashboard summary cards below, which come entirely
+  // from GET /wallets/me/dashboard.
   const availableBalance = summary?.balance ?? 0;
   const pendingAmount = summary?.pendingBalance ?? 0;
 
-  const [period, setPeriod] = useState<Period>("Month");
+  const [period, setPeriod] = useState<Period>("This Month");
 
   const [view, setView] = useState<"dashboard" | "withdraw" | "success" | "txDetail">("dashboard");
   const [withdrawAmount, setWithdrawAmount] = useState<number>(0);
@@ -319,10 +335,10 @@ export default function OwnerWalletPage() {
             <div className="bg-[#1B2A4E] rounded-2xl px-8 py-6 mb-6 text-left relative overflow-hidden">
               <p className="text-white/60 text-xs font-semibold tracking-wider mb-2">Available to withdraw</p>
               <p className="text-[#C5A35D] text-3xl font-extrabold mb-2">
-                <span className="text-xl font-bold mr-1">EGP</span> {availableBalance.toLocaleString()}
+                {formatCurrency(availableBalance)}
               </p>
               <p className="text-white/40 text-xs">
-                EGP {pendingAmount.toLocaleString()} still pending (clears 48h after check-in)
+                {formatCurrency(pendingAmount)} still pending (clears 48h after check-in)
               </p>
             </div>
 
@@ -412,7 +428,7 @@ export default function OwnerWalletPage() {
                   : "bg-[#1B2A41] text-white hover:bg-[#243652] active:scale-[0.99] shadow-md cursor-pointer"
               }`}
             >
-              {isSubmittingWithdrawal ? "Processing…" : `Withdraw EGP ${withdrawAmount.toLocaleString()}`}
+              {isSubmittingWithdrawal ? "Processing…" : `Withdraw ${formatCurrency(withdrawAmount)}`}
             </button>
           </div>
         </div>
@@ -501,7 +517,7 @@ export default function OwnerWalletPage() {
               </div>
               <h2 className="text-[#1B2A41] text-2xl font-bold">Withdrawal requested</h2>
               <p className="text-[#5E6470] text-sm mt-2 max-w-md">
-                EGP {(lastWithdrawal?.amount ?? withdrawAmount).toLocaleString()} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
+                {formatCurrency(lastWithdrawal?.amount ?? withdrawAmount)} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
               </p>
             </div>
 
@@ -509,7 +525,7 @@ export default function OwnerWalletPage() {
             <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 w-full text-left animate-in fade-in slide-in-from-bottom-6 duration-400">
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">Amount</span>
-                <span className="text-[#1B2A41] text-sm font-bold">EGP {(lastWithdrawal?.amount ?? withdrawAmount).toLocaleString()}</span>
+                <span className="text-[#1B2A41] text-sm font-bold">{formatCurrency(lastWithdrawal?.amount ?? withdrawAmount)}</span>
               </div>
               <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
                 <span className="text-[#9AA1AC] text-sm font-semibold">To</span>
@@ -758,16 +774,20 @@ export default function OwnerWalletPage() {
             </div>
           ) : error ? (
             <ErrorState message={error} onRetry={refetch} />
-          ) : summary ? (
+          ) : summary && dashboard ? (
             <>
               {/* Balance */}
               <div className="mb-5">
-                <BalanceCard balance={availableBalance} />
+                <BalanceCard label={period} revenueEgp={dashboard[PERIOD_EGP_KEY[period]]} />
               </div>
 
               {/* Stats */}
               <div className="mb-5">
-                <StatsRow paid={availableBalance} pending={pendingAmount} />
+                <StatsRow
+                  upcomingEgp={dashboard.upcomingEgp}
+                  paidEgp={dashboard.paidEgp}
+                  pendingEgp={dashboard.pendingEgp}
+                />
               </div>
 
               {/* Recent transactions container card */}

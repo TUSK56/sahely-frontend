@@ -3,7 +3,7 @@ import { Star } from "lucide-react";
 interface BookingGuestProps {
   name: string;
   avatarUrl: string;
-  rating: number;
+  rating?: number;
   meta: string;
 }
 
@@ -18,8 +18,14 @@ export function BookingGuest({ name, avatarUrl, rating, meta }: BookingGuestProp
       <div>
         <p className="text-sm font-semibold text-[#1B2A4E]">{name}</p>
         <p className="text-xs text-[#5E6470] flex items-center gap-1">
-          <Star className="w-3 h-3 fill-[#6B7280] text-[#6B7280]" />
-          {rating} · {meta}
+          {rating !== undefined ? (
+            <>
+              <Star className="w-3 h-3 fill-[#6B7280] text-[#6B7280]" />
+              {rating} · {meta}
+            </>
+          ) : (
+            meta
+          )}
         </p>
       </div>
     </div>

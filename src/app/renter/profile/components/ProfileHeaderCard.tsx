@@ -3,7 +3,6 @@
 import { BadgeCheck, Camera, Heart, Plus } from "lucide-react";
 import Link from "next/link";
 import SocialLinks from "./SocialLinks";
-import { useTranslations } from "next-intl";
 
 interface ProfileHeaderCardProps {
   name: string;
@@ -29,7 +28,6 @@ export default function ProfileHeaderCard({
   onEditProfile,
 }: ProfileHeaderCardProps) {
   const hasSocialLinks = Boolean(instagramUrl || tiktokUrl || facebookUrl);
-  const t = useTranslations("Profile");
 
 return (
   <div className="space-y-4">
@@ -40,7 +38,7 @@ return (
           type="button"
           onClick={onEditProfile}
           className="relative h-20 w-20 shrink-0 cursor-pointer"
-          aria-label={t("editProfile")}
+          aria-label="Edit profile"
         >
           <img
             src={avatarUrl}
@@ -75,7 +73,7 @@ return (
             onClick={onEditProfile}
             className="mt-1 text-[12px] font-medium text-[#C5A572] underline cursor-pointer"
           >
-            {t("editProfile")}
+            Edit Profile
           </button>
         </div>
       </div>
@@ -101,7 +99,7 @@ return (
             className="inline-flex items-center gap-1.5 rounded-full border border-[#F0E2CF] bg-[#F8F1E8] px-3 py-1.5 text-[11px] font-medium text-[#C5A572]"
           >
             <Plus className="h-3 w-3" />
-            {t("addSocial")}
+            Add social
           </button>
         )}
       </div>

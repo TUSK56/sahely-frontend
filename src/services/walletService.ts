@@ -2,6 +2,7 @@ import {
   getMyWallet,
   getMyWalletTransactions,
 } from "@/src/lib/api/wallet";
+import { piastresToEgp } from "@/src/lib/utils";
 import type { ApiWalletTransaction } from "@/src/types/walletApi";
 import type {
   AddCreditPayload,
@@ -50,13 +51,14 @@ function mapTypeAndCategory(tx: ApiWalletTransaction): {
 
 function mapApiTransaction(tx: ApiWalletTransaction): WalletTransaction {
   const { type, category, isViolation } = mapTypeAndCategory(tx);
+  const signedPiastres = tx.type === "debit" ? -Math.abs(tx.amount) : Math.abs(tx.amount);
   return {
     id: tx.id,
     type,
     category,
     title: tx.description,
     date: tx.createdAt,
-    amount: tx.type === "debit" ? -Math.abs(tx.amount) : Math.abs(tx.amount),
+    amount: piastresToEgp(signedPiastres),
     isViolation,
   };
 }
@@ -64,7 +66,7 @@ function mapApiTransaction(tx: ApiWalletTransaction): WalletTransaction {
 export async function getWalletSummary(): Promise<WalletSummary> {
   const wallet = await getMyWallet();
   const summary: WalletSummary = {
-    balance: wallet.balance,
+    balance: piastresToEgp(wallet.balance),
     currency: wallet.currency,
     addedThisSeason: UNSUPPORTED_ADDED_THIS_SEASON,
     openViolations: UNSUPPORTED_OPEN_VIOLATIONS,

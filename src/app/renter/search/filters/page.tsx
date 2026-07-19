@@ -1,65 +1,89 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
-  Heart, Star, MapPin, Search, SearchX, Settings, Plus, Minus, Home, BedDouble
+  Heart, Star, MapPin, Search, Settings, ChevronDown, Plus, Minus, Home, BedDouble
 } from "lucide-react";
-import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
-import { searchProperties } from "@/src/app/renter/propertyService";
-import type { Property as BackendProperty } from "@/src/types/property";
 
 const AMENITIES = ["Pool", "WiFi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Garden"];
 
 /* ─────────────── Preview property cards ─────────────── */
-interface LocalProperty {
-  id: string | number;
-  title: string;
-  view: string;
-  type: string;
-  beds: number;
-  rating: number;
-  price: number;
-  tags: string[];
-  image: string;
-  trending: boolean;
-}
-
-function WishlistHeartButton({ propertyId }: { propertyId: string | number }) {
-  const { wishlisted, toggle } = useWishlistToggle(propertyId);
-
-  const handleWishlistClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    void toggle();
-  };
-
-  return (
-    <button
-      onClick={handleWishlistClick}
-      aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-      style={{
-        position: "absolute", top: 18, right: 18,
-        background: "white", border: "none", cursor: "pointer",
-        width: 26, height: 26, borderRadius: "50%",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        boxShadow: "0 2px 6px rgba(0,0,0,0.1)", padding: 0,
-      }}
-    >
-      <Heart
-        style={{
-          width: 13,
-          height: 13,
-          fill: wishlisted ? "#C5A572" : "transparent",
-          color: wishlisted ? "#C5A572" : "#9CA3AF",
-          transition: "all 0.2s",
-        }}
-      />
-    </button>
-  );
-}
+const previewProperties = [
+  {
+    id: 1,
+    title: "Azure Beach Villa",
+    view: "Sea view",
+    type: "Villa",
+    beds: 2,
+    rating: 4.8,
+    price: 4500,
+    tags: ["Beachfront", "Pool", { label: "+ Pets OK", color: "green" }],
+    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
+    trending: true,
+  },
+  {
+    id: 2,
+    title: "Mediterranean Haven",
+    view: "Full sea",
+    type: "Villa",
+    beds: 5,
+    rating: 4.9,
+    price: 7200,
+    tags: ["Heated Pool", "Smart Home", "Chef Service"],
+    image: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+    trending: false,
+  },
+  {
+    id: 3,
+    title: "Lagoon Retreat",
+    view: "Lagoon view",
+    type: "Villa",
+    beds: 3,
+    rating: 4.9,
+    price: 6200,
+    tags: ["Pool", { label: "+ Pets OK", color: "green" }],
+    image: "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80",
+    trending: false,
+  },
+  {
+    id: 4,
+    title: "Silver Sands Penthouse",
+    view: "Panoramic sea",
+    type: "Penthouse",
+    beds: 3,
+    rating: 5.0,
+    price: 9800,
+    tags: ["Sea View", "Jacuzzi"],
+    image: "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
+    trending: true,
+  },
+  {
+    id: 5,
+    title: "Coral Cove Chalet",
+    view: "Garden view",
+    type: "Chalet",
+    beds: 2,
+    rating: 4.7,
+    price: 4100,
+    tags: ["Garden View", { label: "+ Pets OK", color: "green" }],
+    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+    trending: false,
+  },
+  {
+    id: 6,
+    title: "The White House",
+    view: "Full beach view",
+    type: "Villa",
+    beds: 6,
+    rating: 4.8,
+    price: 15200,
+    tags: ["Infinity Pool"],
+    image: "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
+    trending: false,
+  },
+];
 
 export default function FiltersPage() {
-  const router = useRouter();
   /* Filter state */
   const [bedrooms, setBedrooms] = useState("1");
   const [adults, setAdults] = useState(2);
@@ -70,86 +94,6 @@ export default function FiltersPage() {
   const [petsAllowed, setPetsAllowed] = useState(true);
   const [mixedGroups, setMixedGroups] = useState(true);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(["Pool", "WiFi", "Beach"]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [sort, setSort] = useState("recommended");
-  const [properties, setProperties] = useState<LocalProperty[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // This is the same flat-response mapper used by SearchPage.
-  const mapBackendPropertyToLocal = (p: BackendProperty): LocalProperty => {
-    const raw = p as unknown as Record<string, unknown>;
-    const bedsHighlight = p.highlights?.find(
-      (highlight) =>
-        highlight.title.toLowerCase().includes("bed") ||
-        highlight.title.toLowerCase().includes("bedroom")
-    );
-    const bedsFromHighlight = bedsHighlight ? parseInt(bedsHighlight.title) || undefined : undefined;
-    const beds = (raw.bedrooms as number) ?? bedsFromHighlight ?? 2;
-
-    const priceFromEgpField = parseFloat(raw.price_per_night_egp as string);
-    const priceFromNightlyRate = parseFloat(raw.nightlyRate as string);
-    const priceFromBasePrice =
-      typeof raw.basePricePerNight === "number" ? raw.basePricePerNight / 100 : undefined;
-    const price =
-      p.pricePerNight ??
-      (!Number.isNaN(priceFromEgpField) ? priceFromEgpField : undefined) ??
-      (!Number.isNaN(priceFromNightlyRate) ? priceFromNightlyRate : undefined) ??
-      priceFromBasePrice ??
-      0;
-
-    const ratingFromAverage = parseFloat(raw.averageRating as string);
-    const rating = p.rating ?? (!Number.isNaN(ratingFromAverage) ? ratingFromAverage : undefined) ?? 5;
-
-    return {
-      id: p.id,
-      title: p.title,
-      view: p.location?.city ?? (raw.city as string) ?? (raw.governorate as string) ?? "North Coast",
-      type: p.type ?? (raw.propertyType as string) ?? "Villa",
-      beds,
-      rating,
-      price,
-      tags: p.amenities?.slice(0, 3).map((amenity) => amenity.label) ?? [],
-      image: p.images?.[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
-      trending: rating >= 4.8,
-    };
-  };
-
-  const fetchProperties = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const params: Record<string, string | number | boolean> = { page: 1, limit: 12 };
-      if (debouncedQuery) params.keyword = debouncedQuery;
-      if (bedrooms !== "Any") params.bedrooms = bedrooms.replace("+", "");
-      if (adults) params.guests = adults + children;
-      if (minPrice) params.minPrice = minPrice;
-      if (maxPrice < 20000) params.maxPrice = maxPrice;
-      if (selectedAmenities.length > 0) params.amenities = selectedAmenities.join(",");
-      if (sort !== "recommended") params.sort = sort;
-      // partyAllowed, petsAllowed, and mixedGroups have no search API parameter.
-
-      const response = await searchProperties(params);
-      const list = Array.isArray(response.data) ? response.data : response.data?.data ?? [];
-      setProperties(list.map(mapBackendPropertyToLocal));
-    } catch (fetchError) {
-      console.error("Failed to load filtered properties:", fetchError);
-      setError("Failed to fetch properties. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 350);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  useEffect(() => {
-    void Promise.resolve().then(fetchProperties);
-  }, [debouncedQuery, sort, bedrooms, adults, children, minPrice, maxPrice, selectedAmenities, partyAllowed, petsAllowed, mixedGroups]);
 
   const toggleAmenity = (a: string) =>
     setSelectedAmenities((prev) =>
@@ -221,8 +165,6 @@ export default function FiltersPage() {
                <Search style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", width: 16, height: 16, color: "#9CA3AF", pointerEvents: "none" }} />
                <input
                  type="text"
-                 value={searchQuery}
-                 onChange={(e) => setSearchQuery(e.target.value)}
                  placeholder="Search destinations, resorts, or villas"
                  style={{
                    width: "100%", padding: "14px 20px 14px 44px",
@@ -507,14 +449,12 @@ export default function FiltersPage() {
                     Coastal Getaways
                   </h1>
                   <p style={{ fontSize: 13, color: "#6B7280", margin: 0 }}>
-                    {properties.length} {properties.length === 1 ? "Property" : "Properties"} found
+                    16 Properties in Hacienda Bay
                   </p>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
                   <span style={{ fontSize: 12.5, color: "#9CA3AF" }}>Sort by:</span>
-                  <select
-                    value={sort}
-                    onChange={(e) => setSort(e.target.value)}
+                  <button
                     style={{
                       display: "flex", alignItems: "center", gap: 8,
                       padding: "8px 14px", borderRadius: 20,
@@ -523,41 +463,21 @@ export default function FiltersPage() {
                       cursor: "pointer", fontFamily: "inherit",
                     }}
                   >
-                    <option value="recommended">Recommended</option>
-                    <option value="rating_desc">Top rated</option>
-                    <option value="price_asc">Price: low to high</option>
-                    <option value="newest">Newest</option>
-                  </select>
+                    Recommended
+                    <ChevronDown style={{ width: 14, height: 14, color: "#9CA3AF" }} />
+                  </button>
                 </div>
               </div>
 
               {/* Grid - 3 columns */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
-                {loading ? (
-                  <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "center", alignItems: "center", minHeight: 340 }}>
-                    <span style={{ fontSize: 14, color: "#5E6470", fontWeight: 600 }}>Loading properties...</span>
-                  </div>
-                ) : error ? (
-                  <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", minHeight: 340, color: "#DC2626" }}>
-                    <p style={{ fontSize: 14, fontWeight: 600 }}>{error}</p>
-                    <button onClick={() => void fetchProperties()} style={{ marginTop: 12, background: "#1B2A41", color: "white", border: "none", borderRadius: 8, padding: "8px 16px", cursor: "pointer" }}>Retry</button>
-                  </div>
-                ) : properties.length === 0 ? (
-                  <div style={{ gridColumn: "1 / -1", background: "white", borderRadius: 16, border: "1px solid #EDEBE6", padding: "48px 24px", textAlign: "center" }}>
-                    <div style={{ width: 64, height: 64, borderRadius: "50%", background: "#F3F2F0", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
-                      <SearchX style={{ width: 32, height: 32, color: "#9CA3AF", strokeWidth: 1.5 }} />
-                    </div>
-                    <h2 style={{ fontSize: 20, fontWeight: 700, color: "#1A1A1A", margin: "0 0 10px" }}>No properties match your search</h2>
-                    <p style={{ fontSize: 13.5, color: "#6B7280", margin: 0 }}>Try adjusting your filters or search terms.</p>
-                  </div>
-                ) : properties.map((p) => (
+                {previewProperties.map((p) => (
                   <div
                     key={p.id}
                     className="preview-card"
-                    onClick={() => router.push(`/renter/property/${p.id}`)}
                     style={{
                       background: "white", borderRadius: 20, border: "1px solid #F0EDE8",
-                      overflow: "hidden", transition: "box-shadow 0.2s, transform 0.2s", cursor: "pointer",
+                      overflow: "hidden", transition: "box-shadow 0.2s, transform 0.2s",
                     }}
                   >
                     {/* Image */}
@@ -579,7 +499,17 @@ export default function FiltersPage() {
                           TRENDING
                         </div>
                       )}
-                      <WishlistHeartButton propertyId={p.id} />
+                      <button
+                        style={{
+                          position: "absolute", top: 18, right: 18,
+                          background: "white", border: "none", cursor: "pointer",
+                          width: 26, height: 26, borderRadius: "50%",
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          boxShadow: "0 2px 6px rgba(0,0,0,0.1)", padding: 0
+                        }}
+                      >
+                        <Heart style={{ width: 13, height: 13, color: "#9CA3AF" }} />
+                      </button>
                     </div>
 
                     {/* Body */}
@@ -619,17 +549,23 @@ export default function FiltersPage() {
 
                       {/* Tags row */}
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-                        {p.tags.map((tag, i) => (
-                          <span
-                            key={i}
-                            style={{
-                              fontSize: 10.5, fontWeight: 600, borderRadius: 6, padding: "4px 8px",
-                              background: "#F5F3EF", color: "#6B7280",
-                            }}
-                          >
-                            {tag}
-                          </span>
-                        ))}
+                        {p.tags.map((tag, i) => {
+                          const isObj = typeof tag === "object";
+                          const label = isObj ? (tag as { label: string }).label : tag;
+                          const isGreen = isObj;
+                          return (
+                            <span
+                              key={i}
+                              style={{
+                                fontSize: 10.5, fontWeight: 600, borderRadius: 6, padding: "4px 8px",
+                                background: isGreen ? "#F0FDF4" : "#F5F3EF",
+                                color: isGreen ? "#22C55E" : "#6B7280",
+                              }}
+                            >
+                              {label}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>

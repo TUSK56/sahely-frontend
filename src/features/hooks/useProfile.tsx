@@ -42,9 +42,6 @@ function useProfileState(): UseProfileReturn {
         if (!data.avatarUrl && (data as Record<string, unknown>).avatar_url) {
           data.avatarUrl = (data as Record<string, unknown>).avatar_url as string;
         }
-        if (!data.preferredCurrency && (data as Record<string, unknown>).preferred_currency) {
-          data.preferredCurrency = (data as Record<string, unknown>).preferred_currency as string;
-        }
         setProfile(data);
       })
       .catch((err) => {
@@ -81,6 +78,12 @@ function useProfileState(): UseProfileReturn {
 
         if (payload.firstName !== undefined) mappedPayload.first_name = payload.firstName;
         if (payload.lastName !== undefined) mappedPayload.last_name = payload.lastName;
+        // Confirmed live: the backend DTO also accepts `phone_otp_code` alongside
+        // `phone`, implying a real phone change needs an OTP-verification step
+        // that doesn't exist in this app yet — sent here regardless, since the
+        // field itself is real, but a backend rejection here is expected until
+        // that OTP flow is built, not a bug in this mapping.
+        if (payload.phone !== undefined) mappedPayload.phone = payload.phone;
         if (payload.aboutYou !== undefined) mappedPayload.about_you = payload.aboutYou;
 
         if (payload.instagramUrl !== undefined) {
@@ -92,7 +95,6 @@ function useProfileState(): UseProfileReturn {
         if (payload.facebookUrl !== undefined) {
           mappedPayload.facebook_url = payload.facebookUrl.trim();
         }
-        if (payload.preferredCurrency !== undefined) mappedPayload.preferred_currency = payload.preferredCurrency;
 
         const response = await updateMyProfile(mappedPayload);
         // Merge rather than replace: guards against a backend response that omits

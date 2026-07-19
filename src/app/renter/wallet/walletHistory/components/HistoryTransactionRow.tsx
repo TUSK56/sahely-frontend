@@ -1,4 +1,4 @@
-import { formatShortDate } from "@/src/lib/utils";
+import { formatCurrency, formatShortDate } from "@/src/lib/utils";
 import { TRANSACTION_ICON, TRANSACTION_ICON_BG } from "../../constants/transactionMeta";
 import type { WalletTransaction } from "@/src/types/wallet";
 
@@ -40,7 +40,7 @@ export default function HistoryTransactionRow({
       </div>
       <span className={`text-sm font-bold shrink-0 ${amountColor}`}>
         {isCredit ? "+" : "-"}
-        {Math.abs(transaction.amount).toLocaleString()}
+        {formatCurrency(Math.abs(transaction.amount))}
       </span>
     </div>
   );

@@ -157,7 +157,13 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
             <ArrivalChecklistSection
               variant="active"
               bookingId={stay.bookingId}
-              onReportIssue={() => router.push(`${basePath}/booking/ArrivalCheckList`)}
+              onReportIssue={() =>
+                router.push(
+                  `${basePath}/booking/ArrivalCheckList${
+                    stay.bookingId ? `?id=${stay.bookingId}` : ""
+                  }`
+                )
+              }
             />
             <RateYourStay />
             <AskAIBox />

@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { OccupancySummary } from "../data/types";
 
 interface OccupancyCardProps {
@@ -13,6 +13,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export function OccupancyCard({ summary }: OccupancyCardProps) {
   const dashOffset =
     RING_CIRCUMFERENCE - (summary.ratePercent / 100) * RING_CIRCUMFERENCE;
+  const isNegativeChange = summary.changeTone === "negative";
 
   return (
     <div className="bg-[#1B2A41] rounded-2xl p-6 sm:p-8">
@@ -57,8 +58,16 @@ export function OccupancyCard({ summary }: OccupancyCardProps) {
       </div>
 
       <div className="text-center mb-8">
-        <p className="flex items-center justify-center gap-0.5 text-[#4ADE80] text-sm font-semibold">
-          <ArrowUpRight className="w-4 h-4" />
+        <p
+          className={`flex items-center justify-center gap-0.5 text-sm font-semibold ${
+            isNegativeChange ? "text-[#F87171]" : "text-[#4ADE80]"
+          }`}
+        >
+          {isNegativeChange ? (
+            <ArrowDownRight className="w-4 h-4" />
+          ) : (
+            <ArrowUpRight className="w-4 h-4" />
+          )}
           {summary.changeCaption}
         </p>
         <p className="text-white/40 text-xs mt-1">{summary.subCaption}</p>

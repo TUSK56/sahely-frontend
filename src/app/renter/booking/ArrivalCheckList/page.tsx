@@ -1,18 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Clock, Check, Camera, AlertTriangle, Sparkles } from "lucide-react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Clock, Check, Camera, AlertTriangle, AlertCircle, Sparkles, Loader2 } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import { BookingHeaderTabs } from "../components/BookingHeaderTabs";
 import { useArrivalChecklist } from "../hooks/useArrivalChecklist";
 
-export default function ArrivalCheckListPage() {
+function ArrivalCheckListContent() {
   const router = useRouter();
-  const { items, toggleItem } = useArrivalChecklist();
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("id") ?? undefined;
+  const {
+    items,
+    loading,
+    error,
+    toggleItem,
+    submitChecklist,
+    submitting,
+    submitError,
+    submitted,
+  } = useArrivalChecklist(bookingId, { forceLive: true });
   const [issueText, setIssueText] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
-  const [submitted, setSubmitted] = useState(false);
 
   const handleAddPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -23,6 +33,29 @@ export default function ArrivalCheckListPage() {
 
   const removePhoto = (index: number) =>
     setPhotos((prev) => prev.filter((_, i) => i !== index));
+
+  if (loading) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-[#C5A572]" />
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[#5E6470] text-sm">
+          <AlertCircle className="h-6 w-6 text-red-500" />
+          {error}
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className=" min-h-screen flex flex-col bg-[#F5F0E8]">
@@ -149,13 +182,25 @@ export default function ArrivalCheckListPage() {
           {/* Submit */}
           <div className="flex flex-col items-center gap-2 mt-1 pb-4">
             <button
-              onClick={() => setSubmitted(true)}
-              className="flex items-center justify-center gap-2 rounded-full bg-[#1B2A41] px-8 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#243652] cursor-pointer"
+              onClick={() => submitChecklist()}
+              disabled={submitting}
+              className={`flex items-center justify-center gap-2 rounded-full px-8 py-3 text-sm font-bold text-white shadow-sm transition-colors ${
+                submitting
+                  ? "bg-[#1B2A41]/60 cursor-not-allowed"
+                  : "bg-[#1B2A41] hover:bg-[#243652] cursor-pointer"
+              }`}
             >
-              <Sparkles className="w-4 h-4 text-[#C5A572]" />
-              Submit &amp; earn +5 points
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#C5A572]" />
+              )}
+              {submitting ? "Submitting…" : "Submit & earn +5 points"}
             </button>
-            {submitted && (
+            {submitError && (
+              <p className="text-xs font-medium text-red-500">{submitError}</p>
+            )}
+            {submitted && !submitError && (
               <p className="text-xs font-medium text-[#22C55E]">
                 Checklist submitted — thanks for confirming your arrival!
               </p>
@@ -164,5 +209,13 @@ export default function ArrivalCheckListPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function ArrivalCheckListPage() {
+  return (
+    <Suspense fallback={null}>
+      <ArrivalCheckListContent />
+    </Suspense>
   );
 }

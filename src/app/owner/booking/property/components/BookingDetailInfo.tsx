@@ -6,6 +6,7 @@ interface BookingDetailInfoProps {
   checkOut: string;
   guestsBreakdown: string;
   payout: number;
+  totalCharged?: number;
 }
 
 function InfoRow({
@@ -37,6 +38,7 @@ export function BookingDetailInfo({
   checkOut,
   guestsBreakdown,
   payout,
+  totalCharged,
 }: BookingDetailInfoProps) {
   return (
     <div className="mt-4">
@@ -46,6 +48,9 @@ export function BookingDetailInfo({
         <InfoRow label="Check-in" value={checkIn} />
         <InfoRow label="Check-out" value={checkOut} />
         <InfoRow label="Guests" value={guestsBreakdown} />
+        {totalCharged !== undefined && (
+          <InfoRow label="Total charged" value={formatCurrency(totalCharged)} />
+        )}
         <InfoRow label="Payout" value={formatCurrency(payout)} bold />
       </div>
     </div>

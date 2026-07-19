@@ -7,10 +7,23 @@ import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { ChevronLeft, Camera } from "lucide-react";
 import { FaInstagram, FaTiktok, FaFacebook } from "react-icons/fa";
 import { useProfile } from "@/src/features/hooks/useProfile";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+import { normalizeSocialUrl } from "@/src/lib/utils";
 const MAX_BIO_LENGTH = 150;
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
+// Same regex/messages used at signup (src/app/(auth)/signup/page.tsx) — reused
+// here instead of re-deriving phone validation rules.
+const PHONE_REGEX = /^\+[1-9][0-9]{9,14}$/;
+
+interface FieldErrors {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+}
+
 export default function EditBioPage() {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const {
     profile,
     isLoading,
@@ -27,6 +40,10 @@ export default function EditBioPage() {
   const [instagram, setInstagram] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [facebook, setFacebook] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [initialized, setInitialized] = useState(false);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -38,9 +55,35 @@ export default function EditBioPage() {
     setInstagram(profile.instagramUrl || "");
     setTiktok(profile.tiktokUrl || "");
     setFacebook(profile.facebookUrl || "");
+    setFirstName(profile.firstName || "");
+    setLastName(profile.lastName || "");
+    setPhone(profile.phone || "");
     setInitialized(true);
   }
 }, [profile, initialized]);
+
+  function validate(): boolean {
+    const errors: FieldErrors = {};
+    const trimmedFirst = firstName.trim();
+    const trimmedLast = lastName.trim();
+    const trimmedPhone = phone.trim();
+
+    if (!trimmedFirst) errors.firstName = "First name is required.";
+    else if (trimmedFirst.length < 2) errors.firstName = "Must be at least 2 characters.";
+    else if (trimmedFirst.length > 50) errors.firstName = "Must be at most 50 characters.";
+
+    if (!trimmedLast) errors.lastName = "Last name is required.";
+    else if (trimmedLast.length < 2) errors.lastName = "Must be at least 2 characters.";
+    else if (trimmedLast.length > 50) errors.lastName = "Must be at most 50 characters.";
+
+    if (!trimmedPhone) errors.phone = "Phone number is required.";
+    else if (!PHONE_REGEX.test(trimmedPhone.replace(/\s/g, ""))) {
+      errors.phone = "Enter a valid phone number with country code (e.g. +201001234567).";
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
 
   // Clean up object URL on unmount to avoid memory leaks
   useEffect(() => {
@@ -70,14 +113,22 @@ export default function EditBioPage() {
   };
 const handleSave = async () => {
     if (!profile) return;
+    if (!validate()) return;
+    // Optional fields are omitted entirely when blank, not sent as an empty
+    // string — the backend validates instagram_url/tiktok_url/facebook_url as
+    // real URLs, and an empty string fails that check, blocking a save that
+    // only touched the name/phone/bio.
     const saved = await updateProfile({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: phone.trim(),
       aboutYou: bio,
-      instagramUrl: instagram,
-      facebookUrl: facebook,
-      tiktokUrl: tiktok,
+      instagramUrl: instagram.trim() ? normalizeSocialUrl(instagram, "instagram") : undefined,
+      facebookUrl: facebook.trim() ? normalizeSocialUrl(facebook, "facebook") : undefined,
+      tiktokUrl: tiktok.trim() ? normalizeSocialUrl(tiktok, "tiktok") : undefined,
     });
     if (saved) {
-      router.push("/renter/profile");
+      router.push(`${basePath}/profile`);
     }
   };
   if (isLoading) {
@@ -115,7 +166,7 @@ const handleSave = async () => {
   {/* Back Button & Page Title */}
   <div className="flex items-center gap-2 mb-1">
     <button
-  onClick={() => router.push("/renter/profile")}
+  onClick={() => router.push(`${basePath}/profile`)}
   className="w-8.5 h-8.5 rounded-full flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer"
 >
   <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
@@ -169,6 +220,79 @@ const handleSave = async () => {
     {avatarUploadError && (
       <p className="text-xs text-red-500 mt-2 text-center max-w-xs">{avatarUploadError}</p>
     )}
+  </div>
+  {/* Personal information */}
+  <div className="mb-8">
+    <p className="text-[15px] font-bold text-[#1B2A41] mb-4">Personal information</p>
+    <div className="space-y-4">
+      {/* First Name */}
+      <div>
+        <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">First Name</p>
+        <div className={`bg-white rounded-[20px] border transition-colors shadow-sm ${fieldErrors.firstName ? "border-red-400" : "border-[#C5A572]/40"}`}>
+          <input
+            type="text"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
+            maxLength={50}
+            className="w-full px-5 py-3.5 bg-transparent outline-none text-[13.5px] text-[#1B2A41] placeholder-gray-400"
+            placeholder="Your first name"
+          />
+        </div>
+        {fieldErrors.firstName && (
+          <p className="text-xs text-red-500 mt-1.5 ml-1">{fieldErrors.firstName}</p>
+        )}
+      </div>
+      {/* Last Name */}
+      <div>
+        <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">Last Name</p>
+        <div className={`bg-white rounded-[20px] border transition-colors shadow-sm ${fieldErrors.lastName ? "border-red-400" : "border-[#C5A572]/40"}`}>
+          <input
+            type="text"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            maxLength={50}
+            className="w-full px-5 py-3.5 bg-transparent outline-none text-[13.5px] text-[#1B2A41] placeholder-gray-400"
+            placeholder="Your last name"
+          />
+        </div>
+        {fieldErrors.lastName && (
+          <p className="text-xs text-red-500 mt-1.5 ml-1">{fieldErrors.lastName}</p>
+        )}
+      </div>
+      {/* Email — read-only: the backend's profile-update contract has no email
+          field, so this is prefilled for display only and never submitted. */}
+      <div>
+        <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">Email Address</p>
+        <div className="bg-gray-50 rounded-[20px] border border-[#1B2A41]/5">
+          <input
+            type="email"
+            value={profile.email}
+            readOnly
+            disabled
+            className="w-full px-5 py-3.5 bg-transparent outline-none text-[13.5px] text-[#5E6470] cursor-not-allowed"
+          />
+        </div>
+        <p className="text-[11px] text-[#9CA3AF] mt-1.5 ml-1">
+          Email can&apos;t be changed here yet.
+        </p>
+      </div>
+      {/* Phone Number */}
+      <div>
+        <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">Phone Number</p>
+        <div className={`bg-white rounded-[20px] border transition-colors shadow-sm ${fieldErrors.phone ? "border-red-400" : "border-[#C5A572]/40"}`}>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            className="w-full px-5 py-3.5 bg-transparent outline-none text-[13.5px] text-[#1B2A41] placeholder-gray-400"
+            placeholder="+201001234567"
+          />
+        </div>
+        {fieldErrors.phone && (
+          <p className="text-xs text-red-500 mt-1.5 ml-1">{fieldErrors.phone}</p>
+        )}
+      </div>
+    </div>
   </div>
   {/* About You */}
   <div className="mb-8">

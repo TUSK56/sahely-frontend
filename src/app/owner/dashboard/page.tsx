@@ -15,12 +15,17 @@ import {
   CheckCircle2,
   XCircle,
   BarChart3,
+  Heart,
 } from "lucide-react";
 import Link from "next/link";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
 import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
+import { piastresToEgp } from "@/src/lib/utils";
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 
 function formatCompactEgp(amount: number): string {
   if (amount >= 1000) return `${(amount / 1000).toFixed(1)}k`;
@@ -42,7 +47,7 @@ interface DashboardProperty {
 
 function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
   const location = [p.city, p.governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
-  const price = Number(p.nightlyRate) || p.basePricePerNight / 100 || 0;
+  const price = Number(p.nightlyRate) || piastresToEgp(p.basePricePerNight) || 0;
 
   return {
     id: p.id,
@@ -52,8 +57,6 @@ function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
     rating: p.totalReviews > 0 ? Number(p.averageRating) : 0,
     beds: p.bedrooms,
     image: p.coverImageUrl ?? "",
-    // TODO: `/properties/mine` currently does not include amenities, so
-    // Beachfront/Pool cannot be derived for owner dashboard cards yet.
     tags: [],
     guests: p.maxGuests,
   };
@@ -95,6 +98,13 @@ const initialRequests: PendingRequest[] = [
 
 function PropertyCard({ property }: { property: DashboardProperty }) {
   const router = useRouter();
+  const { wishlisted, toggle } = useWishlistToggle(property.id);
+
+  const handleWishlistClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    void toggle();
+  };
+
   return (
     <div
       onClick={() => router.push(`/owner/stay/property/${property.id}`)}
@@ -121,6 +131,19 @@ function PropertyCard({ property }: { property: DashboardProperty }) {
             {property.badge}
           </span>
         )}
+        <button
+          onClick={handleWishlistClick}
+          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow-sm cursor-pointer"
+        >
+          <Heart
+            className="w-4 h-4"
+            style={{
+              fill: wishlisted ? "#C5A572" : "transparent",
+              color: wishlisted ? "#C5A572" : "#1A1A1A",
+            }}
+          />
+        </button>
       </div>
       <div className="p-3.5">
         <div className="flex items-start justify-between mb-1">
@@ -178,15 +201,28 @@ export default function OwnerDashboardPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
   const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
-  const [heroLocation, setHeroLocation] = useState("");
-  const [heroCheckIn, setHeroCheckIn] = useState("");
-  const [heroCheckOut, setHeroCheckOut] = useState("");
-  const [heroGuests, setHeroGuests] = useState(0);
   const { properties, isLoading, error } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
 
   const [monthlyRevenue, setMonthlyRevenue] = useState<number | null>(null);
   const [revenueLoading, setRevenueLoading] = useState(true);
+
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemProfileLoading,
+    error: mawsemProfileError,
+    refetch: refetchMawsemProfile,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
+  const mawsemStars = mawsemProfile?.stars ?? 0;
+  const mawsemStarsToNext = mawsemProfile?.stars_to_next ?? 0;
+  const mawsemProgressPct = mawsemProfile?.next_threshold
+    ? Math.min(100, Math.round((mawsemStars / mawsemProfile.next_threshold) * 100))
+    : 0;
+  const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
 
   useEffect(() => {
     let cancelled = false;
@@ -212,12 +248,8 @@ export default function OwnerDashboardPage() {
 
   const filteredProperties = activeProperties.filter((p) => {
     if (filter === "all") return true;
-    if (filter === "beachfront") {
-      return p.tags.some((tag) => /beach|beachfront/i.test(tag));
-    }
-    if (filter === "pool") {
-      return p.tags.some((tag) => /pool/i.test(tag));
-    }
+    if (filter === "beachfront") return p.tags.includes("Beachfront");
+    if (filter === "pool") return p.tags.includes("Pool");
     return true;
   });
 
@@ -233,18 +265,6 @@ export default function OwnerDashboardPage() {
 
   const handleDecline = (id: string) => {
     setRequests((prev) => prev.filter((r) => r.id !== id));
-  };
-
-  const handleHeroSearch = () => {
-    const params = new URLSearchParams();
-    if (heroLocation.trim()) params.set("location", heroLocation.trim());
-
-    const dates = [heroCheckIn, heroCheckOut].filter(Boolean).join(" to ");
-    if (dates) params.set("dates", dates);
-    if (heroGuests > 0) params.set("guests", String(heroGuests));
-
-    const query = params.toString();
-    router.push(query ? `/owner/search?${query}` : "/owner/search");
   };
 
   return (
@@ -280,13 +300,9 @@ export default function OwnerDashboardPage() {
                     Location
                   </span>
                 </div>
-                <input
-                  type="text"
-                  value={heroLocation}
-                  onChange={(e) => setHeroLocation(e.target.value)}
-                  placeholder="Where to?"
-                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
-                />
+                <span className="text-[13px] font-medium text-[#5E6470]/60">
+                  Where to?
+                </span>
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-[45%] md:min-w-0 px-5 md:border-r border-gray-100">
                 <div className="flex items-center gap-1.5">
@@ -295,23 +311,9 @@ export default function OwnerDashboardPage() {
                     Dates
                   </span>
                 </div>
-                <div className="flex items-center gap-1">
-                  <input
-                    type="date"
-                    value={heroCheckIn}
-                    onChange={(e) => setHeroCheckIn(e.target.value)}
-                    aria-label="Check-in date"
-                    className="min-w-0 text-[11px] font-medium text-[#1A1A1A] outline-none bg-transparent font-sans"
-                  />
-                  <span className="text-[#5E6470]/60">–</span>
-                  <input
-                    type="date"
-                    value={heroCheckOut}
-                    onChange={(e) => setHeroCheckOut(e.target.value)}
-                    aria-label="Check-out date"
-                    className="min-w-0 text-[11px] font-medium text-[#1A1A1A] outline-none bg-transparent font-sans"
-                  />
-                </div>
+                <span className="text-[13px] font-medium text-[#5E6470]/60">
+                  Add dates
+                </span>
               </div>
               <div className="flex flex-col gap-0.5 flex-1 px-5">
                 <div className="flex items-center gap-1.5">
@@ -320,16 +322,11 @@ export default function OwnerDashboardPage() {
                     Guests
                   </span>
                 </div>
-                <input
-                  type="number"
-                  min={0}
-                  value={heroGuests || ""}
-                  onChange={(e) => setHeroGuests(Math.max(0, Number(e.target.value) || 0))}
-                  placeholder="Add guests"
-                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
-                />
+                <span className="text-[13px] font-medium text-[#5E6470]/60">
+                  Add guests
+                </span>
               </div>
-              <button onClick={handleHeroSearch} className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+              <button className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>
@@ -358,14 +355,33 @@ export default function OwnerDashboardPage() {
                     />
                   </svg>
                 </div>
-                <div className="flex flex-col gap-0.5">
-                  <h3 className="text-white text-[19px] font-bold tracking-tight">
-                    Wave Rider
-                  </h3>
-                  <p className="text-[#38BDF8] text-[13px] font-semibold">
-                    47 ★ this season
-                  </p>
-                </div>
+                {isMawsemProfileLoading ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="h-[19px] w-32 bg-white/10 rounded animate-pulse" />
+                    <div className="h-[13px] w-24 bg-white/10 rounded animate-pulse" />
+                  </div>
+                ) : mawsemProfileError ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-red-300 text-[13px] font-medium">{mawsemProfileError}</p>
+                  </div>
+                ) : isMawsemEmpty ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-white/50 text-[13px] font-medium">
+                      Join to start earning stars
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">
+                      {currentMawsemLevel?.name ?? "Al Mawsem"}
+                    </h3>
+                    <p className="text-[#38BDF8] text-[13px] font-semibold">
+                      {mawsemStars} ★ this season
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => router.push("/owner/stay/mawsem")}
@@ -376,13 +392,36 @@ export default function OwnerDashboardPage() {
             </div>
             <div className="relative z-10 w-full">
               <div className="h-[7px] bg-white/10 rounded-full overflow-hidden w-full">
-                <div className="h-full w-[70%] bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full" />
+                <div
+                  className="h-full bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full transition-all"
+                  style={{
+                    width: `${isMawsemProfileLoading || mawsemProfileError || isMawsemEmpty ? 0 : mawsemProgressPct}%`,
+                  }}
+                />
               </div>
             </div>
             <div className="relative z-10 flex justify-between items-center w-full">
-              <p className="text-white/60 text-[12.5px] font-medium">
-                33 ★ to Coastal Regular
-              </p>
+              {isMawsemProfileLoading ? (
+                <div className="h-[12.5px] w-40 bg-white/10 rounded animate-pulse" />
+              ) : mawsemProfileError ? (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    refetchMawsemProfile();
+                  }}
+                  className="text-white/60 text-[12.5px] font-medium hover:text-white transition-colors cursor-pointer"
+                >
+                  Try again
+                </button>
+              ) : isMawsemEmpty ? (
+                <p className="text-white/60 text-[12.5px] font-medium">No Mawsem data yet</p>
+              ) : nextMawsemLevel ? (
+                <p className="text-white/60 text-[12.5px] font-medium">
+                  {mawsemStarsToNext} ★ to {nextMawsemLevel.name}
+                </p>
+              ) : (
+                <p className="text-white/60 text-[12.5px] font-medium">Top level reached</p>
+              )}
             </div>
           </div>
 

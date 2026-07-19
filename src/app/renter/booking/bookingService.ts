@@ -70,14 +70,51 @@ export interface ListBookingsResponse {
  * made a just-created booking appear to "vanish" instead of erroring.
  */
 function extractBookingsList(data: unknown): BookingItemResponse[] {
-  if (Array.isArray(data)) return data;
+  if (Array.isArray(data)) return data.map(normalizeBookingItem);
   if (data && typeof data === "object") {
     const obj = data as Record<string, unknown>;
-    if (Array.isArray(obj.data)) return obj.data as BookingItemResponse[];
-    if (Array.isArray(obj.bookings)) return obj.bookings as BookingItemResponse[];
-    if (Array.isArray(obj.items)) return obj.items as BookingItemResponse[];
+    if (Array.isArray(obj.data)) return obj.data.map(normalizeBookingItem);
+    if (Array.isArray(obj.bookings)) return obj.bookings.map(normalizeBookingItem);
+    if (Array.isArray(obj.items)) return obj.items.map(normalizeBookingItem);
   }
   return [];
+}
+
+/**
+ * Booking money fields are already EGP on this backend (decimal strings like
+ * `nightlyRate`/`total_charged`, never piastres) — confirmed live via
+ * `/bookings/calculate`. What's NOT confirmed is the exact field name per
+ * endpoint: `POST /bookings`'s create response was confirmed live to use
+ * `total_charged_egp` (snake_case), not `totalPrice` (camelCase), directly
+ * contradicting this file's own "confirmed live: checkIn/checkOut" comment —
+ * that confirmation evidently didn't cover every field on every endpoint.
+ * Every consumer of a booking entity (create, list, detail) goes through this
+ * one normalizer instead of trusting one assumed shape independently, so a
+ * naming mismatch on any single endpoint gets caught here once, not silently
+ * as `undefined` in five different pages.
+ */
+function normalizeBookingItem(raw: unknown): BookingItemResponse {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const totalPrice =
+    typeof r.totalPrice === "number"
+      ? r.totalPrice
+      : Number(r.total_charged_egp ?? r.totalChargedEgp ?? r.total_charged ?? r.totalPrice ?? 0);
+
+  return {
+    id: String(r.id ?? ""),
+    bookingRef: String(r.bookingRef ?? r.booking_ref ?? ""),
+    propertyId: String(r.propertyId ?? r.property_id ?? ""),
+    propertyName: String(r.propertyName ?? r.property_name ?? ""),
+    propertyImage: (r.propertyImage ?? r.property_image) as string | undefined,
+    location: r.location as string | undefined,
+    checkIn: String(r.checkIn ?? r.check_in ?? ""),
+    checkOut: String(r.checkOut ?? r.check_out ?? ""),
+    numberOfGuests: Number(r.numberOfGuests ?? r.number_of_guests ?? 0),
+    totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
+    currency: String(r.currency ?? "EGP"),
+    status: (r.status ?? "pending") as BookingItemResponse["status"],
+    createdAt: String(r.createdAt ?? r.created_at ?? ""),
+  };
 }
 
 export interface BookingDetailResponse {
@@ -127,14 +164,32 @@ export interface SmartLockPinResponse {
 
 export interface ChecklistItem {
   id: number;
+  // Backend identifier for this checklist item (e.g. "property_as_described") —
+  // echoed back verbatim as `item_id` when submitting the arrival checklist.
+  // Read defensively below since the GET response's exact field naming
+  // (`item_id` vs `itemId`) isn't confirmed.
+  itemId?: string;
   label: string;
   checked: boolean;
   meta?: string;
+  // Per-item notes, if the backend/UI ever attaches any — empty string when none,
+  // never omitted, to match the submission contract below.
+  notes?: string;
 }
 
 export interface BookingChecklistResponse {
   status: string;
   data: ChecklistItem[];
+}
+
+export interface ArrivalChecklistSubmissionItem {
+  item_id: string;
+  checked: boolean;
+  notes: string;
+}
+
+export interface SubmitArrivalChecklistPayload {
+  items: ArrivalChecklistSubmissionItem[];
 }
 
 export interface CancelBookingPayload {
@@ -164,15 +219,44 @@ export async function calculateBookingPrice(
 }
 
 /**
+ * `POST /bookings` does NOT return the booking flat under `data` like
+ * `GET /bookings/:id` does (confirmed live) — it wraps the created booking
+ * under `data.booking` alongside a sibling `data.payment` object (which only
+ * carries `booking_id` as a cross-reference, not booking fields). Reading
+ * `data.id` instead of `data.booking.id` silently yields `undefined`, which
+ * is what caused the immediately-following wallet-pay call to send no
+ * `booking_id` at all.
+ */
+export interface CreateBookingResponse {
+  success: boolean;
+  data: {
+    booking?: BookingItemResponse;
+    payment?: {
+      booking_id: string;
+    };
+  };
+}
+
+/**
  * Create a new booking
  */
 export async function createBooking(
   payload: CreateBookingPayload
-): Promise<BookingDetailResponse> {
-  return apiFetch<BookingDetailResponse>("/bookings", {
+): Promise<CreateBookingResponse> {
+  const res = await apiFetch<{
+    success: boolean;
+    data: { booking: unknown; payment?: { booking_id: string } };
+  }>("/bookings", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  return {
+    success: res.success,
+    data: {
+      booking: res.data?.booking ? normalizeBookingItem(res.data.booking) : undefined,
+      payment: res.data?.payment,
+    },
+  };
 }
 
 /**
@@ -196,7 +280,22 @@ export async function getMyBookings(): Promise<ListBookingsResponse> {
  * Get a specific booking by ID
  */
 export async function getBookingById(id: string): Promise<BookingDetailResponse> {
-  return apiFetch<BookingDetailResponse>(`/bookings/${id}`);
+  const res = await apiFetch<{ success: boolean; data: unknown }>(`/bookings/${id}`);
+  const raw = (res.data ?? {}) as Record<string, unknown>;
+  return {
+    success: res.success,
+    data: {
+      ...normalizeBookingItem(raw),
+      wifiCode: raw.wifiCode as string | undefined,
+      checkInTime: raw.checkInTime as string | undefined,
+      checkOutTime: raw.checkOutTime as string | undefined,
+      hostName: raw.hostName as string | undefined,
+      hostAvatar: raw.hostAvatar as string | undefined,
+      description: raw.description as string | undefined,
+      beds: raw.beds as number | undefined,
+      baths: raw.baths as number | undefined,
+    },
+  };
 }
 
 /**
@@ -222,7 +321,37 @@ export async function getSmartLockPin(
  * Get Arrival Checklist for a booking
  */
 export async function getBookingChecklist(id: string): Promise<BookingChecklistResponse> {
-  return apiFetch<BookingChecklistResponse>(`/bookings/${id}/checklist/arrival/renter`);
+  const res = await apiFetch<{ status: string; data: unknown }>(
+    `/bookings/${id}/checklist/arrival/renter`
+  );
+  const rawItems = Array.isArray(res.data) ? res.data : [];
+  return {
+    status: res.status,
+    data: rawItems.map((raw) => {
+      const r = (raw ?? {}) as Record<string, unknown>;
+      return {
+        ...(raw as ChecklistItem),
+        itemId: typeof r.item_id === "string" ? r.item_id : (r.itemId as string | undefined),
+        notes: typeof r.notes === "string" ? r.notes : "",
+      };
+    }),
+  };
+}
+
+/**
+ * Submit Arrival Checklist (Renter)
+ */
+export async function submitArrivalChecklist(
+  bookingId: string,
+  payload: SubmitArrivalChecklistPayload
+): Promise<StandardActionResponse> {
+  return apiFetch<StandardActionResponse>(
+    `/bookings/${bookingId}/checklist/arrival/renter`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 /**

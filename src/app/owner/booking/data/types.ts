@@ -11,11 +11,6 @@ export interface BookingBase {
   price: number;
 }
 
-export interface UpcomingBooking extends BookingBase {
-  imageGrayscale?: boolean;
-  trips: number;
-}
-
 export interface ActiveBooking extends BookingBase {
   statusNote: string;
   showRateGuest?: boolean;

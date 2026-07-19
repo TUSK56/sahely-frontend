@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { MoreVertical, SlidersHorizontal, Star } from "lucide-react";
+import { formatCurrency } from "@/src/lib/utils";
 import type { PropertyPerformanceRow } from "../data/types";
 import { IoFilter } from "react-icons/io5";
 
@@ -9,16 +10,8 @@ interface PropertyPerformanceTableProps {
 
 const GRID_COLUMNS = "minmax(0,2.2fr) minmax(0,1.3fr) 90px 140px 70px 24px";
 
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps) {
+  const isEmpty = rows.length === 0;
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 sm:p-6">
       <div className="flex items-center justify-between mb-5">
@@ -44,6 +37,15 @@ export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps
         </button>
       </div>
 
+      {isEmpty ? (
+        <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
+          <h3 className="text-sm font-bold text-[#1A1A1A] mb-1.5">No properties yet</h3>
+          <p className="text-[#5E6470] text-sm max-w-xs leading-relaxed">
+            Performance data will appear here once your properties start earning revenue.
+          </p>
+        </div>
+      ) : (
+        <>
       <div
         className="hidden sm:grid gap-4 pb-3 px-5 border-b border-[#F3F1EC]"
         style={{ gridTemplateColumns: GRID_COLUMNS }}
@@ -88,7 +90,7 @@ export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps
             </div>
 
             <div className="hidden sm:block text-sm  text-[#0F1E2D]">
-              {formatUsd(row.revenue)}
+              {formatCurrency(row.revenue)}
             </div>
 
             <div className="hidden sm:flex items-center gap-2">
@@ -120,6 +122,8 @@ export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps
           </div>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }

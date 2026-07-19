@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  getOwnerWalletDashboard,
   getOwnerWalletSummary,
   getOwnerWalletTransactions,
   requestOwnerWithdrawal,
 } from "@/src/services/ownerWalletService";
+import { sanitizeMoneyErrorMessage } from "@/src/lib/utils";
 import type {
+  OwnerWalletDashboard,
   OwnerWalletSummary,
   OwnerWalletTransaction,
   OwnerWithdrawalResult,
@@ -16,6 +19,7 @@ const RECENT_TRANSACTIONS_LIMIT = 5;
 
 interface UseOwnerWalletReturn {
   summary: OwnerWalletSummary | null;
+  dashboard: OwnerWalletDashboard | null;
   transactions: OwnerWalletTransaction[];
   isLoading: boolean;
   error: string | null;
@@ -31,6 +35,7 @@ interface UseOwnerWalletReturn {
 
 export function useOwnerWallet(): UseOwnerWalletReturn {
   const [summary, setSummary] = useState<OwnerWalletSummary | null>(null);
+  const [dashboard, setDashboard] = useState<OwnerWalletDashboard | null>(null);
   const [transactions, setTransactions] = useState<OwnerWalletTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,26 +48,38 @@ export function useOwnerWallet(): UseOwnerWalletReturn {
 
     Promise.allSettled([
       getOwnerWalletSummary(),
+      getOwnerWalletDashboard(),
       getOwnerWalletTransactions(RECENT_TRANSACTIONS_LIMIT),
-    ]).then(([summaryResult, transactionsResult]) => {
+    ]).then(([summaryResult, dashboardResult, transactionsResult]) => {
       if (cancelled) return;
 
       console.log("[wallet-debug][useOwnerWallet] settled results", {
         summaryResult,
+        dashboardResult,
         transactionsResult,
       });
 
       if (summaryResult.status === "fulfilled") {
         setSummary(summaryResult.value);
       }
+      if (dashboardResult.status === "fulfilled") {
+        setDashboard(dashboardResult.value);
+      }
       if (transactionsResult.status === "fulfilled") {
         setTransactions(transactionsResult.value);
       }
 
-      // Only surface a blocking error if the summary itself failed — a transactions
-      // failure alone shouldn't hide balance data that did load successfully.
-      if (summaryResult.status === "rejected") {
-        const reason = summaryResult.reason;
+      // Only surface a blocking error if the summary or the dashboard failed — the
+      // dashboard drives the page's headline numbers, so it's just as critical as
+      // the summary; a transactions failure alone shouldn't hide data that did load.
+      const criticalFailure =
+        summaryResult.status === "rejected"
+          ? summaryResult
+          : dashboardResult.status === "rejected"
+            ? dashboardResult
+            : null;
+      if (criticalFailure) {
+        const reason = criticalFailure.reason;
         setError(reason instanceof Error ? reason.message : "Failed to load wallet data.");
       }
 
@@ -91,7 +108,9 @@ export function useOwnerWallet(): UseOwnerWalletReturn {
         return result;
       } catch (err) {
         setWithdrawalError(
-          err instanceof Error ? err.message : "Failed to submit withdrawal request."
+          err instanceof Error
+            ? sanitizeMoneyErrorMessage(err.message)
+            : "Failed to submit withdrawal request."
         );
         return null;
       } finally {
@@ -103,6 +122,7 @@ export function useOwnerWallet(): UseOwnerWalletReturn {
 
   return {
     summary,
+    dashboard,
     transactions,
     isLoading,
     error,

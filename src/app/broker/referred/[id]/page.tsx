@@ -15,7 +15,6 @@ import {
 import React from "react";
 
 interface PropertyDetail {
-  id: string;
   title: string;
   location: string;
   price: number;
@@ -38,7 +37,6 @@ interface PropertyDetail {
 
 // Default fallback data for Azure Beach Villa
 const azureBeachVillaData: PropertyDetail = {
-  id: "ref-1",
   title: "Azure Beach Villa",
   location: "Hacienda Bay • North Coast",
   price: 4500,
@@ -369,7 +367,7 @@ export default function ReferredPropertyDetailPage() {
 
           {/* View Public Listing Button */}
           <button
-            onClick={() => router.push(`/broker/property/${propertyDetails.id}`)}
+            onClick={() => router.push(`/broker/property/${propertyId}`)}
             className="w-full bg-[#1B2A41] text-white py-4 rounded-2xl font-bold hover:bg-[#243652] active:scale-[0.99] transition-all text-center block shadow-sm mb-12"
           >
             View public listing

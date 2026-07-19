@@ -23,8 +23,6 @@
   import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
   import { useCurrency } from "@/src/features/context/CurrencyContext";
 
- 
-  
 
   // Maps the actual backend property shape to WishlistItem.
   // The real API returns: nightlyRate (string EGP), bedrooms/bathrooms (number),

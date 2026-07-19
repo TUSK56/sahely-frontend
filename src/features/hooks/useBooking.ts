@@ -1,17 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   calculateBookingPrice,
   createBooking,
 } from "@/src/app/renter/booking/bookingService";
 import { payWithWallet } from "@/src/lib/api/payment";
+import { sanitizeMoneyErrorMessage } from "@/src/lib/utils";
 import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
 
 interface UseBookingOptions {
   propertyId: string;
-  pricePerNight: number;
-  serviceFee: number;
 }
 
 interface UseBookingReturn {
@@ -26,6 +25,8 @@ interface UseBookingReturn {
   bookingSuccess: boolean;
   bookingResponse: BookingResponse | null;
   priceBreakdown: BookingPriceBreakdown | null;
+  isPriceLoading: boolean;
+  priceError: string | null;
   setCheckIn: (date: Date | null) => void;
   setCheckOut: (date: Date | null) => void;
   setGuests: (count: number) => void;
@@ -38,9 +39,8 @@ interface UseBookingReturn {
 
 export function useBooking({
   propertyId,
-  pricePerNight,
-  serviceFee,
 }: UseBookingOptions): UseBookingReturn {
+  const isBookingInFlight = useRef(false);
   const [checkIn, setCheckIn] = useState<Date | null>(null);
   const [checkOut, setCheckOut] = useState<Date | null>(null);
   const [guests, setGuests] = useState(1);
@@ -52,6 +52,8 @@ export function useBooking({
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [bookingResponse, setBookingResponse] = useState<BookingResponse | null>(null);
   const [priceBreakdown, setPriceBreakdown] = useState<BookingPriceBreakdown | null>(null);
+  const [isPriceLoading, setIsPriceLoading] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
 
   const nights =
     checkIn && checkOut
@@ -68,16 +70,21 @@ export function useBooking({
     setGuests(adults + children);
   }, [adults, children]);
 
-  // Fetch backend calculation when inputs change
+  // Fetch backend calculation when inputs change. The backend is the only source of
+  // truth for pricing — on any failure we surface `priceError` and leave
+  // `priceBreakdown` null rather than inventing a client-computed estimate (a
+  // fabricated total here is exactly what caused the wallet-pay amount mismatch).
   useEffect(() => {
     if (!checkIn || !checkOut || nights <= 0) {
       setPriceBreakdown(null);
+      setPriceError(null);
       return;
     }
 
     let active = true;
 
     async function fetchCalculation() {
+      setIsPriceLoading(true);
       try {
         const response = await calculateBookingPrice({
           property_id: propertyId,
@@ -94,30 +101,30 @@ export function useBooking({
           const apiData = response.data;
           const subtotal = Number(apiData.base_amount);
           const serviceFeeAmount = Number(apiData.service_fee);
-          const vat = Math.round((subtotal + serviceFeeAmount) * 0.14);
+          const securityDeposit = Number(apiData.security_deposit);
+          const total = Number(apiData.total_charged);
           setPriceBreakdown({
             nights: apiData.number_of_nights,
             pricePerNight: apiData.number_of_nights > 0 ? subtotal / apiData.number_of_nights : 0,
             subtotal,
             serviceFee: serviceFeeAmount,
-            vat,
-            total: subtotal + serviceFeeAmount + vat,
+            securityDeposit,
+            // Exact remainder of backend-given numbers, never an assumed rate — the
+            // backend doesn't break this portion out into its own field.
+            otherFees: total - subtotal - serviceFeeAmount - securityDeposit,
+            total,
           });
+          setPriceError(null);
         }
       } catch (err) {
-        // Fallback to local calculation on calculation endpoint failure
         if (active) {
-          const subtotal = nights * pricePerNight;
-          const vat = Math.round((subtotal + serviceFee) * 0.14);
-          setPriceBreakdown({
-            nights,
-            pricePerNight,
-            subtotal,
-            serviceFee,
-            vat,
-            total: subtotal + serviceFee + vat,
-          });
+          setPriceBreakdown(null);
+          setPriceError(
+            err instanceof Error ? err.message : "Could not calculate the price for these dates."
+          );
         }
+      } finally {
+        if (active) setIsPriceLoading(false);
       }
     }
 
@@ -126,9 +133,14 @@ export function useBooking({
     return () => {
       active = false;
     };
-  }, [checkIn, checkOut, guests, nights, pricePerNight, serviceFee, propertyId]);
+  }, [checkIn, checkOut, guests, nights, propertyId]);
 
   async function handleBook(propertyId: string) {
+    // Guards against a fast double-click/double-tap firing this twice before
+    // React re-renders the button's `disabled` state — `isSubmitting` is state
+    // and lags one render behind the click; this ref is checked synchronously.
+    if (isBookingInFlight.current) return;
+
     if (!checkIn || !checkOut) {
       setBookingError("Please select check-in and check-out dates.");
       return;
@@ -138,6 +150,7 @@ export function useBooking({
       return;
     }
 
+    isBookingInFlight.current = true;
     setIsSubmitting(true);
     setBookingError(null);
 
@@ -149,37 +162,43 @@ export function useBooking({
         number_of_guests: guests,
       });
 
-      if (!response.success || !response.data) {
+      if (!response.success || !response.data?.booking) {
         throw new Error("Invalid response from server.");
       }
 
-      const apiData = response.data;
+      // The booking is nested under `data.booking`, not `data` itself —
+      // `POST /bookings` also returns a sibling `data.payment` object that
+      // only carries a `booking_id` cross-reference, not booking fields.
+      const apiData = response.data.booking;
 
       // POST /bookings only opens a payment hold — it expires (and the
       // booking gets cancelled) unless payment is actually taken, so it
       // never shows up as a real reservation. Settle it from the renter's
       // wallet balance right away so the booking is genuinely confirmed.
       //
-      // A failure here (insufficient balance, no funding source, etc.) is a
-      // real rejection from the payment endpoint, not a malformed request —
-      // it can arrive either as a thrown ApiError (non-2xx) or as a resolved
-      // `{ success: false }` body, so both are caught and turned into one
-      // clear, actionable message instead of the raw backend error text.
+      // The real failure reason (insufficient balance, validation, network,
+      // auth) is preserved and shown — only the one known way piastres could
+      // leak into that message (the insufficient-balance case) gets rewritten,
+      // never a blanket "couldn't be completed" regardless of cause.
       try {
         const paymentResponse = await payWithWallet(apiData.id);
         if (!paymentResponse.success) {
           throw new Error(paymentResponse.message || "Payment was declined.");
         }
-      } catch {
+      } catch (paymentErr) {
+        const rawMessage =
+          paymentErr instanceof Error ? paymentErr.message : "Payment was declined.";
         throw new Error(
-          "Your reservation was created, but the payment couldn't be completed. Please add funds to your wallet from the Wallet page and try again."
+          `Your reservation was created, but the payment couldn't be completed: ${sanitizeMoneyErrorMessage(rawMessage)}`
         );
       }
 
+      // Passed through exactly as returned by the backend — never collapsed
+      // into an invented "confirmed"/"failed" pair.
       setBookingResponse({
         id: apiData.id,
         bookingRef: apiData.bookingRef,
-        status: apiData.status === "cancelled" ? "failed" : "confirmed",
+        status: apiData.status,
         propertyId: apiData.propertyId,
         checkIn: apiData.checkIn,
         checkOut: apiData.checkOut,
@@ -194,6 +213,7 @@ export function useBooking({
       );
     } finally {
       setIsSubmitting(false);
+      isBookingInFlight.current = false;
     }
   }
 
@@ -222,6 +242,8 @@ export function useBooking({
     bookingSuccess,
     bookingResponse,
     priceBreakdown,
+    isPriceLoading,
+    priceError,
     setCheckIn,
     setCheckOut,
     setGuests,

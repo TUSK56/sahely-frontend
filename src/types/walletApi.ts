@@ -2,6 +2,7 @@
 // Keep this file limited to exactly what the backend returns — do not add fields that
 // aren't part of the documented contract for:
 //   GET  /wallets/me
+//   GET  /wallets/me/dashboard
 //   GET  /wallets/me/transactions?page=&limit=
 //   POST /wallets/me/withdrawals
 
@@ -21,6 +22,29 @@ export interface ApiWallet {
 export interface GetMyWalletResponse {
   success: boolean;
   data: ApiWallet;
+}
+
+// The `*Egp` fields are decimal strings (e.g. "173000.00") meant for direct display —
+// the plain numeric fields (piastres) are kept here for completeness but the UI must
+// use the `*Egp` sibling as-is, never recompute it from the numeric one.
+export interface ApiWalletDashboard {
+  thisMonth: number;
+  thisMonthEgp: string;
+  last6Months: number;
+  last6MonthsEgp: string;
+  thisYear: number;
+  thisYearEgp: string;
+  upcoming: number;
+  upcomingEgp: string;
+  paid: number;
+  paidEgp: string;
+  pending: number;
+  pendingEgp: string;
+}
+
+export interface GetWalletDashboardResponse {
+  success: boolean;
+  data: ApiWalletDashboard;
 }
 
 export type ApiWalletTransactionType = "debit" | "credit";
@@ -77,6 +101,11 @@ export interface ApiWithdrawal {
   createdAt: string;
   walletId: string;
   amount: number;
+  // Not part of the confirmed contract — some booking endpoints on this backend
+  // were found to return an explicit `_egp`-suffixed sibling field instead of a
+  // bare (piastres) number. Optional here so a mapper can prefer it if present
+  // without assuming it exists.
+  amount_egp?: number;
   status: string;
   accountNumberEncrypted: string;
   bankName: string;

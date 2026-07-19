@@ -1,3 +1,5 @@
+import { formatCurrency } from "@/src/lib/utils";
+
 interface WalletStatCardProps {
   label: string;
   value: string;
@@ -30,7 +32,7 @@ export default function WalletStatsRow({
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <WalletStatCard
         label="Added This Season"
-        value={`${currency} ${addedThisSeason.toLocaleString()}`}
+        value={formatCurrency(addedThisSeason, currency)}
         valueClassName="text-[#16A34A]"
       />
       <WalletStatCard

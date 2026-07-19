@@ -15,11 +15,15 @@ import type {
 export interface UpdateProfileApiPayload {
   first_name?: string;
   last_name?: string;
+  // Confirmed live on the schema: this DTO also accepts `phone_otp_code`
+  // alongside `phone`, implying phone changes require an OTP-verification step
+  // this codebase has no UI for yet. Sending `phone` alone may be rejected or
+  // silently ignored by the backend — see useProfile.tsx's updateProfile.
+  phone?: string;
   about_you?: string;
   instagram_url?: string;
   tiktok_url?: string;
   facebook_url?: string;
-  preferred_currency?: string;
 }
 
 export async function getMyProfile(): Promise<GetMyProfileResponse> {

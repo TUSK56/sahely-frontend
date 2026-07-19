@@ -1,17 +1,27 @@
 import { apiFetch } from "./client";
 import type {
   ApiWallet,
+  ApiWalletDashboard,
   ApiWithdrawal,
   CreateWithdrawalPayload,
   CreateWithdrawalResponse,
   GetMyWalletResponse,
   GetMyWalletTransactionsResponse,
+  GetWalletDashboardResponse,
   WalletTransactionsPage,
 } from "@/src/types/walletApi";
 
 export async function getMyWallet(): Promise<ApiWallet> {
   const res = await apiFetch<GetMyWalletResponse>("/wallets/me", { method: "GET" });
   console.log("[wallet-debug][lib/api/wallet] getMyWallet raw response", res);
+  return res.data;
+}
+
+export async function getWalletDashboard(): Promise<ApiWalletDashboard> {
+  const res = await apiFetch<GetWalletDashboardResponse>("/wallets/me/dashboard", {
+    method: "GET",
+  });
+  console.log("[wallet-debug][lib/api/wallet] getWalletDashboard raw response", res);
   return res.data;
 }
 

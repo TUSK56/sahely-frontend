@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
 import Navbar from "@/src/components/shared/Navbar";
@@ -20,71 +20,16 @@ import {
   XCircle,
   BarChart3,
   TrendingUp,
+  Heart,
 } from "lucide-react";
 import Link from "next/link";
 
-interface Property {
-  id: string;
-  title: string;
-  location: string;
-  price: number;
-  rating: number;
-  beds: number;
-  image: string;
-  badge?: string;
-  tags: string[];
-  guests?: number;
-}
-
-const properties: Property[] = [
-  {
-    id: "s6",
-    title: "Villa Azur",
-    location: "North Coast, Alexandria",
-    price: 12500,
-    rating: 4.9,
-    beds: 4,
-    image:
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    badge: "PREMIUM SELECTION",
-    tags: ["Beachfront", "Pool", "Pets OK"],
-  },
-  {
-    id: "s4",
-    title: "CyanVilla",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 15500,
-    rating: 4.8,
-    beds: 5,
-    image:
-      "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
-    tags: ["Beachfront", "Pool"],
-    guests: 6,
-  },
-  {
-    id: "s5",
-    title: "The Marassi Loft",
-    location: "Marassi, Sidi Abdel Rahman",
-    price: 9200,
-    rating: 5.0,
-    beds: 2,
-    image:
-      "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80",
-    tags: [],
-  },
-];
-
-const cyanRetreat: Property = {
-  id: "s4-cyan",
-  title: "Cyan Retreat",
-  location: "Almaza Bay, Marsa Matrouh",
-  price: 18000,
-  rating: 4.8,
-  beds: 5,
-  image:
-    "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-  tags: [],
-};
+import { searchProperties } from "@/src/app/renter/propertyService";
+import { mapApiPropertyToWishlistItem } from "@/src/lib/mapApiPropertyToWishlistItem";
+import type { WishlistItem } from "@/src/lib/wishlistStore";
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 
 interface UpcomingCheckIn {
   id: string;
@@ -114,8 +59,15 @@ const upcomingCheckIns: UpcomingCheckIn[] = [
   },
 ];
 
-function PropertyCard({ property }: { property: Property }) {
+function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
+  const { wishlisted, toggle } = useWishlistToggle(property.id);
+
+  const handleWishlistClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    void toggle();
+  };
+
   return (
     <div
       onClick={() => router.push(`/broker/property/${property.id}`)}
@@ -132,6 +84,19 @@ function PropertyCard({ property }: { property: Property }) {
             {property.badge}
           </span>
         )}
+        <button
+          onClick={handleWishlistClick}
+          aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center shadow-sm cursor-pointer"
+        >
+          <Heart
+            className="w-4 h-4"
+            style={{
+              fill: wishlisted ? "#C5A572" : "transparent",
+              color: wishlisted ? "#C5A572" : "#1A1A1A",
+            }}
+          />
+        </button>
       </div>
       <div className="p-3.5">
         <div className="flex items-start justify-between mb-1">
@@ -149,23 +114,6 @@ function PropertyCard({ property }: { property: Property }) {
           <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
           {property.location}
         </p>
-        {(property.tags.length > 0 || property.guests) && (
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {property.tags.map((tag) => (
-              <span
-                key={tag}
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#5E6470]"
-              >
-                {tag}
-              </span>
-            ))}
-            {property.guests && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#5E6470]">
-                {property.guests} Guests
-              </span>
-            )}
-          </div>
-        )}
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <div>
             <span className="text-[#1A1A1A] font-bold text-sm">
@@ -188,12 +136,58 @@ export default function BrokerDashboardPage() {
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
   const [copied, setCopied] = useState(false);
 
-  const filteredProperties = properties.filter((p) => {
+  const [rawProperties, setRawProperties] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemProfileLoading,
+    error: mawsemProfileError,
+    refetch: refetchMawsemProfile,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
+  const mawsemStars = mawsemProfile?.stars ?? 0;
+  const mawsemStarsToNext = mawsemProfile?.stars_to_next ?? 0;
+  const mawsemProgressPct = mawsemProfile?.next_threshold
+    ? Math.min(100, Math.round((mawsemStars / mawsemProfile.next_threshold) * 100))
+    : 0;
+  const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
+
+  useEffect(() => {
+    async function loadProperties() {
+      try {
+        setLoading(true);
+        const res = await searchProperties({ limit: 9, page: 1 });
+        const raw: any[] = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray((res.data as any)?.data)
+            ? (res.data as any).data
+            : [];
+        setRawProperties(raw);
+      } catch (err) {
+        console.error("Failed to load properties:", err);
+        setError("Could not load properties.");
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadProperties();
+  }, []);
+
+  const items = rawProperties.map(mapApiPropertyToWishlistItem);
+
+  const filteredProperties = items.filter((p) => {
     if (filter === "all") return true;
-    if (filter === "beachfront") return p.tags.includes("Beachfront");
-    if (filter === "pool") return p.tags.includes("Pool");
+    if (filter === "beachfront") return p.badge === "Chalet";
+    if (filter === "pool") return p.pool === true;
     return true;
   });
+
+  const cyanRetreat = items[6] ?? items[0] ?? null;
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText("SAHELY-BRK-2026");
@@ -297,14 +291,33 @@ export default function BrokerDashboardPage() {
                     />
                   </svg>
                 </div>
-                <div className="flex flex-col gap-0.5">
-                  <h3 className="text-white text-[19px] font-bold tracking-tight">
-                    Wave Rider
-                  </h3>
-                  <p className="text-[#38BDF8] text-[13px] font-semibold">
-                    47 ★ this season
-                  </p>
-                </div>
+                {isMawsemProfileLoading ? (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="h-[19px] w-32 bg-white/10 rounded animate-pulse" />
+                    <div className="h-[13px] w-24 bg-white/10 rounded animate-pulse" />
+                  </div>
+                ) : mawsemProfileError ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-red-300 text-[13px] font-medium">{mawsemProfileError}</p>
+                  </div>
+                ) : isMawsemEmpty ? (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-white/50 text-[13px] font-medium">
+                      Join to start earning stars
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="text-white text-[19px] font-bold tracking-tight">
+                      {currentMawsemLevel?.name ?? "Al Mawsem"}
+                    </h3>
+                    <p className="text-[#38BDF8] text-[13px] font-semibold">
+                      {mawsemStars} ★ this season
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => router.push("/broker/mawsem")}
@@ -315,13 +328,36 @@ export default function BrokerDashboardPage() {
             </div>
             <div className="relative z-10 w-full">
               <div className="h-[7px] bg-white/10 rounded-full overflow-hidden w-full">
-                <div className="h-full w-[70%] bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full" />
+                <div
+                  className="h-full bg-gradient-to-r from-[#C5A572] to-[#D4AF37] rounded-full transition-all"
+                  style={{
+                    width: `${isMawsemProfileLoading || mawsemProfileError || isMawsemEmpty ? 0 : mawsemProgressPct}%`,
+                  }}
+                />
               </div>
             </div>
             <div className="relative z-10 flex justify-between items-center w-full">
-              <p className="text-white/60 text-[12.5px] font-medium">
-                33 ★ to Coastal Regular
-              </p>
+              {isMawsemProfileLoading ? (
+                <div className="h-[12.5px] w-40 bg-white/10 rounded animate-pulse" />
+              ) : mawsemProfileError ? (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    refetchMawsemProfile();
+                  }}
+                  className="text-white/60 text-[12.5px] font-medium hover:text-white transition-colors cursor-pointer"
+                >
+                  Try again
+                </button>
+              ) : isMawsemEmpty ? (
+                <p className="text-white/60 text-[12.5px] font-medium">No Mawsem data yet</p>
+              ) : nextMawsemLevel ? (
+                <p className="text-white/60 text-[12.5px] font-medium">
+                  {mawsemStarsToNext} ★ to {nextMawsemLevel.name}
+                </p>
+              ) : (
+                <p className="text-white/60 text-[12.5px] font-medium">Top level reached</p>
+              )}
             </div>
           </div>
 
@@ -368,11 +404,40 @@ export default function BrokerDashboardPage() {
           </div>
 
           {/* Properties Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
-            {filteredProperties.map((p) => (
-              <PropertyCard key={p.id} property={p} />
-            ))}
-          </div>
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
+                  <div className="h-40 bg-gray-200" />
+                  <div className="p-3.5 space-y-2">
+                    <div className="h-3 bg-gray-200 rounded w-3/4" />
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                    <div className="h-3 bg-gray-200 rounded w-2/3 mt-3" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-12 gap-2 mb-5">
+              <p className="text-sm text-red-500">{error}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="text-xs text-[#C5A572] font-semibold hover:underline cursor-pointer"
+              >
+                Try again
+              </button>
+            </div>
+          ) : filteredProperties.length === 0 ? (
+            <div className="flex items-center justify-center py-12 text-sm text-[#5E6470] mb-5">
+              No properties found.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+              {filteredProperties.map((p) => (
+                <PropertyCard key={p.id} property={p} />
+              ))}
+            </div>
+          )}
 
           {/* Exclusive Partnership banner + Cyan Retreat */}
           <div className="flex flex-col lg:flex-row gap-4 mb-8">
@@ -402,7 +467,7 @@ export default function BrokerDashboardPage() {
               </div>
             </div>
             <div className="w-full lg:flex-1 flex flex-col">
-              <PropertyCard property={cyanRetreat} />
+              {cyanRetreat && <PropertyCard property={cyanRetreat} />}
             </div>
           </div>
 

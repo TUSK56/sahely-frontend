@@ -1,4 +1,5 @@
 import { FaRegClock } from "react-icons/fa";
+import { formatCurrency } from "@/src/lib/utils";
 
 interface CommissionBalanceCardProps {
   availableBalance: number;
@@ -22,7 +23,7 @@ export function CommissionBalanceCard({
       <div className="bg-[#1B2A41] rounded-2xl p-6 sm:p-7">
         <p className="text-[#8392BC] text-xs mb-2">Available Balance</p>
         <p className="text-[#C5A358] text-3xl sm:text-4xl font-bold tracking-tight">
-          {currency} {availableBalance.toLocaleString()}
+          {formatCurrency(availableBalance, currency)}
         </p>
       </div>
 
@@ -35,7 +36,7 @@ export function CommissionBalanceCard({
     </p>
 
     <p className="mt-0.5 text-[11px] text-[#B8935A]">
-      {currency} {pendingBalance.toLocaleString()}
+      {formatCurrency(pendingBalance, currency)}
     </p>
   </div>
 </div>

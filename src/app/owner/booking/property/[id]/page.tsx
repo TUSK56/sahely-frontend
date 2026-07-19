@@ -1,18 +1,68 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-
 import Navbar from "@/src/components/shared/Navbar";
-import { MOCK_BOOKING_DETAILS } from "../data/bookingDetails";
+import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
+import { getUpcomingRenterBookingDetail } from "@/src/services/ownerRentersService";
+import type { UpcomingRenterBookingDetail } from "@/src/types/ownerRenters";
 import { BookingDetailGallery } from "../components/BookingDetailGallery";
 import { BookingDetailHeader } from "../components/BookingDetailHeader";
 import { BookingDetailGuest } from "../components/BookingDetailGuest";
 import { BookingDetailInfo } from "../components/BookingDetailInfo";
-import { BookingDetailChecklist } from "../components/BookingDetailChecklist";
 
 export default function BookingDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const booking = MOCK_BOOKING_DETAILS.find((b) => b.id === id);
+  const [booking, setBooking] = useState<UpcomingRenterBookingDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+
+    getUpcomingRenterBookingDetail(id)
+      .then((data) => {
+        if (!cancelled) setBooking(data);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Failed to load booking");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex bg-[#F5F0E8]">
+        <main className="flex-1 flex flex-col min-w-0">
+          <Navbar />
+          <div className="flex-1 px-4 sm:px-6 lg:px-8 pt-5">
+            <div className="h-56 sm:h-64 rounded-2xl bg-gray-200/70 animate-pulse" />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex bg-[#F5F0E8]">
+        <main className="flex-1 flex flex-col min-w-0">
+          <Navbar />
+          <div className="flex-1 px-4 sm:px-6 lg:px-8 pt-5">
+            <ErrorState message={error} />
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   if (!booking) {
     return (
@@ -41,7 +91,7 @@ export default function BookingDetailPage() {
           <BookingDetailGallery
             images={booking.images}
             propertyName={booking.propertyName}
-            badgeLabel={booking.badgeLabel}
+            badgeLabel="Upcoming"
           />
 
           <BookingDetailHeader
@@ -51,11 +101,10 @@ export default function BookingDetailPage() {
           />
 
           <BookingDetailGuest
-            name={booking.guest.name}
-            avatarUrl={booking.guest.avatarUrl}
-            rating={booking.guest.rating}
-            trips={booking.guest.trips}
-            joinedYear={booking.guest.joinedYear}
+            name={booking.guestName}
+            avatarUrl={booking.guestAvatarUrl}
+            email={booking.guestEmail}
+            phone={booking.guestPhone}
           />
 
           <BookingDetailInfo
@@ -64,29 +113,9 @@ export default function BookingDetailPage() {
             checkOut={booking.checkOut}
             guestsBreakdown={booking.guestsBreakdown}
             payout={booking.payout}
-          />
-
-          <BookingDetailChecklist
-            note={booking.checklistNote}
-            items={booking.checklist}
+            totalCharged={booking.totalCharged}
           />
         </div>
-
-   <div className="border-t border-[#EDEBE6] bg-[#F5F0E8] pb-4">
-  <div
-    className="mx-auto max-w-xl border border-[#EDEBE6]
-   "
-  >
-    <button
-      type="button"
-      className="w-full rounded-xl bg-[#1B2A41] py-3 text-sm
-      font-bold text-white transition-colors hover:bg-[#243652]
-      cursor-pointer"
-    >
-      Start checklist
-    </button>
-  </div>
-</div>
       </main>
     </div>
   );

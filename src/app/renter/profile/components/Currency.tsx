@@ -1,30 +1,51 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Check, Info, X } from "lucide-react";
-import { useCurrency, CURRENCY_META, CurrencyCode } from "./CurrencyContext";
+
+type CurrencyCode = "EGP" | "USD" | "EUR" | "GBP" | "SAR" | "AED";
+
+interface CurrencyMeta {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  countryCode: string;
+}
+
+const CURRENCIES: CurrencyMeta[] = [
+  { code: "EGP", symbol: "E£", name: "Egyptian Pound", countryCode: "eg" },
+  { code: "USD", symbol: "$", name: "US Dollar", countryCode: "us" },
+  { code: "EUR", symbol: "€", name: "Euro", countryCode: "eu" },
+  { code: "GBP", symbol: "£", name: "British Pound", countryCode: "gb" },
+  { code: "SAR", symbol: "ر.ي", name: "Saudi Riyal", countryCode: "sa" },
+  { code: "AED", symbol: "د.إ", name: "UAE Dirham", countryCode: "ae" },
+];
 
 interface CurrencyModalProps {
   isOpen: boolean;
   onClose: () => void;
+  selectedCurrency?: string;
+  onApply?: (code: string) => void;
 }
 
-export default function CurrencyModal({ isOpen, onClose }: CurrencyModalProps) {
-  const { currency, setCurrency } = useCurrency();
-  const [selected, setSelected] = useState<CurrencyCode>(currency);
-
-  useEffect(() => {
-    if (isOpen) setSelected(currency);
-  }, [isOpen, currency]);
+export default function CurrencyModal({
+  isOpen,
+  onClose,
+  selectedCurrency,
+  onApply,
+}: CurrencyModalProps) {
+  const [selected, setSelected] = useState<CurrencyCode>(
+    (selectedCurrency as CurrencyCode) || "EGP"
+  );
 
   if (!isOpen) return null;
 
   const handleApply = () => {
-    setCurrency(selected);
+    onApply?.(selected);
     onClose();
   };
 
-  const currencyList = Object.values(CURRENCY_META);
+  const currencyList = CURRENCIES;
 
   return (
     <div

@@ -2,7 +2,8 @@
 
 import { Bar, BarChart, Rectangle, ResponsiveContainer, Tooltip } from "recharts";
 import type { BarShapeProps } from "recharts";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { formatCurrency, formatSignedPercent } from "@/src/lib/utils";
 import type { RevenueSummary } from "../data/types";
 
 interface RevenueChartCardProps {
@@ -15,25 +16,9 @@ const BAR_COLORS = {
   peak: "#C5A572",
 };
 
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatUsdWhole(value: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function RevenueChartCard({ summary }: RevenueChartCardProps) {
+  const isPositiveChange = summary.changePercent >= 0;
+
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4 mb-5">
@@ -61,11 +46,19 @@ export function RevenueChartCard({ summary }: RevenueChartCardProps) {
   text-right
   align-middle
   text-[#C9A04A]">
-            {formatUsd(summary.totalValue)}
+            {formatCurrency(summary.totalValue)}
           </span>
-          <span className="flex items-center justify-end gap-0.5 text-xs font-semibold text-[#16A34A] ">
-            <ArrowUpRight className="w-3.5 h-1.5" />
-            {summary.changePercent}% {summary.changeCaption}
+          <span
+            className={`flex items-center justify-end gap-0.5 text-xs font-semibold ${
+              isPositiveChange ? "text-[#16A34A]" : "text-[#DC2626]"
+            }`}
+          >
+            {isPositiveChange ? (
+              <ArrowUpRight className="w-3.5 h-1.5" />
+            ) : (
+              <ArrowDownRight className="w-3.5 h-1.5" />
+            )}
+            {formatSignedPercent(summary.changePercent)} {summary.changeCaption}
           </span>
         </div>
       </div>
@@ -80,7 +73,7 @@ export function RevenueChartCard({ summary }: RevenueChartCardProps) {
                 border: "1px solid #EDEBE6 ",
                 fontSize: 12,
               }}
-              formatter={(value) => [`$${value}k`, "Revenue"]}
+              formatter={(value) => [formatCurrency(Number(value)), "Revenue"]}
               labelFormatter={(label) => label}
             />
             <Bar
@@ -116,7 +109,7 @@ export function RevenueChartCard({ summary }: RevenueChartCardProps) {
             {summary.thisPeriod.label}
           </p>
           <p className="text-xl text-[#0F1E2D]">
-            {formatUsdWhole(summary.thisPeriod.value)}
+            {formatCurrency(summary.thisPeriod.value)}
           </p>
         </div>
         <div className="w-px self-stretch bg-[#EDEBE6] mx-6" />
@@ -125,7 +118,7 @@ export function RevenueChartCard({ summary }: RevenueChartCardProps) {
             {summary.lastPeriod.label}
           </p>
           <p className="text-xl text-[#0F1E2D]">
-            {formatUsdWhole(summary.lastPeriod.value)}
+            {formatCurrency(summary.lastPeriod.value)}
           </p>
         </div>
         <div className="flex-1" />

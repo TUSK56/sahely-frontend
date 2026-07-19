@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Button from "@/src/components/ui/Button";
+import { formatCurrency } from "@/src/lib/utils";
 
 interface WalletBalanceCardProps {
   balance: number;
@@ -21,7 +22,7 @@ export default function WalletBalanceCard({
           Sahely Credit Balance
         </p>
         <p className="text-[#C5A572] text-4xl font-bold tracking-tight mb-2">
-          {currency} {balance.toLocaleString()}
+          {formatCurrency(balance, currency)}
         </p>
         <p className="text-white/40 text-xs">
           Use credit toward bookings & services

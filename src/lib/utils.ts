@@ -14,12 +14,65 @@ export function formatCurrency(amount: number, currency = "EGP"): string {
   }).format(amount);
 }
 
+// Wallet money (GET /wallets/me, its transactions, and POST /wallets/me/withdrawals)
+// is stored in piastres, 1 EGP = 100 piastres — confirmed live: a 20,750.00 EGP
+// booking total was rejected by wallet-pay as "need 2075000 piastres". Every raw
+// amount read from those endpoints must go through this before display or arithmetic
+// so the whole app treats wallet money in one consistent unit (EGP main units).
+export function piastresToEgp(piastres: number): number {
+  return piastres / 100;
+}
+
+// The one place a backend money-related error message is allowed to be rewritten
+// before display: some of this backend's validation messages (wallet-pay,
+// withdrawals) state amounts in piastres (e.g. "need 2075000 piastres, have
+// 500000"), which must never reach the UI per the EGP-only display rule. Every
+// other failure reason (validation, network, auth) is shown verbatim.
+export function sanitizeMoneyErrorMessage(message: string): string {
+  if (/piastres/i.test(message)) {
+    return "Insufficient wallet balance. Please add funds to your wallet and try again.";
+  }
+  return message;
+}
+
+const SOCIAL_URL_PREFIX = {
+  instagram: "https://instagram.com/",
+  tiktok: "https://tiktok.com/@",
+  facebook: "https://facebook.com/",
+} as const;
+
+export type SocialPlatform = keyof typeof SOCIAL_URL_PREFIX;
+
+// The backend's profile-update DTO requires instagram_url/tiktok_url/facebook_url
+// to be well-formed URLs and rejects a bare handle like "myhandle" with a
+// validation error. Rather than surface that error, normalize whatever the user
+// typed (a handle, an "@handle", or an already-full URL) into a real URL before
+// it's ever sent — the one place this happens, reused by every Edit Bio page.
+export function normalizeSocialUrl(value: string, platform: SocialPlatform): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const handle = trimmed.replace(/^@/, "");
+  return `${SOCIAL_URL_PREFIX[platform]}${handle}`;
+}
+
 export function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
   }).format(date);
+}
+
+// Every percentage change in the app was previously rendered as a bare
+// `{value}%` template literal with a hardcoded sign/color — fine while the
+// number was always a positive mock, but wrong once real data can go
+// negative. This is the one place that decides the displayed sign so a
+// negative change never gets shown with an implied "+".
+export function formatSignedPercent(value: number, decimals = 1): string {
+  const rounded = Number(value.toFixed(decimals));
+  const sign = rounded > 0 ? "+" : "";
+  return `${sign}${rounded}%`;
 }
 
 export function formatShortDate(date: Date): string {

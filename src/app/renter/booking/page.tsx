@@ -19,7 +19,7 @@ import { USE_MOCK_CHECKLIST } from "./data/checklist";
 import {
   getBookingReview,
   type BookingReview,
-} from "@/src/lib/api/bookingReviewsStore";
+} from "@/src/lib/bookingReviewsStore";
 import {
   getMyBookings,
   getBookingReceipt,
@@ -631,6 +631,7 @@ function EmptyState({ filter }: { filter: FilterTab }) {
 
 export default function BookingsPage() {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
   const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [showStayInfo, setShowStayInfo] = useState(true);
 
@@ -791,11 +792,21 @@ export default function BookingsPage() {
                 )}
                 {activeFilter !== "upcoming" &&
                   activeFilter !== "past" &&
-                 
+
                   (activeBooking || USE_MOCK_CHECKLIST) && (
                     <ArrivalChecklistSection
-                      variant="all-bookings"
+                      variant={activeFilter === "active" ? "active" : "all-bookings"}
                       bookingId={activeBooking?.id}
+                      onReportIssue={
+                        activeFilter === "active"
+                          ? () =>
+                              router.push(
+                                `${basePath}/booking/ArrivalCheckList${
+                                  activeBooking?.id ? `?id=${activeBooking.id}` : ""
+                                }`
+                              )
+                          : undefined
+                      }
                     />
                   )}
               </div>
