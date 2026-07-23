@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart, X } from "lucide-react";
-import { cn } from "@/src/lib/utils";
+import { ChevronLeft, ChevronRight, Heart, ImageOff, X } from "lucide-react";
+import { cn, filterValidImageUrls } from "@/src/lib/utils";
 
 interface BookingGalleryProps {
   title: string;
@@ -24,12 +24,17 @@ export function BookingGallery({
   const [saved, setSaved] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
+  // Backends have been observed returning null/empty-string entries inside
+  // an otherwise-valid images array — filtering once here means every <img>
+  // below is guaranteed a real src, instead of each one needing its own check.
+  const validImages = filterValidImageUrls(images);
+
   const openLightbox = (index: number) => setLightboxIndex(index);
   const closeLightbox = () => setLightboxIndex(null);
   const showPrev = () =>
-    setLightboxIndex((i) => (i === null ? i : (i - 1 + images.length) % images.length));
+    setLightboxIndex((i) => (i === null ? i : (i - 1 + validImages.length) % validImages.length));
   const showNext = () =>
-    setLightboxIndex((i) => (i === null ? i : (i + 1) % images.length));
+    setLightboxIndex((i) => (i === null ? i : (i + 1) % validImages.length));
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -47,23 +52,32 @@ export function BookingGallery({
     };
   }, [lightboxIndex]);
 
-  const thumbnails = images.slice(1, 5);
-  const extraCount = images.length - 1 - thumbnails.length;
+  const thumbnails = validImages.slice(1, 5);
+  const extraCount = validImages.length - 1 - thumbnails.length;
+  const hasImages = validImages.length > 0;
 
   return (
     <>
       <div className="w-full">
         {/* Hero image */}
         <button
-          onClick={() => openLightbox(0)}
-          className="relative w-full overflow-hidden rounded-2xl bg-gray-100 cursor-pointer block"
+          onClick={hasImages ? () => openLightbox(0) : undefined}
+          disabled={!hasImages}
+          className="relative w-full overflow-hidden rounded-2xl bg-gray-100 cursor-pointer block disabled:cursor-default"
           style={{ height: 260 }}
         >
-          <img
-            src={images[0]}
-            alt={title}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {hasImages ? (
+            <img
+              src={validImages[0]}
+              alt={title}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gray-200 text-gray-400 text-sm">
+              <ImageOff className="w-8 h-8" />
+              No image available
+            </div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/80 via-[#1B2A41]/10 to-transparent" />
 
           <div className="absolute inset-x-0 bottom-0 px-5 py-4 text-left">
@@ -152,7 +166,7 @@ export function BookingGallery({
           </button>
 
           <span className="absolute left-4 top-4 text-sm text-white/70">
-            {lightboxIndex + 1} / {images.length}
+            {lightboxIndex + 1} / {validImages.length}
           </span>
 
           <button
@@ -167,7 +181,7 @@ export function BookingGallery({
           </button>
 
           <img
-            src={images[lightboxIndex]}
+            src={validImages[lightboxIndex]}
             alt={title}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"

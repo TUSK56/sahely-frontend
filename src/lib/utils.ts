@@ -5,6 +5,21 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+// Single shared filter for "is this a real, renderable image URL" — reused
+// by every property/booking image list builder instead of each one
+// re-deriving its own truthiness check. Backends have been observed
+// returning `null`/`undefined`/`""` entries inside otherwise-valid image
+// arrays (a property with a deleted photo, a cover field that was cleared),
+// and both <img> and next/image's <Image> require a non-empty src — next/image
+// throws ("Image is missing required 'src' property") instead of silently
+// degrading, so any array feeding it must be filtered before it ever reaches
+// the component, not just checked for existence.
+export function filterValidImageUrls(images: unknown[]): string[] {
+  return images.filter(
+    (img): img is string => typeof img === "string" && img.trim().length > 0
+  );
+}
+
 export function formatCurrency(amount: number, currency = "EGP"): string {
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
@@ -23,13 +38,22 @@ export function piastresToEgp(piastres: number): number {
   return piastres / 100;
 }
 
+// Confirmed live: wallet-pay/withdrawal reject an under-funded request with a
+// piastres-denominated message (e.g. "need 2075000 piastres, have 500000") —
+// this is the one signal available to tell "insufficient balance" apart from
+// every other failure reason (validation, network, auth), which carry no such
+// marker.
+export function isInsufficientBalanceError(message: string): boolean {
+  return /piastres/i.test(message);
+}
+
 // The one place a backend money-related error message is allowed to be rewritten
 // before display: some of this backend's validation messages (wallet-pay,
-// withdrawals) state amounts in piastres (e.g. "need 2075000 piastres, have
-// 500000"), which must never reach the UI per the EGP-only display rule. Every
-// other failure reason (validation, network, auth) is shown verbatim.
+// withdrawals) state amounts in piastres, which must never reach the UI per the
+// EGP-only display rule. Every other failure reason (validation, network, auth)
+// is shown verbatim.
 export function sanitizeMoneyErrorMessage(message: string): string {
-  if (/piastres/i.test(message)) {
+  if (isInsufficientBalanceError(message)) {
     return "Insufficient wallet balance. Please add funds to your wallet and try again.";
   }
   return message;
@@ -80,6 +104,19 @@ export function formatShortDate(date: Date): string {
     month: "short",
     day: "numeric",
   }).format(date);
+}
+
+// `date.toISOString().split("T")[0]` converts through UTC first, which shifts
+// a local-midnight `Date` (as produced by every calendar picker in this app)
+// onto the previous calendar day for any positive-UTC-offset timezone (e.g.
+// Egypt) — this reads the local year/month/day directly instead, so the
+// string always matches the date the user actually selected. The single
+// shared conversion for every booking-related check_in/check_out payload.
+export function toDateOnlyString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function formatTime(seconds: number): string {

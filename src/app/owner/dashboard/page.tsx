@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
+import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
 import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
 import { piastresToEgp } from "@/src/lib/utils";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
@@ -73,28 +74,6 @@ const cyanRetreat: DashboardProperty = {
     "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
   tags: [],
 };
-
-interface PendingRequest {
-  id: string;
-  guestName: string;
-  rating: number;
-  avatar: string;
-  property: string;
-  dates: string;
-  guests: number;
-}
-
-const initialRequests: PendingRequest[] = [
-  {
-    id: "req-1",
-    guestName: "Omar Khalil",
-    rating: 4.9,
-    avatar: "https://randomuser.me/api/portraits/men/32.jpg",
-    property: "Azure Villa",
-    dates: "Jun 21-25",
-    guests: 4,
-  },
-];
 
 function PropertyCard({ property }: { property: DashboardProperty }) {
   const router = useRouter();
@@ -200,7 +179,13 @@ function PropertyCard({ property }: { property: DashboardProperty }) {
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
-  const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
+  const {
+    requests,
+    isLoading: isRequestsLoading,
+    error: requestsError,
+    approve: approveRequest,
+    reject: declineRequest,
+  } = usePendingOwnerRequests();
   const { properties, isLoading, error } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
 
@@ -260,12 +245,14 @@ export default function OwnerDashboardPage() {
   );
 
   const handleApprove = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+    void approveRequest(id);
   };
 
   const handleDecline = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+    void declineRequest(id);
   };
+
+  const previewRequests = requests.slice(0, 3);
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1] owner-dashboard w-full">
@@ -599,7 +586,13 @@ export default function OwnerDashboardPage() {
                 View all · {requests.length}
               </Link>
             </div>
-            {requests.length === 0 ? (
+            {isRequestsLoading ? (
+              <p className="text-[#5E6470] text-sm">Loading pending requests...</p>
+            ) : requestsError ? (
+              <p className="text-[#D64545] text-sm">
+                Couldn&apos;t load pending requests: {requestsError}
+              </p>
+            ) : previewRequests.length === 0 ? (
               <div className="bg-white rounded-2xl px-6 py-8 text-center border border-gray-100">
                 <p className="text-[#5E6470] text-sm">
                   No pending requests right now.
@@ -607,14 +600,17 @@ export default function OwnerDashboardPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                {requests.map((req) => (
+                {previewRequests.map((req) => (
                   <div
                     key={req.id}
                     className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between"
                   >
-                    <div className="flex items-center gap-3">
+                    <Link
+                      href={`/owner/requests/${req.id}`}
+                      className="flex items-center gap-3 min-w-0"
+                    >
                       <img
-                        src={req.avatar}
+                        src={req.guestAvatar}
                         alt={req.guestName}
                         className="w-11 h-11 rounded-full object-cover"
                       />
@@ -623,16 +619,20 @@ export default function OwnerDashboardPage() {
                           <p className="text-sm font-semibold text-[#1A1A1A]">
                             {req.guestName}
                           </p>
-                          <Star className="w-3 h-3 fill-[#C5A572] text-[#C5A572]" />
-                          <span className="text-xs font-semibold text-[#5E6470]">
-                            {req.rating}
-                          </span>
+                          {req.rating !== undefined && (
+                            <>
+                              <Star className="w-3 h-3 fill-[#C5A572] text-[#C5A572]" />
+                              <span className="text-xs font-semibold text-[#5E6470]">
+                                {req.rating}
+                              </span>
+                            </>
+                          )}
                         </div>
                         <p className="text-xs text-[#5E6470]">
-                          {req.property} · {req.dates} · {req.guests} guests
+                          {req.propertyName} · {req.dateRange} · {req.guestsInfo}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleApprove(req.id)}

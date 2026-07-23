@@ -10,12 +10,15 @@ interface PendingRequestCardProps {
   request: PendingRequest;
   onApprove?: (id: string) => void;
   onDecline?: (id: string) => void;
+  /** Set only when approving/declining THIS request failed — scoped to this card, never the whole list. */
+  errorMessage?: string;
 }
 
 export function PendingRequestCard({
   request,
   onApprove,
   onDecline,
+  errorMessage,
 }: PendingRequestCardProps) {
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-md p-4 sm:p-5">
@@ -28,7 +31,8 @@ export function PendingRequestCard({
         />
      
         <p className="mt-1 text-xs text-[#5E6470]">
-          {request.propertyName} · {request.stays} stays
+          {request.propertyName}
+          {request.stays !== undefined ? ` · ${request.stays} stays` : ""}
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
@@ -87,6 +91,10 @@ export function PendingRequestCard({
           <CgUnavailable size={16} />
         </button>
       </div>
+
+      {errorMessage && (
+        <p className="pt-2 text-xs font-medium text-[#B91C1C]">{errorMessage}</p>
+      )}
 
       {request.showHelperCaption && (
         <p className="pt-2 text-center text-[11px] text-[#9CA3AF]">

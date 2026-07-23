@@ -9,11 +9,12 @@ import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import NotificationsHeader from "@/src/app/renter/profile/notification/components/NotificationsHeader";
 import NotificationToggle from "@/src/app/renter/profile/notification/components/NotificationToggle";
 import { useNotifications } from "@/src/features/hooks/useNotifications";
+import { useOpenNotification } from "@/src/features/hooks/useOpenNotification";
 
 export default function OwnerNotificationsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"alerts" | "settings">("alerts");
-  
+
   const {
     notifications,
     unreadCount,
@@ -28,6 +29,8 @@ export default function OwnerNotificationsPage() {
     deleteNotif,
     fetchPreferences,
   } = useNotifications(false); // disable background poll on this active page
+
+  const handleOpenNotification = useOpenNotification(markAsRead);
 
   // Fetch preferences once when setting tab is active
   useEffect(() => {
@@ -122,9 +125,10 @@ export default function OwnerNotificationsPage() {
                   {notifications.map((notif) => (
                     <div
                       key={notif.id}
-                      className={`p-5 rounded-2xl border transition-all shadow-sm flex items-start justify-between gap-4 bg-white hover:border-gray-200/80 ${
+                      onClick={() => handleOpenNotification(notif)}
+                      className={`p-5 rounded-2xl border transition-all shadow-sm flex items-start justify-between gap-4 hover:border-gray-200/80 cursor-pointer ${
                         notif.isRead
-                          ? "border-[#EDEBE6]"
+                          ? "border-[#EDEBE6] bg-white"
                           : "border-[#C5A572]/40 bg-[#C5A572]/5"
                       }`}
                     >
@@ -146,7 +150,10 @@ export default function OwnerNotificationsPage() {
                       <div className="flex items-center gap-2 shrink-0">
                         {!notif.isRead && (
                           <button
-                            onClick={() => markAsRead(notif.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              markAsRead(notif.id);
+                            }}
                             className="p-2 text-gray-400 hover:text-[#C5A572] hover:bg-[#C5A572]/10 rounded-xl transition-all cursor-pointer"
                             title="Mark as read"
                           >
@@ -154,7 +161,10 @@ export default function OwnerNotificationsPage() {
                           </button>
                         )}
                         <button
-                          onClick={() => deleteNotif(notif.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteNotif(notif.id);
+                          }}
                           className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all cursor-pointer"
                           title="Delete"
                         >

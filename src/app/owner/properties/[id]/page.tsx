@@ -6,6 +6,7 @@ import Navbar from "@/src/components/shared/Navbar";
 import {
   Star,
   ChevronLeft,
+  ChevronRight,
   Lock,
   CheckCircle2,
   AlertTriangle,
@@ -13,20 +14,65 @@ import {
   Loader2,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
-import { getPhotographyStatus, requestProfessionalPhotography, type PhotographyStatus } from "@/src/services/ownerPropertyService";
+import { useOwnerCalendar } from "@/src/features/hooks/useOwnerCalendar";
+import { getPhotographyStatus, requestProfessionalPhotography, type PhotographyStatus, type OwnerCalendarBooking } from "@/src/services/ownerPropertyService";
 
-// Calendar day states for the visible sample month — not yet wired to
-// GET /properties/mine/calendar, kept as a static placeholder shape.
-const calendarDays = [
-  { day: 31, muted: true },
-  { day: 1 }, { day: 2 }, { day: 3 }, { day: 4 }, { day: 5 }, { day: 6 },
-  { day: 7 }, { day: 8 }, { day: 9 }, { day: 10 }, { day: 11 }, { day: 12 }, { day: 13 },
-  { day: 14, state: "ongoing" }, { day: 15, state: "ongoing" }, { day: 16, state: "ongoing" },
-  { day: 17, state: "ongoing" }, { day: 18, state: "ongoing" }, { day: 19 }, { day: 20 },
-  { day: 21, state: "upcoming" }, { day: 22, state: "upcoming" }, { day: 23, state: "upcoming" },
-  { day: 24, state: "upcoming" }, { day: 25, state: "upcoming" }, { day: 26 }, { day: 27 },
-  { day: 28, state: "blocked" }, { day: 29, state: "blocked" }, { day: 30 },
-];
+type CalendarDayState = "ongoing" | "upcoming" | "blocked";
+
+interface CalendarDay {
+  day: number;
+  muted?: boolean;
+  state?: CalendarDayState;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function toDateOnlyString(year: number, month: number, day: number): string {
+  return `${year}-${pad2(month + 1)}-${pad2(day)}`;
+}
+
+// Cancelled bookings never reach this list (filtered out in useOwnerCalendar),
+// so any remaining booking whose range covers a day still holds that date.
+// A CONFIRMED stay that has already started is "ongoing"; anything else
+// still in the future (confirmed or awaiting owner approval) is "upcoming" —
+// there's no owner-manual-block concept in this endpoint's data, so the
+// "blocked" state has no real trigger yet and is left unused rather than
+// guessed at.
+function resolveDayState(
+  dateStr: string,
+  todayStr: string,
+  bookings: OwnerCalendarBooking[]
+): CalendarDayState | undefined {
+  const covering = bookings.filter((b) => b.checkIn <= dateStr && dateStr < b.checkOut);
+  if (covering.length === 0) return undefined;
+  const hasOngoing = covering.some((b) => b.status === "CONFIRMED" && b.checkIn <= todayStr);
+  return hasOngoing ? "ongoing" : "upcoming";
+}
+
+function buildCalendarDays(
+  year: number,
+  month: number,
+  todayStr: string,
+  bookings: OwnerCalendarBooking[]
+): CalendarDay[] {
+  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const prevMonthTotalDays = new Date(year, month, 0).getDate();
+
+  const days: CalendarDay[] = [];
+
+  for (let i = firstDayOfWeek - 1; i >= 0; i--) {
+    days.push({ day: prevMonthTotalDays - i, muted: true });
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+    days.push({ day, state: resolveDayState(toDateOnlyString(year, month, day), todayStr, bookings) });
+  }
+
+  return days;
+}
 
 function ViewsChart({ values }: { values: number[] }) {
   const width = 900;
@@ -130,6 +176,34 @@ export default function OwnerPropertyDetailPage() {
   const location = property
     ? [property.city, property.governorate].filter(Boolean).join(", ") || "North Coast"
     : "";
+
+  const today = new Date();
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const calendarMonthParam = `${viewYear}-${pad2(viewMonth + 1)}`;
+  const todayStr = toDateOnlyString(today.getFullYear(), today.getMonth(), today.getDate());
+
+  const {
+    bookings: calendarBookings,
+    isLoading: isCalendarLoading,
+    error: calendarError,
+  } = useOwnerCalendar({ propertyId: property?.id ?? "", month: calendarMonthParam });
+
+  const calendarDays = buildCalendarDays(viewYear, viewMonth, todayStr, calendarBookings);
+  const calendarMonthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+
+  function goToPrevMonth() {
+    if (viewMonth === 0) { setViewMonth(11); setViewYear((y) => y - 1); }
+    else setViewMonth((m) => m - 1);
+  }
+
+  function goToNextMonth() {
+    if (viewMonth === 11) { setViewMonth(0); setViewYear((y) => y + 1); }
+    else setViewMonth((m) => m + 1);
+  }
 
   // Stats without a confirmed backend source yet — placeholders, not fake data.
   const chartValues = [20, 24, 30, 34, 46, 58, 64, 72];
@@ -333,17 +407,40 @@ export default function OwnerPropertyDetailPage() {
                 </button>
               </div>
 
-              {/* Availability — static shape, not yet wired to /properties/mine/calendar */}
+              {/* Availability — derived from GET /properties/mine/calendar */}
               <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <p className="text-[#1A1A1A] font-bold text-base">Availability</p>
-                    <p className="text-[#5E6470] text-xs mt-0.5">Sample view</p>
+                    <p className="text-[#5E6470] text-xs mt-0.5">{calendarMonthLabel}</p>
                   </div>
-                  <button className="bg-[#C5A572] text-[#1B2A41] text-xs font-bold px-4 py-2 rounded-full hover:bg-[#B4966760] transition-colors">
-                    Block days
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={goToPrevMonth}
+                      aria-label="Previous month"
+                      className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5 text-[#5E6470]" />
+                    </button>
+                    <button
+                      onClick={goToNextMonth}
+                      aria-label="Next month"
+                      className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50 transition-colors"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5 text-[#5E6470]" />
+                    </button>
+                    <button className="bg-[#C5A572] text-[#1B2A41] text-xs font-bold px-4 py-2 rounded-full hover:bg-[#B4966760] transition-colors">
+                      Block days
+                    </button>
+                  </div>
                 </div>
+
+                {isCalendarLoading && (
+                  <p className="text-[#5E6470] text-xs mb-2">Loading availability…</p>
+                )}
+                {!isCalendarLoading && calendarError && (
+                  <p className="text-[#D64545] text-xs mb-2">Couldn&apos;t load calendar: {calendarError}</p>
+                )}
 
                 <div className="grid grid-cols-7 text-center text-[10px] font-bold text-[#9AA1AC] uppercase mb-2">
                   {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (

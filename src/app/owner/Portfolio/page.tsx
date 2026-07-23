@@ -12,7 +12,6 @@ import { KPIStatsRow } from "./components/KPIStatsRow";
 import { RevenueSummaryCard } from "./components/RevenueSummaryCard";
 import { PerformanceCard } from "./components/PerformanceCard";
 import { PortfolioDashboardSkeleton } from "./components/PortfolioDashboardSkeleton";
-import { MOCK_PRICE_COMPARISON, MOCK_PEAK_PERFORMANCE } from "./data/pricingData";
 import type { TimeRange } from "./data/types";
 
 export default function PortfolioPage() {
@@ -42,8 +41,8 @@ export default function PortfolioPage() {
               <KPIStatsRow stats={view.kpiStats} />
 
               <div className="flex flex-col sm:flex-row gap-5">
-                <RevenueSummaryCard comparison={MOCK_PRICE_COMPARISON} />
-                <PerformanceCard performance={MOCK_PEAK_PERFORMANCE} />
+                <RevenueSummaryCard comparison={view.priceComparison} />
+                <PerformanceCard performance={view.peakPerformance} />
               </div>
             </div>
           ) : null}

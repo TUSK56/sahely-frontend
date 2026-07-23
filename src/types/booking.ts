@@ -22,9 +22,10 @@ export interface BookingResponse {
   id: string;
   bookingRef: string;
   // The real backend status, passed through as-is — never collapsed/overridden
-  // into an invented subset. "failed" only exists here for the mock booking
-  // service; a real booking response never returns it.
-  status: "pending" | "confirmed" | "cancelled" | "completed" | "disputed" | "failed";
+  // into an invented subset. Widened to `string` (not a lowercase union):
+  // confirmed live that real values are uppercase (e.g. "PENDING_OWNER_APPROVAL",
+  // "CONFIRMED", "CANCELLED"), matching BookingItemResponse["status"].
+  status: string;
   propertyId: string;
   checkIn: string;
   checkOut: string;

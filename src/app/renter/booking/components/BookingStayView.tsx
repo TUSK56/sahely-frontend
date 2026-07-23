@@ -16,6 +16,8 @@ import { AskAIBox } from "./AskAIBox";
 import { BookingHeaderTabs } from "./BookingHeaderTabs";
 import { useRouter } from "next/navigation";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+import { CONFIRMED_BOOKING_STATUS, PAID_PAYMENT_STATUS } from "@/src/features/bookings/classifyBookings";
+import { PayNowButton } from "./PayNowButton";
 export interface StayDetails {
   propertyId: string;
   bookingId?: string;
@@ -25,6 +27,7 @@ export interface StayDetails {
   checkIn?: string;
   checkOut?: string;
   status?: string;
+  paymentStatus?: string;
 }
 
 interface BookingStayViewProps {
@@ -118,7 +121,7 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
 
             {/* Action buttons */}
             <div className="flex justify-center items-center gap-2">
-              <button className="flex  items-center justify-center gap-2 rounded-xl border border-[#E4DCC9] 
+              <button className="flex  items-center justify-center gap-2 rounded-xl border border-[#E4DCC9]
               bg-[#C5A572] px-6 py-2.5 text-sm font-semibold text-[#1A1A1A]
                transition-colors hover:bg-[#EDE4D3] cursor-pointer"  onClick={() => router.push(`${basePath}/booking/codeLocked`)}>
                 <CiLock className="w-4 h-4" />
@@ -127,17 +130,25 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
               <button
           onClick={() => router.push(supportPath)}
                 className="flex  items-center
-                 justify-center gap-2 rounded-xl 
+                 justify-center gap-2 rounded-xl
                  bg-[#DC2626] px-6 py-2.5 text-sm
-                  font-bold text-white shadow-sm 
-                  transition-colors hover:bg-[#C11F1F] 
+                  font-bold text-white shadow-sm
+                  transition-colors hover:bg-[#C11F1F]
                   cursor-pointer"
               >
                 <FiAlertTriangle className="w-4 h-4" />
                 SOS
               </button>
+              {stay.bookingId &&
+                stay.status === CONFIRMED_BOOKING_STATUS &&
+                stay.paymentStatus !== PAID_PAYMENT_STATUS && (
+                  <PayNowButton
+                    bookingId={stay.bookingId}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#243552] cursor-pointer disabled:opacity-60"
+                  />
+                )}
             </div>
-           
+
             <PropertyDetailsGrid
               bedrooms={stay.bedrooms ?? property.bedrooms ?? 0}
               bathrooms={stay.bathrooms ?? property.bathrooms ?? 0}

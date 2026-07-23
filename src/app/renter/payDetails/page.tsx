@@ -8,9 +8,9 @@ import Navbar from "@/src/components/shared/Navbar";
 import { OrderSummary } from "./components/OrderSummary";
 import { useBooking } from "@/src/features/hooks/useBooking";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
-import { getPropertyById } from "@/src/app/renter/propertyService";
+import { getPropertyById, getPropertyAvailability } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { formatCurrency, cn } from "@/src/lib/utils";
+import { formatCurrency, cn, toDateOnlyString } from "@/src/lib/utils";
 import { FaUserFriends } from "react-icons/fa";
 
 
@@ -111,35 +111,53 @@ function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps) {
       </div>
 
       {/* Date grid */}
-      <div className="grid grid-cols-7">
-        {cells.map((date, idx) => {
-          if (!date) return <div key={`empty-${idx}`} className="h-9" />;
+   <div className="grid grid-cols-7 gap-x-1 gap-y-3">
+  {cells.map((date, idx) => {
+    if (!date)
+      return (
+        <div
+          key={`empty-${idx}`}
+          className="flex h-9 items-center justify-center"
+        />
+      );
 
-          const isPast = date < today;
-          const isStart = checkIn ? isSameDay(date, checkIn) : false;
-          const isEnd = checkOut ? isSameDay(date, checkOut) : false;
-          const inRange = isInRange(date, checkIn, checkOut);
-          const isSelected = isStart || isEnd;
+    const isPast = date < today;
+    const isStart = checkIn ? isSameDay(date, checkIn) : false;
+    const isEnd = checkOut ? isSameDay(date, checkOut) : false;
+    const inRange = isInRange(date, checkIn, checkOut);
+    const isSelected = isStart || isEnd;
 
-          return (
-            <div key={date.toISOString()} className="flex items-center justify-center">
-              <button
-                onClick={() => !isPast && onSelectDate(date)}
-                disabled={isPast}
-                className={cn(
-                  "w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-xs sm:text-sm transition-all font-medium",
-                  isPast && "text-[#D1D5DB] cursor-not-allowed rounded-full",
-                  !isPast && isSelected && "bg-[#1B2A41] text-white font-bold shadow-sm rounded-full",
-                  !isPast && !isSelected && inRange && "bg-[#EBF4FB] text-[#1B2A41]",
-                  !isPast && !isSelected && !inRange && "text-[#374151] hover:bg-gray-100 cursor-pointer rounded-full",
-                )}
-              >
-                {date.getDate()}
-              </button>
-            </div>
-          );
-        })}
+    return (
+      <div
+        key={date.toISOString()}
+        className="flex items-center justify-center"
+      >
+        <button
+          onClick={() => !isPast && onSelectDate(date)}
+          disabled={isPast}
+          className={cn(
+            "flex h-9 w-9 items-center justify-center  text-sm font-medium transition-colors duration-200",
+            isPast &&
+              "cursor-not-allowed text-[#D1D5DB]",
+            !isPast &&
+              isSelected &&
+              "bg-[#1B2A41] text-white shadow-md",
+            !isPast &&
+              !isSelected &&
+              inRange &&
+              "bg-[#EBF4FB] text-[#1B2A41]",
+            !isPast &&
+              !isSelected &&
+              !inRange &&
+              "cursor-pointer text-[#374151] hover:bg-[#F3F4F6]"
+          )}
+        >
+          {date.getDate()}
+        </button>
       </div>
+    );
+  })}
+</div>
     </div>
   );
 }
@@ -216,6 +234,7 @@ function PayDetailsPageContent() {
   const [property, setProperty] = useState<Property | null>(null);
   const [loadingProperty, setLoadingProperty] = useState(true);
   const [propertyError, setPropertyError] = useState<string | null>(null);
+  const [blockedDates, setBlockedDates] = useState<{ date: string; reason: string; booking_id: string }[]>([]);
 
   useEffect(() => {
     async function loadProperty() {
@@ -244,6 +263,22 @@ function PayDetailsPageContent() {
     loadProperty();
   }, [propertyId]);
 
+  // Drives the per-selected-date availability alert next to the calendar
+  // (below) instead of a generic "available today" banner.
+  useEffect(() => {
+    async function loadAvailability() {
+      if (!propertyId) return;
+      try {
+        const res = await getPropertyAvailability(propertyId);
+        setBlockedDates(res.data?.blocked_dates ?? []);
+      } catch (err) {
+        console.error("Failed to load property availability:", err);
+      }
+    }
+
+    loadAvailability();
+  }, [propertyId]);
+
   const {
     checkIn,
     checkOut,
@@ -263,25 +298,21 @@ function PayDetailsPageContent() {
     handleBook,
   } = useBooking({
     propertyId: property?.id ?? propertyId,
-    pricePerNight: property?.pricePerNight ?? 0,
-    serviceFee: property?.serviceFee ?? 0,
   });
 
+  // Bookings require owner approval before anything is charged — a booking
+  // request no longer means "done," so this goes to My Bookings (where the
+  // new request shows up with a PENDING badge) instead of the payment
+  // Success page. Success is now reached only from a successful Pay Now
+  // (see PayNowButton), once the booking has actually been paid for.
   useEffect(() => {
-    if (!bookingSuccess || !bookingResponse || !property) return;
+    if (!bookingSuccess || !bookingResponse) return;
     const params = new URLSearchParams({
-      propertyId: property.id,
-      checkIn: checkIn?.toISOString() ?? "",
-      checkOut: checkOut?.toISOString() ?? "",
-      adults: String(adults),
-      children: String(children),
-      infants: String(infants),
-      total: String(priceBreakdown?.total ?? 0),
+      requestSent: "1",
       ref: bookingResponse.bookingRef,
-      bookingId: bookingResponse.id,
     });
-    router.push(`${basePath}/success?${params.toString()}`);
-  }, [bookingSuccess, bookingResponse, router, basePath, property]);
+    router.push(`${basePath}/booking?${params.toString()}`);
+  }, [bookingSuccess, bookingResponse, router, basePath]);
 
   const [selectingCheckOut, setSelectingCheckOut] = useState(false);
 
@@ -307,8 +338,25 @@ function PayDetailsPageContent() {
   const totalAdultChildren = adults + children;
   const capacityExceeded = property ? totalAdultChildren > property.maxGuests : false;
 
+  // Single source of truth for "is this property available for the
+  // selected dates" — checked against the real blocked-date list once both
+  // dates are picked (a night is booked out if any date from check-in up to,
+  // but not including, check-out shows up in `blockedDates`).
+  const selectedRangeUnavailable =
+    checkIn && checkOut
+      ? blockedDates.some((blocked) => {
+          const checkInStr = toDateOnlyString(checkIn);
+          const checkOutStr = toDateOnlyString(checkOut);
+          return blocked.date >= checkInStr && blocked.date < checkOutStr;
+        })
+      : false;
+
+  // Gated on the same check as the alert below — the confirm button is
+  // disabled whenever it's unavailable, so a doomed booking attempt never
+  // reaches the backend and a second, possibly-conflicting error can never
+  // show up alongside the availability alert.
   function handleConfirm() {
-    if (!property) return;
+    if (!property || selectedRangeUnavailable) return;
     void handleBook(property.id);
   }
 
@@ -440,6 +488,7 @@ function PayDetailsPageContent() {
             onConfirm={handleConfirm}
             isSubmitting={isSubmitting}
             error={bookingError}
+            disableConfirm={selectedRangeUnavailable}
           />
 
         </div>

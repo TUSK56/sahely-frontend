@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 
 import Navbar from "@/src/components/shared/Navbar";
-import { MOCK_PAST_BOOKING_DETAILS } from "../data/pastBookingDetails";
+import { usePastOwnerBookingDetail } from "@/src/features/hooks/usePastOwnerBookingDetail";
 import { PastBookingDetailGallery } from "../components/PastBookingDetailGallery";
 import { PastBookingDetailHeader } from "../components/PastBookingDetailHeader";
 import { PastBookingDetailGuest } from "../components/PastBookingDetailGuest";
@@ -13,15 +13,30 @@ import { PastBookingDetailActions } from "../components/PastBookingDetailActions
 
 export default function PastBookingDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const booking = MOCK_PAST_BOOKING_DETAILS.find((b) => b.id === id);
+  const { booking, isLoading, error, refetch } = usePastOwnerBookingDetail(id);
 
-  if (!booking) {
+  if (isLoading || error || !booking) {
     return (
       <div className="min-h-screen flex bg-[#F5F0E8]">
         <main className="flex-1 flex flex-col min-w-0">
           <Navbar />
-          <div className="flex flex-1 items-center justify-center text-sm text-[#5E6470]">
-            Booking not found.
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-[#5E6470]">
+            {isLoading ? (
+              "Loading booking..."
+            ) : error ? (
+              <>
+                {error}
+                <button
+                  type="button"
+                  onClick={refetch}
+                  className="text-xs font-semibold text-[#C9A04A] border-b border-[#C9A04A] cursor-pointer"
+                >
+                  Try Again
+                </button>
+              </>
+            ) : (
+              "Booking not found."
+            )}
           </div>
         </main>
       </div>

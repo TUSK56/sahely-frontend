@@ -153,3 +153,38 @@ export async function submitPropertyForReview(id: string): Promise<OwnerProperty
 export async function deleteProperty(propertyId: string): Promise<void> {
   await apiFetch(`/properties/${propertyId}`, { method: "DELETE" });
 }
+
+// Only these fields are relied on by the calendar mapping; every other field
+// the backend returns (amounts, payment metadata, etc.) is irrelevant here
+// and left untyped rather than duplicated from the booking types module.
+export interface OwnerCalendarBooking {
+  id: string;
+  propertyId: string;
+  checkIn: string;
+  checkOut: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+interface GetOwnerCalendarResponse {
+  success?: boolean;
+  data: {
+    month: string;
+    bookings: OwnerCalendarBooking[];
+  };
+}
+
+/**
+ * Confirmed live: `GET /properties/mine/calendar` returns bookings across
+ * the owner's ENTIRE portfolio and across unrelated months/years, ignoring
+ * the `month` query param server-side (the same non-filtering behavior
+ * already seen on the owner bookings `type=` param) — callers must filter
+ * the returned list to the property and month they actually care about.
+ */
+export async function getOwnerCalendar(month: string): Promise<OwnerCalendarBooking[]> {
+  const res = await apiFetch<GetOwnerCalendarResponse>(
+    `/properties/mine/calendar?month=${encodeURIComponent(month)}`,
+    { method: "GET" }
+  );
+  return res.data?.bookings ?? [];
+}

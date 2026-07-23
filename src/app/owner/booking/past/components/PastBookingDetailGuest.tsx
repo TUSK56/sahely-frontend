@@ -4,7 +4,7 @@ import { IoMdStar } from "react-icons/io";
 interface PastBookingDetailGuestProps {
   name: string;
   statusNote: string;
-  staysCount: number;
+  staysCount?: number;
 }
 
 function getInitials(name: string) {
@@ -33,7 +33,8 @@ export function PastBookingDetailGuest({
             <p className="text-sm font-semibold text-[#111827]">{name}</p>
             <span className="flex items-center gap-1 text-xs text-[#9CA3AF]">
               <IoMdStar size={12} className="text-[#C5A572]" />
-              {statusNote} · {staysCount} stays
+              {statusNote}
+              {staysCount !== undefined ? ` · ${staysCount} stays` : ""}
             </span>
           </div>
         </div>

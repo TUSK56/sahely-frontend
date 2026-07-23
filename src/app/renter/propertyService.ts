@@ -1,4 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
+import { filterValidImageUrls } from "@/src/lib/utils";
 import type { Property, PropertyLocation } from "@/src/types/property";
 
 export interface PropertyListResponse {
@@ -27,12 +28,18 @@ export interface PropertyDetailResponse {
   data: Property;
 }
 
+// The real response has no top-level "available" boolean — confirmed live
+// against `GET /properties/:id/availability` — it returns the blocked date
+// range instead: { property_id, from, to, blocked_dates: [{ date, reason,
+// booking_id }] }. Callers must derive availability from `blocked_dates`.
 export interface PropertyAvailabilityResponse {
   status?: string;
   success?: boolean;
   data: {
-    available: boolean;
-    dates?: string[];
+    property_id: string;
+    from: string;
+    to: string;
+    blocked_dates: { date: string; reason: string; booking_id: string }[];
   };
 }
 
@@ -117,8 +124,19 @@ function normalizePropertyFromApi(raw: Property): Property {
       ? ratingFromAverage
       : 0;
 
-  const lat = typeof data.latitude === "number" ? data.latitude : undefined;
-  const lng = typeof data.longitude === "number" ? data.longitude : undefined;
+  // Backend sends latitude/longitude as either a number or a numeric string
+  // (e.g. "30.1441170") depending on endpoint/DB driver — parse both forms
+  // and reject anything non-numeric instead of silently dropping location.
+  const parseCoord = (value: unknown): number | undefined => {
+    if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+    if (typeof value === "string") {
+      const parsed = parseFloat(value);
+      return Number.isFinite(parsed) ? parsed : undefined;
+    }
+    return undefined;
+  };
+  const lat = parseCoord(data.latitude);
+  const lng = parseCoord(data.longitude);
   const city = (data.city as string | null) ?? raw.location?.city;
   const country = (data.country as string | null) ?? raw.location?.country ?? "Egypt";
   const location: PropertyLocation | undefined =
@@ -144,6 +162,15 @@ function normalizePropertyFromApi(raw: Property): Property {
     reviewCount: raw.reviewCount ?? (data.totalReviews as number) ?? 0,
     bedrooms: raw.bedrooms ?? (typeof data.bedrooms === "number" ? data.bedrooms : undefined),
     bathrooms: raw.bathrooms ?? (typeof data.bathrooms === "number" ? data.bathrooms : undefined),
+    // `images` is typed as a required string[], but a property with zero
+    // uploads has been observed returning `images: null` rather than `[]`,
+    // and arrays that do exist have contained null/empty-string entries for
+    // a deleted photo — trusting the type here (as every other field on
+    // `raw` implicitly does) leaves invalid entries for every gallery
+    // consumer to crash on (index-out-of-bounds, or next/image's "missing
+    // src" invariant). Filtering once here is the single choke point every
+    // property/booking image consumer goes through via getPropertyById.
+    images: filterValidImageUrls(Array.isArray(raw.images) ? raw.images : []),
     location,
   };
 }
