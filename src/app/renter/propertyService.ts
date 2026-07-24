@@ -1,5 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
-import { filterValidImageUrls } from "@/src/lib/utils";
+import { getPropertyImages } from "@/src/lib/utils";
 import type { Property, PropertyLocation } from "@/src/types/property";
 
 export interface PropertyListResponse {
@@ -163,14 +163,16 @@ function normalizePropertyFromApi(raw: Property): Property {
     bedrooms: raw.bedrooms ?? (typeof data.bedrooms === "number" ? data.bedrooms : undefined),
     bathrooms: raw.bathrooms ?? (typeof data.bathrooms === "number" ? data.bathrooms : undefined),
     // `images` is typed as a required string[], but a property with zero
-    // uploads has been observed returning `images: null` rather than `[]`,
-    // and arrays that do exist have contained null/empty-string entries for
-    // a deleted photo — trusting the type here (as every other field on
-    // `raw` implicitly does) leaves invalid entries for every gallery
-    // consumer to crash on (index-out-of-bounds, or next/image's "missing
-    // src" invariant). Filtering once here is the single choke point every
-    // property/booking image consumer goes through via getPropertyById.
-    images: filterValidImageUrls(Array.isArray(raw.images) ? raw.images : []),
+    // gallery uploads has been observed returning `images: null` rather than
+    // `[]`, arrays that do exist have contained null/empty-string entries
+    // for a deleted photo, and the real photo sometimes only exists under
+    // `coverImageUrl` with `images` empty/missing entirely (the Home page's
+    // card mapper already checked `coverImageUrl` — this normalizer never
+    // did, which is exactly why the same property's image showed on Home
+    // but not on Property Details). getPropertyImages() folds every field
+    // name a real property has used for its photo(s) into this one array,
+    // so `images[0]` is reliably "the right hero image" for every caller.
+    images: getPropertyImages(data),
     location,
   };
 }

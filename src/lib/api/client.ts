@@ -19,14 +19,23 @@ export function getAuthToken(): string | null {
   return localStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
+// Every login/logout/forced-logout in the app funnels through these two
+// functions — dispatching here (rather than at each call site) is the one
+// place every identity change is guaranteed to be observed, so any
+// module-level cache keyed to "whoever is currently authenticated" (e.g.
+// the wishlist membership cache) can reset itself reliably.
+const AUTH_CHANGED_EVENT = "sahely:auth-changed";
+
 export function setAuthToken(token: string): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
 }
 
 export function clearAuthToken(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
 }
 
 export function getRefreshToken(): string | null {

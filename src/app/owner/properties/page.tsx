@@ -16,7 +16,7 @@ import {
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
-import { formatCurrency } from "@/src/lib/utils";
+import { formatCurrency, getPropertyImages } from "@/src/lib/utils";
 
 type PropertyStatus = "active" | "paused" | "draft" | "pending_review";
 
@@ -48,7 +48,7 @@ function mapToListing(p: OwnerProperty): OwnerListing {
     size: p.areaSqm ?? 0,
     floors: p.floorNumber ?? undefined,
     status: p.status as PropertyStatus,
-    image: p.coverImageUrl ?? "",
+    image: getPropertyImages(p)[0] ?? "",
     rating: p.totalReviews > 0 ? Number(p.averageRating) : undefined,
     note:
       p.status === "pending_review"

@@ -24,56 +24,10 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
-import { getOrCreateDefaultWishlistId } from "@/src/lib/api/wishlistMembership";
+import { getOrCreateDefaultWishlistId, setPropertyMembership } from "@/src/lib/api/wishlistMembership";
 import { getWishlistById, removePropertyFromWishlist } from "@/src/lib/api/wishlists";
-
-interface WishlistItem {
-  id: string;
-  title: string;
-  location: string;
-  price: number;
-  rating: number;
-  beds: number;
-  baths?: number;
-  pool?: boolean;
-  image: string | null;
-  badge?: string;
-  availability?: string;
-  availabilityStatus?: "normal" | "limited" | "anytime";
-  comment?: string;
-  category: string;
-}
-
-function mapApiPropertyToWishlistItem(p: any): WishlistItem {
-  const nightlyRate = parseFloat(p.nightlyRate ?? p.nightly_rate ?? "0") || 0;
-  const price = nightlyRate > 0 ? nightlyRate : (p.pricePerNight ?? p.price_per_night ?? 0);
-  const beds = p.bedrooms ?? p.beds ?? 2;
-  const baths = p.bathrooms ?? p.baths ?? 1;
-  const city = p.city ?? p.location?.city ?? "";
-  const governorate = p.governorate ?? p.location?.address ?? "";
-  const locationStr = [city, governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
-  const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 4.8;
-  const type = (p.propertyType ?? p.property_type ?? p.type ?? "chalet").toLowerCase();
-  const image = p.coverImageUrl
-    ?? (p.images && p.images.length > 0 ? p.images[0] : null);
-
-  return {
-    id: p.id,
-    title: p.title ?? "Luxury Stay",
-    location: locationStr,
-    price,
-    rating,
-    beds,
-    baths,
-    pool: false,
-    image,
-    badge: type.charAt(0).toUpperCase() + type.slice(1),
-    availability: "Available Anytime",
-    availabilityStatus: "anytime",
-    comment: p.description ? `${String(p.description).slice(0, 60)}…` : undefined,
-    category: "Summer '24 Retreats",
-  };
-}
+import type { WishlistItem } from "@/src/lib/wishlistStore";
+import { mapWishlistDetailPropertyToItem } from "@/src/lib/mapApiPropertyToWishlistItem";
 import CompareCollection from "./CompareCollection";
 import OwnerSidebar from "@/src/components/layout/OwnerSidebar/ownersidebar";
 
@@ -209,7 +163,7 @@ const [loadError, setLoadError] = useState<string | null>(null);
         const detail = await getWishlistById(id);
         if (cancelled) return;
         const rawProperties = (detail.properties ?? []) as any[];
-        setItems(rawProperties.map(mapApiPropertyToWishlistItem));
+        setItems(rawProperties.map((p: any) => mapWishlistDetailPropertyToItem(p, "Summer '24 Retreats")));
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof Error ? err.message : "Failed to load wishlist.");
@@ -233,6 +187,7 @@ const handleRemove = async (id: string | number) => {
     try {
       await removePropertyFromWishlist(wishlistId, String(id));
       setItems((prev) => prev.filter((item) => item.id !== id));
+      setPropertyMembership(wishlistId, id, false);
       window.dispatchEvent(new Event("wishlist-membership-updated"));
     } catch {
       

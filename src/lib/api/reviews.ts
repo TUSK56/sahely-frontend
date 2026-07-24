@@ -1,4 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
+import { getPropertyImages } from "@/src/lib/utils";
 import type { Review } from "@/src/types/reviews";
 
 // شكل الـ raw response من الباك اند - عدّل الفيلدز دي لما تشوف الـ response
@@ -76,7 +77,7 @@ function normalizeReview(raw: RawReview): Review {
       ? {
           id: raw.property.id,
           title: raw.property.title ?? raw.property.name,
-          coverImage: raw.property.cover_image ?? raw.property.images?.[0],
+          coverImage: raw.property.cover_image ?? getPropertyImages(raw.property)[0],
         }
       : undefined,
     ownerResponse: raw.owner_response,

@@ -16,6 +16,7 @@ import {
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { useOwnerCalendar } from "@/src/features/hooks/useOwnerCalendar";
 import { getPhotographyStatus, requestProfessionalPhotography, type PhotographyStatus, type OwnerCalendarBooking } from "@/src/services/ownerPropertyService";
+import { getPropertyImages } from "@/src/lib/utils";
 
 type CalendarDayState = "ongoing" | "upcoming" | "blocked";
 
@@ -123,6 +124,7 @@ export default function OwnerPropertyDetailPage() {
   const { properties, isLoading, error } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
+  const heroImage = property ? getPropertyImages(property)[0] : undefined;
   const [photographyStatus, setPhotographyStatus] = useState<PhotographyStatus | null>(null);
   const [isPhotographyLoading, setIsPhotographyLoading] = useState(false);
   const [isPhotographySubmitting, setIsPhotographySubmitting] = useState(false);
@@ -248,9 +250,9 @@ export default function OwnerPropertyDetailPage() {
             <>
               {/* Hero */}
               <div className="relative w-full h-[320px] rounded-[24px] overflow-hidden mb-6 bg-[#EAEAEA]">
-                {property.coverImageUrl ? (
+                {heroImage ? (
                   <img
-                    src={property.coverImageUrl}
+                    src={heroImage}
                     alt={property.title}
                     className="w-full h-full object-cover"
                   />

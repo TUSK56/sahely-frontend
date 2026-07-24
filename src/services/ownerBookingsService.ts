@@ -1,5 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
-import { formatDate, filterValidImageUrls } from "@/src/lib/utils";
+import { formatDate, getPropertyImages } from "@/src/lib/utils";
 import { getMyProperties } from "@/src/services/ownerPropertyService";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
 import type {
@@ -45,8 +45,7 @@ function resolvePropertyLocation(property?: OwnerProperty): string {
 }
 
 function resolvePropertyImage(property?: OwnerProperty): string {
-  const [firstValid] = filterValidImageUrls([property?.coverImageUrl, ...(property?.images ?? [])]);
-  return firstValid ?? FALLBACK_PROPERTY_IMAGE;
+  return getPropertyImages(property)[0] ?? FALLBACK_PROPERTY_IMAGE;
 }
 
 function formatDateRange(checkIn: string, checkOut: string): string {
@@ -165,10 +164,8 @@ function capitalize(value: string): string {
 }
 
 function resolvePropertyImages(property?: OwnerProperty): string[] {
-  const fromImages = filterValidImageUrls(property?.images ?? []);
-  if (fromImages.length > 0) return fromImages;
-  const fromCover = filterValidImageUrls([property?.coverImageUrl]);
-  return fromCover.length > 0 ? fromCover : [FALLBACK_PROPERTY_IMAGE];
+  const images = getPropertyImages(property);
+  return images.length > 0 ? images : [FALLBACK_PROPERTY_IMAGE];
 }
 
 // Bedrooms/bathrooms/max guests/property type only exist on the owner's own

@@ -1,4 +1,4 @@
-import { formatCurrency, formatShortDate, formatSignedPercent } from "@/src/lib/utils";
+import { formatCurrency, formatShortDate, formatSignedPercent, getPropertyImages } from "@/src/lib/utils";
 import type {
   BestPerformingProperty,
   OccupancyAnalytics,
@@ -127,7 +127,7 @@ export function mapBestPerformingProperties(
       name: textOf(item.name ?? item.title ?? item.propertyName, "Property"),
       assetId: textOf(item.assetId ?? item.code ?? item.reference, `Asset #${id.slice(0, 8).toUpperCase()}`),
       location,
-      imageUrl: textOf(item.imageUrl ?? item.image ?? item.coverImageUrl, FALLBACK_PROPERTY_IMAGE),
+      imageUrl: textOf(getPropertyImages(item)[0], FALLBACK_PROPERTY_IMAGE),
       revenue: numberOf(item.revenueEgp ?? item.revenue),
       occupancyPercent: numberOf(item.occupancyRate ?? item.occupancyPercent),
       rating: numberOf(item.rating ?? item.averageRating),

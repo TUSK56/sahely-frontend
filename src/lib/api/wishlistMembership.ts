@@ -116,3 +116,25 @@ export async function getOrCreateDefaultWishlistId(): Promise<string> {
 
   return defaultWishlistIdPromise;
 }
+
+/**
+ * Full reset of every module-level cache this file keeps: `cache`/`inflight`
+ * (the wishlists+membership snapshot) and the memoized default-wishlist id.
+ * All three are scoped to "whoever is currently authenticated," but nothing
+ * was clearing them on an identity change — a wishlist id resolved for one
+ * account/session kept being reused for whichever account signed in next
+ * (this module is a plain JS singleton, not per-session state), and the
+ * backend correctly rejects it ("Wishlist not found") since it belongs to
+ * someone else or no longer exists. Reused as a manual escape hatch too:
+ * callers can invoke this directly to force a clean re-resolve after a
+ * confirmed-stale-id failure, without waiting for an auth change.
+ */
+export function resetWishlistMembership(): void {
+  cache = null;
+  inflight = null;
+  defaultWishlistIdPromise = null;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("sahely:auth-changed", resetWishlistMembership);
+}
