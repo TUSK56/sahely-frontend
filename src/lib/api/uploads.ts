@@ -8,12 +8,16 @@ export interface RequestUploadUrlPayload {
 }
 
 /** Upload an identity image and return the storage object key required by KYC. */
-export async function uploadIdentityVerificationImage(file: Blob): Promise<string> {
+export async function uploadIdentityVerificationImage(
+  file: Blob,
+  sessionToken: string
+): Promise<string> {
   const requestRes = await apiFetch<RequestUploadUrlResponse>("/files/upload/request-url", {
     method: "POST",
     auth: false,
+    headers: { Authorization: `Bearer ${sessionToken}` },
     body: JSON.stringify({
-      uploadType: "IDENTITY_VERIFICATION",
+uploadType: "VERIFICATION_IMAGE",
       contentType: file.type || "image/jpeg",
       fileSize: file.size,
     }),
@@ -30,10 +34,12 @@ export async function uploadIdentityVerificationImage(file: Blob): Promise<strin
   await apiFetch("/files/upload/confirm", {
     method: "POST",
     auth: false,
+    headers: { Authorization: `Bearer ${sessionToken}` },
     body: JSON.stringify({ uploadId, objectKey }),
   });
   return objectKey;
 }
+
 
 export interface RequestUploadUrlResponse {
   success: boolean;

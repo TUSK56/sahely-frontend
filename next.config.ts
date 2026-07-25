@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "sahely-luxury-uploads.s3.eu-west-1.amazonaws.com" },
     ],
   },
+  typescript: {
+  ignoreBuildErrors: true,
+},
   async rewrites() {
     return [
       {

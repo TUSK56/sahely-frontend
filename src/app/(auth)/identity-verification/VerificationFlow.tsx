@@ -33,10 +33,59 @@ function DesktopFlow() {
 function MobileFlow({ qrToken }: { qrToken: string }) {
   const [step, setStep] = useState<Step>("connecting"); const [message, setMessage] = useState("Connecting securely…"); const [sessionToken, setSessionToken] = useState(""); const [livenessId, setLivenessId] = useState(""); const [selfie, setSelfie] = useState<Blob>(); const [front, setFront] = useState<Blob>(); const [back, setBack] = useState<Blob>(); const [frontUpload, setFrontUpload] = useState<UploadState>("idle"); const [backUpload, setBackUpload] = useState<UploadState>("idle"); const [retryDocument, setRetryDocument] = useState<"front" | "back">("front"); const initiated = useRef(false);
   useEffect(() => { if (initiated.current) return; initiated.current = true; void (async () => { try { const scan = await scanVerificationQr(qrToken); const token = firstString(scan, ["verification_session_token", "session_token"]); if (!token) throw new Error("This QR code is invalid or has expired."); setSessionToken(token); const liveness = await startLiveness(token); const id = firstString(liveness, ["liveness_session_id", "session_id", "id"]); if (!id) throw new Error("Could not initialize the liveness check."); setLivenessId(id); setStep("selfie"); setMessage("Center your face in the frame and hold still."); } catch (error) { setStep("error"); setMessage(error instanceof Error ? error.message : "We couldn’t connect this phone to your session."); } })(); }, [qrToken]);
-  const confirmSelfie = async () => { if (!sessionToken || !livenessId || !selfie) return; setStep("livenessSubmitting"); setMessage("Confirming your liveness…"); try { await submitLiveness(sessionToken, livenessId); setStep("front"); setMessage("Take a clear photo of the front of your ID."); } catch (error) { setStep("error"); setMessage(error instanceof Error ? error.message : "Liveness submission failed."); } };
-  const uploadDocuments = async () => { if (!sessionToken || !front || !back) return; setStep("uploading"); setMessage("Uploading your ID photos securely…"); try { setFrontUpload("uploading"); const frontKey = await uploadIdentityVerificationImage(front); setFrontUpload("uploaded"); setBackUpload("uploading"); const backKey = await uploadIdentityVerificationImage(back); setBackUpload("uploaded"); setStep("verifying"); setMessage("Verifying your documents…"); await submitVerificationDocuments(sessionToken, frontKey, backKey); setStep("success"); setMessage("Verification submitted!"); } catch (error) { setFrontUpload((value) => value === "uploading" ? "error" : value); setBackUpload((value) => value === "uploading" ? "error" : value); setStep("error"); setMessage(error instanceof Error ? error.message : "Upload failed. Your photos are still saved — please try again."); } };
-  const retry = () => { if (!sessionToken) return window.location.reload(); if (front && back) return void uploadDocuments(); if (selfie && !front) return setStep("selfiePreview"); setStep(retryDocument); setMessage(retryDocument === "front" ? "Take a clear photo of the front of your ID." : "Now take a photo of the back of your ID."); };
-  if (step === "connecting") return <MobileShell point="selfie" title="Connecting securely" subtitle="We’re preparing your private verification session."><Loading message={message} /></MobileShell>;
+ const confirmSelfie = async () => {
+  if (!sessionToken || !livenessId || !selfie) return;
+  setStep("livenessSubmitting");
+  setMessage("Confirming your liveness…");
+  try {
+    const result = await submitLiveness(sessionToken, livenessId);
+    const isLive = (result as { live?: boolean })?.live;
+    if (isLive === false) {
+      setStep("selfie");
+      setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
+      return;
+    }
+    setStep("front");
+    setMessage("Take a clear photo of the front of your ID.");
+  } catch (error) {
+    setStep("error");
+    setMessage(error instanceof Error ? error.message : "Liveness submission failed.");
+  }
+};
+const uploadDocuments = async () => {
+    if (!sessionToken || !front || !back) return;
+    setStep("uploading");
+    setMessage("Uploading your ID photos securely…");
+    try {
+      setFrontUpload("uploading");
+      const frontKey = await uploadIdentityVerificationImage(front, sessionToken);
+      setFrontUpload("uploaded");
+      setBackUpload("uploading");
+      const backKey = await uploadIdentityVerificationImage(back, sessionToken);
+      setBackUpload("uploaded");
+      setStep("verifying");
+      setMessage("Verifying your documents…");
+      await submitVerificationDocuments(sessionToken, frontKey, backKey);
+      setStep("success");
+      setMessage("Verification submitted!");
+    } catch (error) {
+      setFrontUpload((value) => (value === "uploading" ? "error" : value));
+      setBackUpload((value) => (value === "uploading" ? "error" : value));
+      setStep("error");
+      setMessage(error instanceof Error ? error.message : "Upload failed. Your photos are still saved — please try again.");
+    }
+  };
+
+  const retry = () => {
+    if (!sessionToken) return window.location.reload();
+    if (front && back) return void uploadDocuments();
+    if (selfie && !front) return setStep("selfiePreview");
+    setStep(retryDocument);
+    setMessage(retryDocument === "front" ? "Take a clear photo of the front of your ID." : "Now take a photo of the back of your ID.");
+  };
+
+ 
+    if (step === "connecting") return <MobileShell point="selfie" title="Connecting securely" subtitle="We’re preparing your private verification session."><Loading message={message} /></MobileShell>;
   if (step === "error") return <MobileShell point={retryDocument} title="We need your attention" subtitle="Your verification session is still secure."><ErrorState message={message} onRetry={retry} /></MobileShell>;
   if (["livenessSubmitting", "uploading", "verifying"].includes(step)) return <MobileShell point={step === "livenessSubmitting" ? "selfie" : "submitting"} title={step === "verifying" ? "Verifying your documents" : "Keeping things secure"} subtitle={step === "verifying" ? "This usually takes a few seconds." : "Please keep this page open."}><Loading message={message} uploads={step === "uploading" ? [frontUpload, backUpload] : undefined} /></MobileShell>;
   if (step === "success") return <MobileShell point="done" title="Verification submitted!" subtitle="Your desktop will update automatically."><div className="py-12 text-center"><CheckCircle2 className="mx-auto h-16 w-16" style={{ color: colors.success }} /><p className="mt-6 text-sm" style={{ color: colors.text.secondary }}>You can close this page.</p></div></MobileShell>;
