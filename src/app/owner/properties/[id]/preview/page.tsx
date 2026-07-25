@@ -13,6 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
+import { getPropertyImages } from "@/src/lib/utils";
 
 export default function ListingStatusPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function ListingStatusPage() {
   const { properties, isLoading, error } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
+  const heroImage = property ? getPropertyImages(property)[0] : undefined;
   const [listed, setListed] = useState(true);
 
   const location = property
@@ -83,9 +85,9 @@ export default function ListingStatusPage() {
               {/* Listing preview card */}
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-5">
                 <div className="relative w-full h-[280px] bg-[#EAEAEA]">
-                  {property.coverImageUrl ? (
+                  {heroImage ? (
                     <img
-                      src={property.coverImageUrl}
+                      src={heroImage}
                       alt={property.title}
                       className="w-full h-full object-cover"
                     />

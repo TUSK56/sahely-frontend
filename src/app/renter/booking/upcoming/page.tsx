@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Navbar from "@/src/components/shared/Navbar";
 import {
   MapPin,
@@ -26,11 +27,26 @@ import {
 } from "@/src/app/renter/booking/bookingService";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { classifyBookings } from "@/src/features/bookings/classifyBookings";
+import {
+  classifyBookings,
+  CONFIRMED_BOOKING_STATUS,
+  resolveBookingStatusBadge,
+  BOOKING_STATUS_BADGE_STYLES,
+} from "@/src/features/bookings/classifyBookings";
+import { onBookingsChanged } from "@/src/lib/bookingsSync";
 import { ApiError } from "@/src/lib/api/client";
 import { Award, Sparkles, CheckCircle2 } from "lucide-react";
-import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+const LocationMap = dynamic(() => import("@/src/services/LocationMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full bg-[#1B2A41]/5 flex items-center justify-center text-xs text-[#9AA1AC]">
+      Loading map...
+    </div>
+  ),
+});
+ 
 type FilterTab = { label: string; href: string };
 
 const INCLUDED_ICONS: Record<string, React.ReactNode> = {
@@ -107,7 +123,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
   const subtotal = pricePerNight * nights;
   const cleaningPlusVat = booking.totalPrice - subtotal;
   
-  const image = booking.propertyImage || property?.images[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
+  const image = booking.propertyImage || property?.images?.[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
   const extraImages = property?.images || [
     "https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=600&q=80",
     "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80"
@@ -159,6 +175,20 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
     }
   };
 
+   const statusBadge = resolveBookingStatusBadge(booking.status, booking.paymentStatus);
+  const statusBadgeStyle = BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-gray-100 text-[#5E6470]";
+ const location = property?.location
+    ? `${property.location.city}, ${property.location.country}`
+    : booking.location || "North Coast, Egypt";
+  // Real coordinates only — getPropertyById() (propertyService.ts) already
+  // normalizes the backend's flat latitude/longitude fields into
+  // property.location.{lat,lng}; nothing here invents a fallback position.
+  const mapCoords =
+    property?.location && Number.isFinite(property.location.lat) && Number.isFinite(property.location.lng)
+      ? { lat: property.location.lat, lng: property.location.lng }
+      : null;
+  const mapAddress = property?.location?.address || location;
+
   return (
     <div className="overflow-hidden bg-white border border-[#EDEBE6] rounded-2xl shadow-sm mb-6">
       {/* Image gallery */}
@@ -208,6 +238,30 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
               <span>{booking.numberOfGuests} Guests</span>
             </div>
           </div>
+        </div>
+
+        <div className="border-t border-[#EDEBE6]" />
+
+        {/* Property location — read-only map, same as Payment Request/Property Details */}
+        <div className="relative h-44 bg-[#EAEAEA] overflow-hidden rounded-xl">
+          {mapCoords ? (
+            <>
+              <LocationMap value={mapCoords} readOnly className="h-44" />
+              <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/70 to-transparent px-3 pt-6 pb-2.5">
+                <p className="text-xs font-semibold text-white flex items-center gap-1 truncate">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  {mapAddress}
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+              <MapPin className="w-8 h-8" />
+            </div>
+          )}
+          <span className={`absolute right-3 top-3 z-20 rounded-full px-3 py-1 text-[10px] font-bold tracking-wide shadow-sm ${statusBadgeStyle}`}>
+            {statusBadge}
+          </span>
         </div>
 
         <div className="border-t border-[#EDEBE6]" />
@@ -302,7 +356,7 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
         <div className="border-t border-[#EDEBE6]" />
 
         {/* MAWSEM Token Section */}
-        {booking.status === "confirmed" && (
+        {booking.status === CONFIRMED_BOOKING_STATUS && (
           <>
             <div className="bg-[#1B2A41] text-white rounded-xl border border-white/10 p-5 flex flex-col gap-4 shadow-md overflow-hidden relative">
               <div className="absolute -right-8 -bottom-8 w-24 h-24 rounded-full bg-[#C5A572]/10 blur-xl pointer-events-none" />
@@ -369,20 +423,20 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
         )}
 
         {/* Action Row */}
-        {booking.status === "confirmed" && (
+        {booking.status === CONFIRMED_BOOKING_STATUS && (
           <div className="flex gap-3">
             <button
               onClick={() => setShowCancelModal(true)}
-              className="flex-1 py-2.5 rounded-full border border-[#A64A4A] text-[#A64A4A] text-sm font-semibold bg-white cursor-pointer hover:bg-red-50 transition-colors"
+              className="flex-1 py-2.5 rounded-xl border border-[#A64A4A] text-[#A64A4A] text-sm font-semibold bg-white cursor-pointer hover:bg-red-50 transition-colors"
             >
               Cancel Booking
             </button>
-            <button
+            {/* <button
               onClick={() => setShowDisputeModal(true)}
               className="flex-1 py-2.5 rounded-full border border-[#EDE8E0] text-[#1B2A41] text-sm font-semibold bg-[#EDE4D3] cursor-pointer hover:bg-[#E2D6C0] transition-colors"
             >
               Dispute Stay
-            </button>
+            </button> */}
           </div>
         )}
       </div>
@@ -518,6 +572,9 @@ export default function UpcomingBookingsPage() {
 
   useEffect(() => {
     fetchBookings();
+    // Owner approve/reject actions dispatch this so an already-mounted
+    // booking view picks up the change without a manual refresh.
+    return onBookingsChanged(fetchBookings);
   }, []);
 
   return (

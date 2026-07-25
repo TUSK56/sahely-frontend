@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { MoreVertical, SlidersHorizontal, Star } from "lucide-react";
+import { ImageOff, MoreVertical, SlidersHorizontal, Star } from "lucide-react";
 import { formatCurrency } from "@/src/lib/utils";
 import type { PropertyPerformanceRow } from "../data/types";
 import { IoFilter } from "react-icons/io5";
@@ -76,8 +76,14 @@ export function PropertyPerformanceTable({ rows }: PropertyPerformanceTableProps
             style={{ gridTemplateColumns: GRID_COLUMNS }}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0">
-                <Image src={row.imageUrl} alt={row.name} fill className="object-cover" />
+              <div className="relative w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-gray-100">
+                {row.imageUrl ? (
+                  <Image src={row.imageUrl} alt={row.name} fill className="object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-gray-400">
+                    <ImageOff className="w-4 h-4" />
+                  </div>
+                )}
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-medium text-[#0F1E2D] truncate">{row.name}</p>

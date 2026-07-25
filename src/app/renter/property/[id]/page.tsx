@@ -13,12 +13,11 @@ import { PropertyGallery } from "../components/PropertyGallery";
 import { PropertyHighlights } from "../components/PropertyHighlights";
 import {
   getPropertyById,
-  getPropertyAvailability,
   requestEmergencyLockAccess,
   submitPropertyForReview
 } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { Loader2, AlertCircle, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { Loader2, AlertCircle } from "lucide-react";
 
 export default function PropertyPage() {
   const { id } = useParams<{ id: string }>();
@@ -27,7 +26,6 @@ export default function PropertyPage() {
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [available, setAvailable] = useState<boolean | null>(null);
 
   // States for actions
   const [actionLoading, setActionLoading] = useState(false);
@@ -46,17 +44,6 @@ export default function PropertyPage() {
         } else {
           throw new Error("No data returned");
         }
-
-        // Load availability status asynchronously
-        try {
-          const availRes = await getPropertyAvailability(id);
-          if (availRes.data) {
-            setAvailable(availRes.data.available);
-          }
-        } catch (availErr) {
-          console.error("Failed to load availability", availErr);
-        }
-
       } catch (err) {
         console.error("Failed to load property details:", err);
         setError("Failed to fetch property details. Please try again.");
@@ -140,24 +127,20 @@ export default function PropertyPage() {
 
       <div className="px-3 sm:px-5 lg:px-6 py-5 space-y-6">
         <PropertyHeader property={property} />
-        
-        {available !== null && (
-          <div className={`p-4 rounded-xl border flex items-center gap-3 ${available ? "bg-green-50 border-green-200 text-green-800" : "bg-red-50 border-red-200 text-red-800"}`}>
-            {available ? (
-              <CheckCircle2 className="h-5 w-5 text-green-600" />
-            ) : (
-              <ShieldAlert className="h-5 w-5 text-red-600" />
-            )}
-            <span className="text-xs font-semibold">
-              Availability: {available ? "This property is available for booking" : "This property is currently unavailable"}
-            </span>
-          </div>
-        )}
 
         <PropertyDescription description={property.description ?? ""} />
         <PropertyHighlights highlights={property.highlights ?? []} />
         <HouseRules rules={property.houseRules ?? []} />
-        {property.location && <PropertyMap location={property.location} />}
+        {property.location && Number.isFinite(property.location.lat) && Number.isFinite(property.location.lng) ? (
+          <PropertyMap location={property.location} />
+        ) : (
+          <div className="space-y-3">
+            <h2 className="text-base font-semibold text-gray-900">Location</h2>
+            <div className="flex h-[200px] items-center justify-center rounded-xl border border-gray-200 bg-gray-50 text-sm text-[#5E6470]">
+              Location unavailable for this property.
+            </div>
+          </div>
+        )}
         <ReviewsList
           reviews={property.reviews ?? []}
           totalReviews={property.reviewCount ?? 0}

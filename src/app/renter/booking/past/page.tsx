@@ -12,6 +12,7 @@ import {
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
 import { classifyBookings } from "@/src/features/bookings/classifyBookings";
+import { onBookingsChanged } from "@/src/lib/bookingsSync";
 
 const CHECK_IN_TIME = "2:00 PM";
 const CHECK_OUT_TIME = "11:00 AM";
@@ -72,6 +73,10 @@ function PastBookingsContent() {
     }
 
     loadPastStays();
+    // Owner approve/reject actions dispatch this so an already-mounted
+    // booking view picks up the change without a manual refresh.
+    const unsubscribe = onBookingsChanged(loadPastStays);
+    return unsubscribe;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

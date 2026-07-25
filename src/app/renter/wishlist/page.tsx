@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 import type { WishlistItem } from "@/src/lib/wishlistStore";
+import { mapWishlistDetailPropertyToItem } from "@/src/lib/mapApiPropertyToWishlistItem";
 import CompareCollection from "./CompareCollection";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import {
@@ -35,8 +36,8 @@ import {
   compareWishlistProperties,
   WishlistSummary,
 } from "@/src/lib/api/wishlists";
+import { setPropertyMembership } from "@/src/lib/api/wishlistMembership";
 import { ApiError } from "@/src/lib/api/client";
-import { piastresToEgp } from "@/src/lib/utils";
 import { Loader2, Plus, AlertCircle, RefreshCw } from "lucide-react";
 
 const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
@@ -66,45 +67,6 @@ const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572"
   </svg>
 );
 
-// Maps the real backend property shape to WishlistItem.
-// nightlyRate is a string like "3500.00" -- that's the real per-night price.
-// There's no location/images/amenities field from this endpoint, so we
-// build location from city+governorate and fall back to a placeholder image.
-function mapBackendPropertyToWishlistItem(p: any, wishlistName: string): WishlistItem {
-  const price = p.nightlyRate
-    ? parseFloat(p.nightlyRate)
-    : p.basePricePerNight
-    ? piastresToEgp(p.basePricePerNight)
-    : 0;
-
-  const rating = p.averageRating ? parseFloat(p.averageRating) : 0;
-
-  const locationParts = [p.city, p.governorate].filter(Boolean);
-  const location =
-    locationParts.length > 0
-      ? locationParts.join(", ")
-      : p.country || "North Coast, Egypt";
-
-  return {
-    id: p.id,
-    title: p.title || "Luxury Stay",
-    location,
-    price,
-    rating,
-    image:
-      p.images?.[0] ||
-      p.coverImage ||
-      "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
-    beds: p.bedrooms ?? 3,
-    baths: p.bathrooms ?? 2,
-    pool: p.pool ?? true,
-    badge: p.isFeatured ? "FEATURED" : undefined,
-    availability: undefined,
-    availabilityStatus: "normal",
-    comment: undefined,
-    category: wishlistName,
-  };
-}
 
 function getShortLabel(title?: string): string {
   if (!title) return "";
@@ -215,7 +177,7 @@ export default function WishlistPage() {
       );
       if (response.success && response.data?.properties) {
         const mapped = response.data.properties.map((p: any) =>
-          mapBackendPropertyToWishlistItem(p, activeWishlistName)
+          mapWishlistDetailPropertyToItem(p, activeWishlistName)
         );
         setComparedProperties(mapped);
       } else {
@@ -330,7 +292,7 @@ export default function WishlistPage() {
     try {
       const detail = await getWishlistById(activeWishlistId);
       const mapped = (detail.properties || []).map((p: any) =>
-        mapBackendPropertyToWishlistItem(p, detail.name)
+        mapWishlistDetailPropertyToItem(p, detail.name)
       );
       setWishlistProperties(mapped);
     } catch (err) {
@@ -349,6 +311,21 @@ export default function WishlistPage() {
       fetchActiveWishlistProperties();
       setSelectedIds(new Set());
     }
+  }, [activeWishlistId]);
+
+  // This page previously never told the shared membership cache (the same
+  // one every heart-icon toggle button reads from) about anything it did,
+  // and never listened for that cache changing either — removing a property
+  // here left its heart looking "still saved" everywhere else, and toggling
+  // a heart elsewhere never refreshed this list without a manual reload.
+  useEffect(() => {
+    const handleMembershipChanged = () => {
+      fetchWishlists(false);
+      if (activeWishlistId) fetchActiveWishlistProperties();
+    };
+    window.addEventListener("wishlist-membership-updated", handleMembershipChanged);
+    return () => window.removeEventListener("wishlist-membership-updated", handleMembershipChanged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWishlistId]);
 
   const handleCreateWishlist = async () => {
@@ -374,6 +351,11 @@ export default function WishlistPage() {
     setRemovingId(id);
     try {
       await removePropertyFromWishlist(activeWishlistId, String(id));
+      // Keep the shared membership cache (read by every heart-icon toggle
+      // button via useWishlistToggle) in sync with this removal, the same
+      // way useWishlistToggle/WishlistPickerPopup already do on their side.
+      setPropertyMembership(activeWishlistId, id, false);
+      window.dispatchEvent(new Event("wishlist-membership-updated"));
       await fetchActiveWishlistProperties();
       setToastMessage("Property removed from wishlist.");
       setTimeout(() => setToastMessage(null), 3000);

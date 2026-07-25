@@ -11,6 +11,7 @@ import {
   getMyBookings,
 } from "@/src/app/renter/booking/bookingService";
 import { classifyBookings } from "@/src/features/bookings/classifyBookings";
+import { onBookingsChanged } from "@/src/lib/bookingsSync";
 
 function bookingToStayDetails(booking: {
   propertyId: string;
@@ -19,6 +20,7 @@ function bookingToStayDetails(booking: {
   checkIn: string;
   checkOut: string;
   status: string;
+  paymentStatus?: string;
 }): StayDetails {
   return {
     propertyId: booking.propertyId,
@@ -27,6 +29,7 @@ function bookingToStayDetails(booking: {
     checkIn: booking.checkIn,
     checkOut: booking.checkOut,
     status: booking.status,
+    paymentStatus: booking.paymentStatus,
   };
 }
 
@@ -65,6 +68,9 @@ function ActiveBookingContent() {
     }
 
     loadActiveStay();
+    // Owner approve/reject actions dispatch this so an already-mounted
+    // booking view picks up the change without a manual refresh.
+    return onBookingsChanged(loadActiveStay);
   }, [bookingId]);
 
   if (loading) {

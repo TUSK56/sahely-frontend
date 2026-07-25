@@ -1,3 +1,16 @@
+// BOOKING_APPROVED notifications carry a booking reference — the only way
+// the UI can know which booking to open payment for. The backend has been
+// inconsistent about casing elsewhere (see bookingService.ts, reviews.ts),
+// so both bookingId and booking_id/property_id are read; useNotifications.ts
+// normalizes onto bookingId/propertyId before this reaches consumers.
+export interface NotificationMetadata {
+  bookingId?: string;
+  propertyId?: string;
+  booking_id?: string;
+  property_id?: string;
+  [key: string]: unknown;
+}
+
 export interface Notification {
   id: string;
   title: string;
@@ -5,6 +18,7 @@ export interface Notification {
   isRead: boolean;
   type?: string;
   createdAt: string;
+  metadata?: NotificationMetadata;
 }
 
 export interface NotificationPreferences {

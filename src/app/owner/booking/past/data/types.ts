@@ -18,7 +18,7 @@ export interface PastBookingDetail {
   guest: {
     name: string;
     statusNote: string;
-    staysCount: number;
+    staysCount?: number;
   };
   orderNo: string;
   checkIn: string;

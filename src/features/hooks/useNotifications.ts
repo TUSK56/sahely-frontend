@@ -12,6 +12,27 @@ import {
 } from "@/src/services/notificationsService";
 import type { Notification, NotificationPreferences } from "@/src/types/notifications";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
+import { notifyNotificationsChanged, onNotificationsChanged } from "@/src/lib/notificationsSync";
+
+// This backend is not consistent about list shapes across endpoints
+// (confirmed elsewhere in this app: some return a bare array, others
+// double-nest under `data.data`, others use a named key) — unwrap every
+// shape already seen instead of assuming one, since assuming wrong silently
+// produces an empty list rather than an error. Shared by both the full list
+// fetch and the unread-count-only fetch so they can't disagree.
+function extractNotificationsList(rawData: unknown): { list: Notification[]; total: number } {
+  if (Array.isArray(rawData)) {
+    return { list: rawData as Notification[], total: rawData.length };
+  }
+  if (rawData && typeof rawData === "object") {
+    const obj = rawData as Record<string, unknown>;
+    const candidate = obj.notifications ?? obj.data ?? obj.items ?? [];
+    const list = Array.isArray(candidate) ? (candidate as Notification[]) : [];
+    const total = typeof obj.total === "number" ? obj.total : list.length;
+    return { list, total };
+  }
+  return { list: [], total: 0 };
+}
 
 interface UseNotificationsReturn {
   notifications: Notification[];
@@ -72,18 +93,8 @@ export function useNotifications(poll = true): UseNotificationsReturn {
     setError(null);
     try {
       const res = await getNotifications(pageNum);
-      
-      let list: Notification[] = [];
-      let totalCount = 0;
-      
-      if (Array.isArray(res.data)) {
-        list = res.data;
-        totalCount = res.data.length;
-      } else if (res.data) {
-        list = res.data.notifications || [];
-        totalCount = res.data.total ?? list.length;
-      }
-      
+      const { list, total: totalCount } = extractNotificationsList(res.data);
+
       // Normalize any snake_case keys in notifications to camelCase just in case
       const normalizedList = list.map((notif: any) => ({
         id: notif.id || notif._id,
@@ -92,6 +103,18 @@ export function useNotifications(poll = true): UseNotificationsReturn {
         isRead: notif.isRead !== undefined ? notif.isRead : (notif.is_read ?? false),
         type: notif.type || "SYSTEM",
         createdAt: notif.createdAt || notif.created_at || new Date().toISOString(),
+        // metadata isn't exempt from this backend's snake_case habit (every
+        // other service in this app maps booking_id/property_id -> bookingId/
+        // propertyId — see bookingService.ts, reviews.ts, broker.ts) — without
+        // this, useOpenNotification's `metadata?.bookingId` read is always
+        // undefined against a real payload and the click handler silently no-ops.
+        metadata: notif.metadata
+          ? {
+              ...notif.metadata,
+              bookingId: notif.metadata.bookingId ?? notif.metadata.booking_id ?? undefined,
+              propertyId: notif.metadata.propertyId ?? notif.metadata.property_id ?? undefined,
+            }
+          : undefined,
       }));
 
       setNotifications(normalizedList);
@@ -109,12 +132,7 @@ export function useNotifications(poll = true): UseNotificationsReturn {
   const fetchUnreadCountOnly = useCallback(async () => {
     try {
       const res = await getNotifications(1, "false");
-      let count = 0;
-      if (Array.isArray(res.data)) {
-        count = res.data.length;
-      } else if (res.data) {
-        count = res.data.total ?? res.data.notifications?.length ?? 0;
-      }
+      const { total: count } = extractNotificationsList(res.data);
       setUnreadCount(count);
     } catch (err) {
       // Quiet fail for background polling
@@ -164,6 +182,7 @@ export function useNotifications(poll = true): UseNotificationsReturn {
       await markAllNotificationsAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
+      notifyNotificationsChanged();
       return true;
     } catch (err) {
       handleApiError(err, "Failed to mark notifications as read.");
@@ -179,6 +198,7 @@ export function useNotifications(poll = true): UseNotificationsReturn {
         prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      notifyNotificationsChanged();
       return true;
     } catch (err) {
       handleApiError(err, "Failed to mark notification as read.");
@@ -195,6 +215,7 @@ export function useNotifications(poll = true): UseNotificationsReturn {
       if (isUnread) {
         setUnreadCount((prev) => Math.max(0, prev - 1));
       }
+      notifyNotificationsChanged();
       return true;
     } catch (err) {
       handleApiError(err, "Failed to delete notification.");
@@ -207,6 +228,12 @@ export function useNotifications(poll = true): UseNotificationsReturn {
     fetchNotificationsList(1);
     fetchUnreadCountOnly();
   }, [reloadToken, fetchNotificationsList, fetchUnreadCountOnly]);
+
+  // Every other mounted useNotifications() instance (e.g. the Navbar bell
+  // while the notifications page is also open) refetches the unread count
+  // immediately when any instance marks something read/deleted, instead of
+  // waiting for its own next poll tick.
+  useEffect(() => onNotificationsChanged(fetchUnreadCountOnly), [fetchUnreadCountOnly]);
 
   // Polling for unread count
   useEffect(() => {

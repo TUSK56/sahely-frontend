@@ -18,54 +18,16 @@
 
   import { searchProperties } from "@/src/app/renter/propertyService";
   import type { WishlistItem } from "@/src/lib/wishlistStore";
+  import { mapApiPropertyToWishlistItem } from "@/src/lib/mapApiPropertyToWishlistItem";
   import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
   import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
   import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
   import { useCurrency } from "@/src/features/context/CurrencyContext";
 
-
-  // Maps the actual backend property shape to WishlistItem.
-  // The real API returns: nightlyRate (string EGP), bedrooms/bathrooms (number),
-  // city+governorate (strings at root), propertyType, averageRating (string).
-  function mapApiPropertyToWishlistItem(p: any): WishlistItem {
-    const nightlyRate = parseFloat(p.nightlyRate ?? p.nightly_rate ?? "0") || 0;
-    const price = nightlyRate > 0 ? nightlyRate : (p.pricePerNight ?? p.price_per_night ?? 0);
-
-    const beds = p.bedrooms ?? p.beds ?? 2;
-    const baths = p.bathrooms ?? p.baths ?? 1;
-
-    const city = p.city ?? p.location?.city ?? "";
-    const governorate = p.governorate ?? p.location?.address ?? "";
-    const locationStr = [city, governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
-
-    const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 4.8;
-    const type = (p.propertyType ?? p.property_type ?? p.type ?? "chalet").toLowerCase();
-
-    const image = p.coverImageUrl
-  ?? (p.images && p.images.length > 0 ? p.images[0] : null);
-
-    return {
-      id: p.id,
-      title: p.title ?? "Luxury Stay",
-      location: locationStr,
-      price,
-      rating,
-      beds,
-      baths,
-      pool: false,
-      image,
-      badge: type.charAt(0).toUpperCase() + type.slice(1),
-      availability: "Available Anytime",
-      availabilityStatus: "anytime",
-      comment: p.description ? `${String(p.description).slice(0, 60)}…` : undefined,
-      category: "Summer '24 Retreats",
-    };
-  }
-
   function PropertyCard({ property }: { property: WishlistItem }) {
     const router = useRouter();
     const { formatPrice } = useCurrency();
-    const { wishlisted, toggle } = useWishlistToggle(property.id);
+    const { wishlisted, toggling, error, toggle } = useWishlistToggle(property.id);
 
     const handleWishlistClick = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -100,7 +62,10 @@
           )}
           <button
             onClick={handleWishlistClick}
-            className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+            disabled={toggling}
+            aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+            title={error ?? undefined}
+            className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer disabled:opacity-60 disabled:cursor-wait"
           >
             <Heart
               className={`w-4 h-4 transition-colors ${wishlisted ? "fill-[#C5A572] text-[#C5A572]" : "text-gray-400"}`}

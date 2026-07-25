@@ -1,4 +1,6 @@
 import { apiFetch } from "@/src/lib/api/client";
+import { piastresToEgp } from "@/src/lib/utils";
+import type { BookingPriceBreakdown } from "@/src/types/booking";
 
 // Types matching the backend API conventions (snake_case)
 export interface BookingCalculatePayload {
@@ -36,6 +38,11 @@ export interface CreateBookingPayload {
 // snake_case DTO above, this shape is a direct dump of the Booking entity,
 // matching the same camelCase convention already confirmed on the Property
 // entity (`nightlyRate`, `propertyType`, etc.).
+// `status` is widened to `string` rather than the narrower assumed union
+// below — confirmed live (via the owner calendar endpoint, which returns raw
+// Booking entities) that real values are uppercase ("CONFIRMED", "CANCELLED",
+// "PENDING_OWNER_APPROVAL", ...), not the lowercase guesses the old union
+// listed, so comparisons must match that real casing exactly.
 export interface BookingItemResponse {
   id: string;
   bookingRef: string;
@@ -48,8 +55,19 @@ export interface BookingItemResponse {
   numberOfGuests: number;
   totalPrice: number;
   currency: string;
-  status: "pending" | "confirmed" | "cancelled" | "completed" | "disputed";
+  status: string;
+  // Confirmed live alongside `status` on the same Booking entity (e.g.
+  // "PENDING", "PAID", "EXPIRED") — the source of truth for whether a booking
+  // still needs to be paid, independent of its approval status.
+  paymentStatus: string;
   createdAt: string;
+  // Only populated when the raw entity carries the piastres-based breakdown
+  // fields (baseAmount/serviceFee/securityDepositPiastres/totalCharged) —
+  // confirmed live on GET /bookings/my's list items. Reuses the exact same
+  // shape POST /bookings/calculate produces so any consumer of a price
+  // breakdown (e.g. an Order-Summary-style display) works from either source
+  // without a second type.
+  priceBreakdown?: BookingPriceBreakdown;
 }
 
 export interface ListBookingsResponse {
@@ -95,10 +113,57 @@ function extractBookingsList(data: unknown): BookingItemResponse[] {
  */
 function normalizeBookingItem(raw: unknown): BookingItemResponse {
   const r = (raw ?? {}) as Record<string, unknown>;
+
+  // `GET /bookings/my`'s real list items (confirmed live) carry the total as
+  // `totalCharged` in piastres — a different field, and a different unit,
+  // from the `total_charged_egp` observed on `POST /bookings`'s create
+  // response. Both are checked; the EGP-named fields win when present.
+  const egpTotalCandidate = r.total_charged_egp ?? r.totalChargedEgp ?? r.total_charged;
   const totalPrice =
     typeof r.totalPrice === "number"
       ? r.totalPrice
-      : Number(r.total_charged_egp ?? r.totalChargedEgp ?? r.total_charged ?? r.totalPrice ?? 0);
+      : egpTotalCandidate !== undefined
+      ? Number(egpTotalCandidate)
+      : typeof r.totalCharged === "number"
+      ? piastresToEgp(r.totalCharged)
+      : 0;
+
+  // Only build a breakdown when the confirmed piastres fields are actually
+  // present — never fabricate one from a partial/missing set.
+  const hasPiastresBreakdown =
+    typeof r.baseAmount === "number" &&
+    typeof r.serviceFee === "number" &&
+    typeof r.totalCharged === "number";
+  let priceBreakdown: BookingPriceBreakdown | undefined;
+  if (hasPiastresBreakdown) {
+    const subtotal = piastresToEgp(r.baseAmount as number);
+    const serviceFeeEgp = piastresToEgp(r.serviceFee as number);
+    const securityDepositEgp = piastresToEgp(
+      typeof r.securityDepositPiastres === "number" ? r.securityDepositPiastres : 0
+    );
+    const totalEgp = piastresToEgp(r.totalCharged as number);
+    const checkInStr = String(r.checkIn ?? r.check_in ?? "");
+    const checkOutStr = String(r.checkOut ?? r.check_out ?? "");
+    const nights =
+      typeof r.numberOfNights === "number"
+        ? r.numberOfNights
+        : Math.max(
+            1,
+            Math.round(
+              (new Date(checkOutStr).getTime() - new Date(checkInStr).getTime()) / (1000 * 60 * 60 * 24)
+            ) || 1
+          );
+    priceBreakdown = {
+      nights,
+      pricePerNight: nights > 0 ? subtotal / nights : 0,
+      subtotal,
+      serviceFee: serviceFeeEgp,
+      securityDeposit: securityDepositEgp,
+      // Exact remainder of backend-given numbers, never an assumed rate.
+      otherFees: totalEgp - subtotal - serviceFeeEgp - securityDepositEgp,
+      total: totalEgp,
+    };
+  }
 
   return {
     id: String(r.id ?? ""),
@@ -112,7 +177,9 @@ function normalizeBookingItem(raw: unknown): BookingItemResponse {
     numberOfGuests: Number(r.numberOfGuests ?? r.number_of_guests ?? 0),
     totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
     currency: String(r.currency ?? "EGP"),
-    status: (r.status ?? "pending") as BookingItemResponse["status"],
+    status: String(r.status ?? "PENDING_OWNER_APPROVAL"),
+    paymentStatus: String(r.paymentStatus ?? r.payment_status ?? "PENDING"),
+    priceBreakdown,
     createdAt: String(r.createdAt ?? r.created_at ?? ""),
   };
 }

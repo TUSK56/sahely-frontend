@@ -1,0 +1,426 @@
+import { apiFetch } from "@/src/lib/api/client";
+import { formatDate, getPropertyImages } from "@/src/lib/utils";
+import { getMyProperties } from "@/src/services/ownerPropertyService";
+import type { OwnerProperty } from "@/src/types/ownerProperty";
+import type {
+  ActiveBookingCard,
+  GetOwnerBookingsResponse,
+  OwnerBooking,
+  PastBookingCard,
+} from "@/src/types/ownerBookings";
+import type { ActiveBookingDetail } from "@/src/app/owner/booking/active/data/types";
+import type { PastBookingDetail } from "@/src/app/owner/booking/past/data/types";
+import type {
+  ApprovedRequest,
+  DeclinedRequest,
+  PendingRequest,
+  RequestDetail,
+} from "@/src/app/owner/requests/data/types";
+
+const FALLBACK_PROPERTY_IMAGE = "/images/property.png";
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
+
+export async function getOwnerBookingsByType(type: string): Promise<OwnerBooking[]> {
+  const res = await apiFetch<GetOwnerBookingsResponse>(
+    `/bookings/owner/bookings?type=${encodeURIComponent(type)}`,
+    { method: "GET" }
+  );
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+function pluralize(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function resolveGuestName(booking: OwnerBooking): string {
+  return [booking.renter?.firstName, booking.renter?.lastName].filter(Boolean).join(" ").trim() || "Renter";
+}
+
+function resolvePropertyName(property?: OwnerProperty): string {
+  return property?.title || "Property";
+}
+
+function resolvePropertyLocation(property?: OwnerProperty): string {
+  return [property?.city, property?.governorate].filter(Boolean).join(", ") || property?.addressLine1 || "";
+}
+
+function resolvePropertyImage(property?: OwnerProperty): string {
+  return getPropertyImages(property)[0] ?? FALLBACK_PROPERTY_IMAGE;
+}
+
+function formatDateRange(checkIn: string, checkOut: string): string {
+  const start = new Date(checkIn);
+  const end = new Date(checkOut);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return [checkIn, checkOut].filter(Boolean).join(" - ");
+  }
+
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(start);
+  if (checkIn === checkOut) return `${weekday} ${start.getDate()}`;
+
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  if (sameMonth) return `${weekday} ${start.getDate()}-${end.getDate()}`;
+
+  const endLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(end);
+  return `${weekday} ${start.getDate()} - ${endLabel}`;
+}
+
+// The API has no free-text status message field, so this is derived from
+// checkedInAt (the only real signal available) instead of being invented;
+// falls back to a nights count when checkedInAt is missing.
+function resolveStatusNote(booking: OwnerBooking): string {
+  if (booking.checkedInAt) {
+    const checkedInDate = new Date(booking.checkedInAt);
+    if (!Number.isNaN(checkedInDate.getTime())) {
+      const isToday = checkedInDate.toDateString() === new Date().toDateString();
+      if (isToday) return "Checked in today";
+      const formatted = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(checkedInDate);
+      return `Checked in ${formatted}`;
+    }
+  }
+  return pluralize(booking.numberOfNights, "night");
+}
+
+async function getOwnerPropertiesById(): Promise<Map<string, OwnerProperty>> {
+  const properties = await getMyProperties().catch(() => [] as OwnerProperty[]);
+  return new Map(properties.map((p) => [p.id, p]));
+}
+
+export function mapOwnerBookingToActiveCard(booking: OwnerBooking, property?: OwnerProperty): ActiveBookingCard {
+  return {
+    id: booking.id,
+    propertyName: resolvePropertyName(property),
+    propertyInfo: resolvePropertyLocation(property),
+    image: resolvePropertyImage(property),
+    hostName: resolveGuestName(booking),
+    hostAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    statusNote: resolveStatusNote(booking),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+  };
+}
+
+export async function getActiveOwnerBookingCards(): Promise<ActiveBookingCard[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType("active"),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings.map((booking) => mapOwnerBookingToActiveCard(booking, propertiesById.get(booking.propertyId)));
+}
+
+// The API has no free-text status message field, so this is derived from
+// completedAt (the only real signal available) instead of being invented;
+// falls back to the date range when completedAt is missing.
+function resolvePastStatusNote(booking: OwnerBooking): string {
+  if (booking.completedAt) {
+    const completedDate = new Date(booking.completedAt);
+    if (!Number.isNaN(completedDate.getTime())) {
+      const formatted = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(completedDate);
+      return `Checked out ${formatted}`;
+    }
+  }
+  return formatDateRange(booking.checkIn, booking.checkOut);
+}
+
+export function mapOwnerBookingToPastCard(booking: OwnerBooking, property?: OwnerProperty): PastBookingCard {
+  return {
+    id: booking.id,
+    propertyName: resolvePropertyName(property),
+    propertyInfo: resolvePropertyLocation(property),
+    image: resolvePropertyImage(property),
+    hostName: resolveGuestName(booking),
+    hostAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    statusNote: resolvePastStatusNote(booking),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+  };
+}
+
+export async function getPastOwnerBookingCards(): Promise<PastBookingCard[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType("past"),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings.map((booking) => mapOwnerBookingToPastCard(booking, propertiesById.get(booking.propertyId)));
+}
+
+async function getOwnerBookingById(
+  type: string,
+  id: string
+): Promise<{ booking: OwnerBooking; property?: OwnerProperty } | null> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType(type),
+    getOwnerPropertiesById(),
+  ]);
+  const booking = bookings.find((b) => b.id === id);
+  if (!booking) return null;
+  return { booking, property: propertiesById.get(booking.propertyId) };
+}
+
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
+function resolvePropertyImages(property?: OwnerProperty): string[] {
+  const images = getPropertyImages(property);
+  return images.length > 0 ? images : [FALLBACK_PROPERTY_IMAGE];
+}
+
+// Bedrooms/bathrooms/max guests/property type only exist on the owner's own
+// property list, so quick facts stay empty unless the booking's propertyId
+// matched one of the owner's properties (same rule as the renters/booking
+// property mapping elsewhere in this app).
+function resolveQuickFacts(property?: OwnerProperty): { label: string }[] {
+  if (!property) return [];
+  const facts: { label: string }[] = [];
+  if (property.propertyType) facts.push({ label: capitalize(property.propertyType) });
+  if (property.bedrooms !== undefined) facts.push({ label: `${property.bedrooms} Beds` });
+  if (property.bathrooms !== undefined) facts.push({ label: `${property.bathrooms} Baths` });
+  if (property.maxGuests !== undefined) facts.push({ label: `${property.maxGuests} Guests` });
+  return facts;
+}
+
+function formatDetailDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : formatDate(date);
+}
+
+// No time-of-day, guest rating, or repeat-stays count exists on the
+// booking/renter contract, so checkIn/checkOut show date only, and
+// guest.rating/showRateGuest are left undefined (ActiveBookingGuest and
+// ActiveBookingDetailActions already hide those segments when absent)
+// instead of inventing a time, score, or flag.
+export function mapOwnerBookingToActiveDetail(booking: OwnerBooking, property?: OwnerProperty): ActiveBookingDetail {
+  return {
+    id: booking.id,
+    images: resolvePropertyImages(property),
+    badgeLabel: "Checked In",
+    propertyName: resolvePropertyName(property),
+    location: resolvePropertyLocation(property),
+    quickFacts: resolveQuickFacts(property),
+    guest: {
+      name: resolveGuestName(booking),
+      avatarUrl: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+      rating: undefined,
+      statusNote: resolveStatusNote(booking),
+    },
+    orderNo: `SHLY-${booking.id.slice(0, 8).toUpperCase()}`,
+    checkIn: formatDetailDate(booking.checkIn),
+    checkOut: formatDetailDate(booking.checkOut),
+    guestsBreakdown: pluralize(booking.numberOfGuests, "guest"),
+    payout: booking.ownerPayout,
+    showRateGuest: undefined,
+  };
+}
+
+export async function getActiveOwnerBookingDetail(id: string): Promise<ActiveBookingDetail | null> {
+  const result = await getOwnerBookingById("active", id);
+  if (!result) return null;
+  return mapOwnerBookingToActiveDetail(result.booking, result.property);
+}
+
+// No repeat-stays count, post-checkout checklist, or guest rating exists on
+// the booking/renter contract — staysCount/guestRating/starsEarned/
+// showRateGuest are left undefined (the guest/actions components already
+// hide those segments when absent) and the checklist is left empty rather
+// than inventing items.
+export function mapOwnerBookingToPastDetail(booking: OwnerBooking, property?: OwnerProperty): PastBookingDetail {
+  return {
+    id: booking.id,
+    images: resolvePropertyImages(property),
+    badgeLabel: "Done",
+    propertyName: resolvePropertyName(property),
+    location: resolvePropertyLocation(property),
+    quickFacts: resolveQuickFacts(property),
+    guest: {
+      name: resolveGuestName(booking),
+      statusNote: resolvePastStatusNote(booking),
+      staysCount: undefined,
+    },
+    orderNo: `SHLY-${booking.id.slice(0, 8).toUpperCase()}`,
+    checkIn: formatDetailDate(booking.checkIn),
+    checkOut: formatDetailDate(booking.checkOut),
+    guestsBreakdown: pluralize(booking.numberOfGuests, "guest"),
+    payout: booking.ownerPayout,
+    checklistNote: "Checklist details aren't available yet.",
+    checklist: [],
+    guestRating: undefined,
+    starsEarned: undefined,
+    showRateGuest: undefined,
+  };
+}
+
+export async function getPastOwnerBookingDetail(id: string): Promise<PastBookingDetail | null> {
+  const result = await getOwnerBookingById("past", id);
+  if (!result) return null;
+  return mapOwnerBookingToPastDetail(result.booking, result.property);
+}
+
+export async function getPendingApprovalBookings(): Promise<OwnerBooking[]> {
+  const res = await apiFetch<GetOwnerBookingsResponse>("/bookings/pending-approval", {
+    method: "GET",
+  });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+export async function approveOwnerBooking(bookingId: string): Promise<void> {
+  await apiFetch(`/bookings/${encodeURIComponent(bookingId)}/approve`, { method: "POST" });
+}
+
+export async function rejectOwnerBooking(bookingId: string): Promise<void> {
+  await apiFetch(`/bookings/${encodeURIComponent(bookingId)}/reject`, { method: "POST" });
+}
+
+// No guest rating, repeat-stays count, or AI risk-insight field exists on the
+// booking/renter contract, so rating/stays/aiInsight are left undefined
+// (PendingRequestCard/RequesterInfo already hide those segments when absent)
+// instead of inventing a score or note.
+export function mapOwnerBookingToPendingRequest(booking: OwnerBooking, property?: OwnerProperty): PendingRequest {
+  return {
+    id: booking.id,
+    guestName: resolveGuestName(booking),
+    guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    rating: undefined,
+    propertyName: resolvePropertyName(property),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+    stays: undefined,
+  };
+}
+
+export async function getPendingOwnerRequestCards(): Promise<PendingRequest[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getPendingApprovalBookings(),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings.map((booking) => mapOwnerBookingToPendingRequest(booking, propertiesById.get(booking.propertyId)));
+}
+
+async function getPendingOwnerBookingById(
+  id: string
+): Promise<{ booking: OwnerBooking; property?: OwnerProperty } | null> {
+  const [bookings, propertiesById] = await Promise.all([
+    getPendingApprovalBookings(),
+    getOwnerPropertiesById(),
+  ]);
+  const booking = bookings.find((b) => b.id === id);
+  if (!booking) return null;
+  return { booking, property: propertiesById.get(booking.propertyId) };
+}
+
+// staysCount/reviewCount/idVerified/childrenAges/hostReview have no equivalent
+// on the booking/renter contract, so they're left undefined/false (the page
+// already omits those sections when absent) rather than inventing content —
+// guestNote maps to the real `specialRequests` field instead of being blank.
+export function mapOwnerBookingToRequestDetail(booking: OwnerBooking, property?: OwnerProperty): RequestDetail {
+  return {
+    id: booking.id,
+    guestName: resolveGuestName(booking),
+    guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    rating: undefined,
+    staysCount: undefined,
+    reviewCount: undefined,
+    idVerified: false,
+    propertyName: resolvePropertyName(property),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsBreakdown: pluralize(booking.numberOfGuests, "guest"),
+    childrenAges: undefined,
+    orderNo: `SHLY-${booking.id.slice(0, 8).toUpperCase()}`,
+    payout: booking.ownerPayout,
+    guestNote: booking.specialRequests || undefined,
+    hostReview: undefined,
+  };
+}
+
+export async function getOwnerRequestDetail(id: string): Promise<RequestDetail | null> {
+  const result = await getPendingOwnerBookingById(id);
+  if (!result) return null;
+  return mapOwnerBookingToRequestDetail(result.booking, result.property);
+}
+
+// Reuses the same generic type-based endpoint already confirmed for
+// "active"/"past" — "approved" is the equivalent bucket for bookings that
+// have gone through POST /bookings/:id/approve.
+function resolveApprovedStatusBadge(booking: OwnerBooking): ApprovedRequest["statusBadge"] {
+  if (booking.completedAt) return "Done";
+  if (booking.checkedInAt) return "Active";
+  const checkOutTime = new Date(booking.checkOut).getTime();
+  if (!Number.isNaN(checkOutTime) && checkOutTime < Date.now()) return "Done";
+  return "Upcoming";
+}
+
+// Reuses the same statusNote phrasing already established for the
+// Active/Past owner booking cards instead of writing new copy per badge.
+function resolveApprovedStatusNote(booking: OwnerBooking, badge: ApprovedRequest["statusBadge"]): string {
+  if (badge === "Active") return resolveStatusNote(booking);
+  if (badge === "Done") return resolvePastStatusNote(booking);
+  return booking.paymentStatus?.toLowerCase() === "paid" ? "Paid" : "Pays on check-in";
+}
+
+export function mapOwnerBookingToApprovedRequest(booking: OwnerBooking, property?: OwnerProperty): ApprovedRequest {
+  const statusBadge = resolveApprovedStatusBadge(booking);
+  return {
+    id: booking.id,
+    guestName: resolveGuestName(booking),
+    guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    rating: undefined,
+    propertyName: resolvePropertyName(property),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+    statusNote: resolveApprovedStatusNote(booking, statusBadge),
+    statusBadge,
+  };
+}
+
+// Confirmed against the live backend: GET /bookings/owner/bookings?type=approved
+// does not actually filter server-side — it comes back with a mix of
+// statuses (CONFIRMED, CANCELLED, ...). The real filter has to be the
+// booking's own `status` field, not the `type` query param.
+const CONFIRMED_STATUS = "CONFIRMED";
+const CANCELLED_STATUS = "CANCELLED";
+
+function hasStatus(booking: OwnerBooking, status: string): boolean {
+  return String(booking.status).toUpperCase() === status;
+}
+
+export async function getApprovedOwnerRequestCards(): Promise<ApprovedRequest[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType("approved"),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings
+    .filter((booking) => hasStatus(booking, CONFIRMED_STATUS))
+    .map((booking) => mapOwnerBookingToApprovedRequest(booking, propertiesById.get(booking.propertyId)));
+}
+
+// `specialRequests` is the guest's own note, not the owner's decline reason,
+// so it's never reused here; there's no dedicated decline-reason field on
+// the booking contract, so `reason` is left undefined (DeclinedRequestCard
+// already hides that section when absent) instead of inventing one.
+export function mapOwnerBookingToDeclinedRequest(booking: OwnerBooking, property?: OwnerProperty): DeclinedRequest {
+  return {
+    id: booking.id,
+    guestName: resolveGuestName(booking),
+    guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    rating: undefined,
+    propertyName: resolvePropertyName(property),
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+    reason: undefined,
+  };
+}
+
+export async function getDeclinedOwnerRequestCards(): Promise<DeclinedRequest[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType("declined"),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings
+    .filter((booking) => hasStatus(booking, CANCELLED_STATUS))
+    .map((booking) => mapOwnerBookingToDeclinedRequest(booking, propertiesById.get(booking.propertyId)));
+}

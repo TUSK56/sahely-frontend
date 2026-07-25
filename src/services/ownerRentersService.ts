@@ -1,4 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
+import { getPropertyImages } from "@/src/lib/utils";
 import { getMyProperties } from "@/src/services/ownerPropertyService";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
 import type {
@@ -61,11 +62,8 @@ function resolvePropertyLocation(property: RenterBookingProperty | undefined, ow
 
 function resolvePropertyImage(property: RenterBookingProperty | undefined, ownerProperty?: OwnerProperty): string {
   return (
-    ownerProperty?.coverImageUrl ||
-    ownerProperty?.images?.[0] ||
-    property?.coverImageUrl ||
-    property?.images?.[0] ||
-    property?.image ||
+    getPropertyImages(ownerProperty)[0] ||
+    getPropertyImages(property)[0] ||
     FALLBACK_PROPERTY_IMAGE
   );
 }

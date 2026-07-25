@@ -5,9 +5,8 @@ import {
   calculateBookingPrice,
   createBooking,
 } from "@/src/app/renter/booking/bookingService";
-import { payWithWallet } from "@/src/lib/api/payment";
-import { sanitizeMoneyErrorMessage } from "@/src/lib/utils";
 import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
+import { toDateOnlyString } from "@/src/lib/utils";
 
 interface UseBookingOptions {
   propertyId: string;
@@ -70,6 +69,15 @@ export function useBooking({
     setGuests(adults + children);
   }, [adults, children]);
 
+  // A booking error from a previous date range must never survive onto a new
+  // selection — nothing else clears it once the dates change (handleBook only
+  // resets it right before its own next attempt), so without this a stale
+  // rejection from an earlier range kept showing in the Order Summary even
+  // after the renter picked a different, actually-available range.
+  useEffect(() => {
+    setBookingError(null);
+  }, [checkIn, checkOut]);
+
   // Fetch backend calculation when inputs change. The backend is the only source of
   // truth for pricing — on any failure we surface `priceError` and leave
   // `priceBreakdown` null rather than inventing a client-computed estimate (a
@@ -88,8 +96,8 @@ export function useBooking({
       try {
         const response = await calculateBookingPrice({
           property_id: propertyId,
-          check_in: checkIn!.toISOString().split("T")[0]!,
-          check_out: checkOut!.toISOString().split("T")[0]!,
+          check_in: toDateOnlyString(checkIn!),
+          check_out: toDateOnlyString(checkOut!),
           number_of_guests: guests,
         });
 
@@ -157,8 +165,8 @@ export function useBooking({
     try {
       const response = await createBooking({
         property_id: propertyId,
-        check_in: checkIn.toISOString().split("T")[0]!,
-        check_out: checkOut.toISOString().split("T")[0]!,
+        check_in: toDateOnlyString(checkIn),
+        check_out: toDateOnlyString(checkOut),
         number_of_guests: guests,
       });
 
@@ -171,27 +179,10 @@ export function useBooking({
       // only carries a `booking_id` cross-reference, not booking fields.
       const apiData = response.data.booking;
 
-      // POST /bookings only opens a payment hold — it expires (and the
-      // booking gets cancelled) unless payment is actually taken, so it
-      // never shows up as a real reservation. Settle it from the renter's
-      // wallet balance right away so the booking is genuinely confirmed.
-      //
-      // The real failure reason (insufficient balance, validation, network,
-      // auth) is preserved and shown — only the one known way piastres could
-      // leak into that message (the insufficient-balance case) gets rewritten,
-      // never a blanket "couldn't be completed" regardless of cause.
-      try {
-        const paymentResponse = await payWithWallet(apiData.id);
-        if (!paymentResponse.success) {
-          throw new Error(paymentResponse.message || "Payment was declined.");
-        }
-      } catch (paymentErr) {
-        const rawMessage =
-          paymentErr instanceof Error ? paymentErr.message : "Payment was declined.";
-        throw new Error(
-          `Your reservation was created, but the payment couldn't be completed: ${sanitizeMoneyErrorMessage(rawMessage)}`
-        );
-      }
+      // Per the API's own contract, POST /bookings creates the booking as
+      // PENDING_OWNER_APPROVAL and "payment is only allowed after owner
+      // approval" — so no payment call happens here. The renter is charged
+      // only once the owner approves (see approveOwnerBooking).
 
       // Passed through exactly as returned by the backend — never collapsed
       // into an invented "confirmed"/"failed" pair.

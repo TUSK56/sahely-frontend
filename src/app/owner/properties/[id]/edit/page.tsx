@@ -8,6 +8,7 @@ import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { addPropertyImage, removePropertyImage, setPropertyCoverImage, updateProperty } from "@/src/services/ownerPropertyService";
 import type { PropertyPayload } from "@/src/services/ownerPropertyService";
 import { uploadPropertyImage } from "@/src/lib/api/uploads";
+import { getPropertyImages } from "@/src/lib/utils";
 
 // Photos aren't wired to a real endpoint yet on this page — keeping the
 // existing static gallery shape until "Add Property Image" is hooked up here.
@@ -46,10 +47,7 @@ export default function EditPropertyPage() {
       setPrice(rate);
       setSavedPrice(rate);
       setDescription(property.description ?? "");
-      const allPhotos = Array.from(new Set([
-        ...(property.images ?? []),
-        ...(property.coverImageUrl ? [property.coverImageUrl] : []),
-      ]));
+      const allPhotos = getPropertyImages(property);
       setPhotos(allPhotos);
       setCoverImageUrl(property.coverImageUrl ?? allPhotos[0] ?? null);
     });

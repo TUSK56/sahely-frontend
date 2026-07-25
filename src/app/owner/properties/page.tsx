@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Navbar from "@/src/components/shared/Navbar";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
 import {
@@ -13,7 +14,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
+import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
+import { formatCurrency, getPropertyImages } from "@/src/lib/utils";
 
 type PropertyStatus = "active" | "paused" | "draft" | "pending_review";
 
@@ -45,7 +48,7 @@ function mapToListing(p: OwnerProperty): OwnerListing {
     size: p.areaSqm ?? 0,
     floors: p.floorNumber ?? undefined,
     status: p.status as PropertyStatus,
-    image: p.coverImageUrl ?? "",
+    image: getPropertyImages(p)[0] ?? "",
     rating: p.totalReviews > 0 ? Number(p.averageRating) : undefined,
     note:
       p.status === "pending_review"
@@ -178,6 +181,13 @@ export default function OwnerPropertiesPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
   const { properties, isLoading, error, removeProperty } = useOwnerProperties();
+  const {
+    requests: pendingRequests,
+    isLoading: isPendingLoading,
+    error: pendingError,
+    approve: approvePendingRequest,
+    reject: declinePendingRequest,
+  } = usePendingOwnerRequests();
   const searchQuery = useOwnerSearchQuery();
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -314,47 +324,75 @@ export default function OwnerPropertiesPage() {
                 onClick={() => router.push("/owner/requests")}
                 className="text-[#C5A572] text-sm font-semibold hover:underline"
               >
-                View all · 2
+                View all · {pendingRequests.length}
               </button>
             </div>
-            <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 relative">
-              <button className="absolute top-5 right-5 text-[#5E6470] hover:text-[#1A1A1A] transition-colors">
-                <ChevronRight className="w-5 h-5" />
-              </button>
+            {isPendingLoading ? (
+              <p className="text-[#5E6470] text-sm">Loading pending requests...</p>
+            ) : pendingError ? (
+              <p className="text-[#D64545] text-sm">
+                Couldn&apos;t load pending requests: {pendingError}
+              </p>
+            ) : pendingRequests.length === 0 ? (
+              <div className="bg-white rounded-2xl px-6 py-8 text-center border border-gray-100">
+                <p className="text-[#5E6470] text-sm">No pending requests right now.</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 relative">
+                <Link
+                  href={`/owner/requests/${pendingRequests[0]!.id}`}
+                  className="absolute top-5 right-5 text-[#5E6470] hover:text-[#1A1A1A] transition-colors"
+                  aria-label="View request details"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </Link>
 
-              <div className="flex items-center gap-3">
-                <img
-                  src="https://randomuser.me/api/portraits/men/32.jpg"
-                  alt="Omar Khalil"
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-base font-bold text-[#1A1A1A]">Omar Khalil</p>
-                    <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
-                    <span className="text-sm font-semibold text-[#5E6470]">4.9</span>
+                <Link href={`/owner/requests/${pendingRequests[0]!.id}`} className="flex items-center gap-3">
+                  <img
+                    src={pendingRequests[0]!.guestAvatar}
+                    alt={pendingRequests[0]!.guestName}
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-base font-bold text-[#1A1A1A]">{pendingRequests[0]!.guestName}</p>
+                      {pendingRequests[0]!.rating !== undefined && (
+                        <>
+                          <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
+                          <span className="text-sm font-semibold text-[#5E6470]">{pendingRequests[0]!.rating}</span>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#5E6470] mt-0.5">
+                      {pendingRequests[0]!.propertyName} · {pendingRequests[0]!.dateRange}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#5E6470] mt-0.5">Azure Villa · Jun 21–25</p>
+                </Link>
+
+                <div className="flex items-center gap-2 mt-4">
+                  {[pendingRequests[0]!.guestsInfo, formatCurrency(pendingRequests[0]!.price)].map((tag) => (
+                    <span key={tag} className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-[#C5A572]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="border-t border-gray-100 mt-4 pt-4 flex items-center gap-3">
+                  <button
+                    onClick={() => approvePendingRequest(pendingRequests[0]!.id)}
+                    className="flex-1 bg-[#1B7A43] text-white text-sm font-bold py-4 rounded-xl hover:bg-[#166135] transition-colors"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => declinePendingRequest(pendingRequests[0]!.id)}
+                    className="flex-1 border-2 border-[#D64545] text-[#D64545] text-sm font-bold py-4 rounded-xl hover:bg-[#D64545]/5 transition-colors"
+                  >
+                    Decline
+                  </button>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2 mt-4">
-                {["4 guests", "2A · 2C", "EGP 18,000"].map((tag) => (
-                  <span key={tag} className="text-xs font-semibold px-3 py-1.5 rounded-full bg-[#1B2A41] text-[#C5A572]">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-
-              <div className="border-t border-gray-100 mt-4 pt-4 flex items-center gap-3">
-                <button className="flex-1 bg-[#1B7A43] text-white text-sm font-bold py-4 rounded-xl hover:bg-[#166135] transition-colors">
-                  Approve
-                </button>
-                <button className="flex-1 border-2 border-[#D64545] text-[#D64545] text-sm font-bold py-4 rounded-xl hover:bg-[#D64545]/5 transition-colors">
-                  Decline
-                </button>
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between">

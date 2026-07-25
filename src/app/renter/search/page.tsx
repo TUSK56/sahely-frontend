@@ -10,7 +10,7 @@ import {
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
-import { piastresToEgp } from "@/src/lib/utils";
+import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import type { Property as BackendProperty } from "@/src/types/property";
 
 /* ─────────────── Types ─────────────── */
@@ -840,7 +840,7 @@ function SearchPageContent() {
       price: price,
       rating: rating,
       reviews: reviews,
-      image: p.images?.[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
+      image: getPropertyImages(raw)[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
       guestFavourite: rating >= 4.8
     };
   }

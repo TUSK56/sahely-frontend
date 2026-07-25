@@ -21,8 +21,9 @@ import Link from "next/link";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
+import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
 import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
-import { piastresToEgp } from "@/src/lib/utils";
+import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
@@ -56,45 +57,23 @@ function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
     price,
     rating: p.totalReviews > 0 ? Number(p.averageRating) : 0,
     beds: p.bedrooms,
-    image: p.coverImageUrl ?? "",
+    image: getPropertyImages(p)[0] ?? "",
     tags: [],
     guests: p.maxGuests,
   };
 }
 
-const cyanRetreat: DashboardProperty = {
-  id: "s4-cyan",
-  title: "Cyan Retreat",
-  location: "Almaza Bay, Marsa Matrouh",
-  price: 18000,
-  rating: 4.8,
-  beds: 5,
-  image:
-    "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-  tags: [],
-};
-
-interface PendingRequest {
-  id: string;
-  guestName: string;
-  rating: number;
-  avatar: string;
-  property: string;
-  dates: string;
-  guests: number;
-}
-
-const initialRequests: PendingRequest[] = [
-  {
-    id: "req-1",
-    guestName: "Omar Khalil",
-    rating: 4.9,
-    avatar: "https://randomuser.me/api/portraits/men/32.jpg",
-    property: "Azure Villa",
-    dates: "Jun 21-25",
-    guests: 4,
-  },
-];
+// const cyanRetreat: DashboardProperty = {
+//   id: "s4-cyan",
+//   title: "Cyan Retreat",
+//   location: "Almaza Bay, Marsa Matrouh",
+//   price: 18000,
+//   rating: 4.8,
+//   beds: 5,
+//   image:
+//     "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
+//   tags: [],
+// };
 
 function PropertyCard({ property }: { property: DashboardProperty }) {
   const router = useRouter();
@@ -111,21 +90,21 @@ function PropertyCard({ property }: { property: DashboardProperty }) {
       className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group border border-gray-100 cursor-pointer"
     >
       <div className="relative h-40 overflow-hidden bg-[#EAEAEA]">
-        {property.image ? (
-          <img
-            src={property.image}
-            alt={property.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </div>
-        )}
+ {property.image ? (
+    <img
+      src={property.image}
+      alt={property.title}
+      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+    />
+  ) : (
+    <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+        <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+        <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </div>
+  )}
         {property.badge && (
           <span className="absolute bottom-3 left-3 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-1 rounded tracking-wider uppercase">
             {property.badge}
@@ -200,7 +179,13 @@ function PropertyCard({ property }: { property: DashboardProperty }) {
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
-  const [requests, setRequests] = useState<PendingRequest[]>(initialRequests);
+  const {
+    requests,
+    isLoading: isRequestsLoading,
+    error: requestsError,
+    approve: approveRequest,
+    reject: declineRequest,
+  } = usePendingOwnerRequests();
   const { properties, isLoading, error } = useOwnerProperties();
   const searchQuery = useOwnerSearchQuery();
 
@@ -260,12 +245,14 @@ export default function OwnerDashboardPage() {
   );
 
   const handleApprove = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+    void approveRequest(id);
   };
 
   const handleDecline = (id: string) => {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+    void declineRequest(id);
   };
+
+  const previewRequests = requests.slice(0, 3);
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1] owner-dashboard w-full">
@@ -498,7 +485,7 @@ export default function OwnerDashboardPage() {
 
           {/* Exclusive Partnership + Cyan Retreat */}
           <div className="flex flex-col md:flex-row gap-4 mb-8">
-            <div className="relative rounded-2xl overflow-hidden w-full md:flex-[1.5] h-56 shadow-sm group">
+<div className="relative rounded-2xl overflow-hidden w-3/4 h-56 shadow-sm group">
               <img
                 src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80"
                 alt="Marassi Marina"
@@ -523,9 +510,9 @@ export default function OwnerDashboardPage() {
                 </button>
               </div>
             </div>
-            <div className="flex-1 flex flex-col">
+            {/* <div className="flex-1 flex flex-col">
               <PropertyCard property={cyanRetreat} />
-            </div>
+            </div> */}
           </div>
 
           {/* Your dashboard stats */}
@@ -599,7 +586,13 @@ export default function OwnerDashboardPage() {
                 View all · {requests.length}
               </Link>
             </div>
-            {requests.length === 0 ? (
+            {isRequestsLoading ? (
+              <p className="text-[#5E6470] text-sm">Loading pending requests...</p>
+            ) : requestsError ? (
+              <p className="text-[#D64545] text-sm">
+                Couldn&apos;t load pending requests: {requestsError}
+              </p>
+            ) : previewRequests.length === 0 ? (
               <div className="bg-white rounded-2xl px-6 py-8 text-center border border-gray-100">
                 <p className="text-[#5E6470] text-sm">
                   No pending requests right now.
@@ -607,14 +600,17 @@ export default function OwnerDashboardPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                {requests.map((req) => (
+                {previewRequests.map((req) => (
                   <div
                     key={req.id}
                     className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between"
                   >
-                    <div className="flex items-center gap-3">
+                    <Link
+                      href={`/owner/requests/${req.id}`}
+                      className="flex items-center gap-3 min-w-0"
+                    >
                       <img
-                        src={req.avatar}
+                        src={req.guestAvatar}
                         alt={req.guestName}
                         className="w-11 h-11 rounded-full object-cover"
                       />
@@ -623,16 +619,20 @@ export default function OwnerDashboardPage() {
                           <p className="text-sm font-semibold text-[#1A1A1A]">
                             {req.guestName}
                           </p>
-                          <Star className="w-3 h-3 fill-[#C5A572] text-[#C5A572]" />
-                          <span className="text-xs font-semibold text-[#5E6470]">
-                            {req.rating}
-                          </span>
+                          {req.rating !== undefined && (
+                            <>
+                              <Star className="w-3 h-3 fill-[#C5A572] text-[#C5A572]" />
+                              <span className="text-xs font-semibold text-[#5E6470]">
+                                {req.rating}
+                              </span>
+                            </>
+                          )}
                         </div>
                         <p className="text-xs text-[#5E6470]">
-                          {req.property} · {req.dates} · {req.guests} guests
+                          {req.propertyName} · {req.dateRange} · {req.guestsInfo}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleApprove(req.id)}

@@ -46,6 +46,10 @@ export interface Property {
   floorInfo?: string;
   rating: number;
   reviewCount: number;
+  // Plain, cover-first-ordered URLs — this is the post-normalization shape.
+  // The raw API returns `{ id, url, is_cover, sort_order }[]`; anything
+  // constructing a Property must go through getPropertyImages() (src/lib/utils.ts)
+  // to get here, never assign the raw array directly.
   images: string[];
   amenities: Amenity[];
   highlights: PropertyHighlight[];

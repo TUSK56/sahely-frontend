@@ -13,6 +13,7 @@ interface OrderSummaryProps {
   onConfirm: () => void;
   isSubmitting: boolean;
   error?: string | null;
+  disableConfirm?: boolean;
 }
 
 export function OrderSummary({
@@ -23,6 +24,7 @@ export function OrderSummary({
   onConfirm,
   isSubmitting,
   error,
+  disableConfirm,
 }: OrderSummaryProps) {
   return (
     <>
@@ -84,9 +86,15 @@ export function OrderSummary({
               {formatCurrency(breakdown.serviceFee, property.currency)}
             </span>
           </div>
+          {breakdown.securityDeposit > 0 && (
+            <div className="flex items-center justify-between text-[#5E6470]">
+              <span>Security deposit</span>
+              <span>{formatCurrency(breakdown.securityDeposit, property.currency)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between text-[#5E6470]">
             <span>VAT 14%</span>
-            <span>{formatCurrency(breakdown.vat, property.currency)}</span>
+            <span>{formatCurrency(breakdown.otherFees, property.currency)}</span>
           </div>
           <div className="flex items-center justify-between font-bold text-[#1A1A1A] border-t border-gray-100 pt-3">
             <span>Total</span>
@@ -104,8 +112,10 @@ export function OrderSummary({
       {/* CTA */}
       <button
         onClick={onConfirm}
-        disabled={isSubmitting || !breakdown}
-        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] py-3.5 text-sm font-bold text-white shadow transition hover:bg-[#243552] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+        disabled={isSubmitting || !breakdown || disableConfirm}
+        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41]
+         py-3.5 text-sm font-bold text-white shadow transition
+          hover:bg-[#243552] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
       >
         {isSubmitting ? (
           <>
@@ -113,9 +123,18 @@ export function OrderSummary({
             Processing…
           </>
         ) : (
-          "Confirm & Pay"
+          "Send Booking Request"
         )}
       </button>
+
+      {/* Helper text explaining why the button is disabled — plain text, not
+          an alert box; only shown when both dates are picked and the backend
+          availability data marked that range unavailable. */}
+      {checkIn && checkOut && disableConfirm && (
+       <p className="mt-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-center text-xs text-[#B91C1C]">
+  These dates are unavailable. Please choose different dates.
+</p>
+      )}
 
       {/* Error */}
       {error && (

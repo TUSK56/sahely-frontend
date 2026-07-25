@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, Settings, Bell } from "lucide-react";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
 import { getSuggestionLabel } from "@/src/types/search";
 import { useOwnerSearchSetter } from "@/src/features/context/OwnerSearchContext";
+import { useNotifications } from "@/src/features/hooks/useNotifications";
+import { useOpenNotification } from "@/src/features/hooks/useOpenNotification";
+import { NotificationsDropdown } from "./NotificationsDropdown";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -31,6 +34,24 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const { profile, isLoading } = useProfile();
+  // Polls in the background so the bell reflects new notifications (e.g. a
+  // booking approval) without the person needing to open the list first.
+  const { notifications, unreadCount, isLoading: isNotifLoading, error: notifError, markAsRead } =
+    useNotifications(true);
+  const openNotification = useOpenNotification(markAsRead);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isNotifOpen]);
   const {
     suggestions,
     isLoading: isSuggestionsLoading,
@@ -133,18 +154,78 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
       </div>
 
       <div className="ml-auto flex items-center gap-4">
-        {/* Notifications Bell — links to Profile notifications page */}
-        <button
-          onClick={() => router.push(`/${currentRole}/profile/notification`)}
-          className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 cursor-pointer transition-colors relative"
-          aria-label="Notifications"
-        >
-          <Bell className="w-5.5 h-5.5" />
-        </button>
+        {/* Notifications Bell — opens a dropdown preview; full history/settings still live at the Profile notifications page */}
+     <div ref={notifRef} className="relative">
+  <button
+    onClick={() => setIsNotifOpen((open) => !open)}
+    className="
+      relative
+      w-8 h-8
+      flex items-center justify-center
+      cursor-pointer
+      transition-colors duration-200
+      pr-2.5
+      text-gray-400
+      hover:text-gray-600
+    "
+    aria-label="Notifications"
+  >
+    <Bell
+      className={`w-6 h-6  transition-colors duration-200
+ hover:text-gray-600 ${
+        unreadCount > 0 ? "text-gray-400" : "text-gray-400"
+      }`}
+    />
 
-        <button className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 border-r border-gray-300 pr-2.5 cursor-pointer transition-colors">
-          <Settings className="w-6 h-6" />
-        </button>
+    {unreadCount > 0 && (
+      <span
+        className="
+          absolute
+          -top-1.5
+          right-0.5
+          flex items-center justify-center
+          min-w-[16px]
+          h-5
+w-5
+          rounded-full
+          bg-[#D6392E]
+          border border-white
+          text-[10px]
+          text-white
+          shadow-sm
+        "
+      >
+        {unreadCount > 99 ? "99+" : unreadCount}
+      </span>
+    )}
+  </button>
+
+  {isNotifOpen && (
+    <NotificationsDropdown
+      notifications={notifications}
+      isLoading={isNotifLoading}
+      error={notifError}
+      onOpenNotification={openNotification}
+      viewAllHref={`/${currentRole}/profile/notification`}
+      onClose={() => setIsNotifOpen(false)}
+    />
+  )}
+</div>
+
+<button
+  className="
+    w-8 h-8
+    flex items-center justify-center
+    text-gray-400
+    hover:text-gray-600
+    border-r border-gray-300
+    pr-2.5
+    cursor-pointer
+    transition-colors duration-200
+  "
+>
+  <Settings className="w-6 h-6" />
+</button>
 
         <div className="flex flex-col text-right">
           <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">

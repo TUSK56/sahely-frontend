@@ -4,7 +4,7 @@ import { IoMdStar } from "react-icons/io";
 interface ActiveBookingGuestProps {
   name: string;
   avatarUrl: string;
-  rating: number;
+  rating?: number;
   statusNote: string;
 }
 
@@ -27,8 +27,14 @@ export function ActiveBookingGuest({
           <div>
             <p className="text-sm font-semibold text-[#1B2A4E]">{name}</p>
             <span className="flex items-center gap-1 text-xs text-[#9CA3AF]">
-              <IoMdStar size={12} className="text-[#9CA3AF]" />
-              {rating} · {statusNote}
+              {rating !== undefined ? (
+                <>
+                  <IoMdStar size={12} className="text-[#9CA3AF]" />
+                  {rating} · {statusNote}
+                </>
+              ) : (
+                statusNote
+              )}
             </span>
           </div>
         </div>

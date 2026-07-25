@@ -47,6 +47,10 @@ export interface OwnerProperty {
   averageRating: string;
   totalReviews: number;
   coverImageUrl?: string | null;
+  // Plain, cover-first-ordered URLs — this is the post-normalization shape,
+  // produced by normalizeOwnerProperty() in ownerPropertyService.ts. The raw
+  // API returns `{ id, url, is_cover, sort_order }[]`; never assume a raw
+  // array is already this shape.
   images?: string[];
 }
 
