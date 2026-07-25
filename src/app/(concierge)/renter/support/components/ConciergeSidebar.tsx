@@ -7,6 +7,7 @@ export interface InquiryThread {
   id: string;
   title: string;
   timeLabel: string;
+  unreadCount?: number;
 }
 
 interface ConciergeSidebarProps {
@@ -105,6 +106,11 @@ export default function ConciergeSidebar({
                   <span className="font-bold text-[13px] truncate flex-1 leading-none pt-0.5">
                     {thread.title}
                   </span>
+                  {!!thread.unreadCount && thread.unreadCount > 0 && (
+                    <span className="bg-[#C5A572] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                      {thread.unreadCount}
+                    </span>
+                  )}
                 </div>
                 <span className="text-[10.5px] text-[#9AA1AC] font-medium pl-5.5 leading-none">
                   {thread.timeLabel}
