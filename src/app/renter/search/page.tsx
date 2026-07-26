@@ -83,29 +83,19 @@ function PropertyCard({ property }: { property: Property }) {
       }}
     >
       {/* ── Image ── */}
-      <div style={{ position: "relative", height: 185, overflow: "hidden", flexShrink: 0, background: "#EAEAEA" }}>
-        {property.image ? (
-          <img
-            src={property.image}
-            alt={property.title}
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transition: "transform 0.5s ease",
-              transform: hovered ? "scale(1.06)" : "scale(1)",
-              display: "block",
-            }}
-          />
-        ) : (
-          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#B8BCC4" }}>
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </div>
-        )}
+      <div style={{ position: "relative", height: 185, overflow: "hidden", flexShrink: 0 }}>
+        <img
+          src={property.image}
+          alt={property.title}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transition: "transform 0.5s ease",
+            transform: hovered ? "scale(1.06)" : "scale(1)",
+            display: "block",
+          }}
+        />
 
         {/* Gradient overlay */}
         <div
@@ -288,7 +278,16 @@ function PropertyCard({ property }: { property: Property }) {
 /* ─────────────── Amenity list ─────────────── */
 const AMENITIES = ["Pool", "Wifi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Outdoor"];
 
-/* ─────────────── Filters Panel ─────────────── */
+/* ─────────────── Filters Panel ───────────────
+   FIX: this used to be `position: fixed; left: 260px` which assumed the
+   Sidebar's width and completely ignored normal document flow. That, combined
+   with a manual `marginLeft` on <main>, is what broke the layout (double
+   offset / overlap depending on the Sidebar's real width).
+
+   Now it's a normal flex sibling that animates its own width (0 -> 380),
+   exactly like how the Sidebar + main behave in the Wishlist page. No more
+   hardcoded "260" assumptions anywhere.
+*/
 function FiltersPanel({
   open,
   onClose,
@@ -397,6 +396,8 @@ function FiltersPanel({
   );
 
   return (
+    /* Outer wrapper: normal flex child, animates width. This is the piece
+       that replaces the old `position: fixed` hack. */
     <div
       style={{
         width: open ? 380 : 0,
@@ -411,6 +412,8 @@ function FiltersPanel({
         alignSelf: "flex-start",
       }}
     >
+      {/* Inner wrapper: fixed 380px width so content doesn't squash while
+          the outer wrapper's width animates */}
       <div
         style={{
           width: 380,
@@ -787,6 +790,13 @@ function SearchPageContent() {
     setFilters(newFilters);
   };
 
+
+  // Map backend property to local property structure.
+  // The real API returns a flat shape (propertyType, nightlyRate/price_per_night_egp,
+  // bedrooms, averageRating, totalReviews, city/governorate, no images/highlights/
+  // location object) rather than the fully-normalized `Property` shape used
+  // elsewhere in the app, so every field below falls back through the actual
+  // backend field names before defaulting.
   function mapBackendPropertyToLocal(p: BackendProperty): Property {
     const raw = p as unknown as Record<string, unknown>;
 
@@ -830,7 +840,7 @@ function SearchPageContent() {
       price: price,
       rating: rating,
       reviews: reviews,
-      image: getPropertyImages(raw)[0] ?? "",
+      image: getPropertyImages(raw)[0] ?? "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
       guestFavourite: rating >= 4.8
     };
   }
@@ -844,6 +854,13 @@ function SearchPageContent() {
         setError(null);
       }
 
+      // Param names must match the backend's `/search/properties` endpoint
+      // exactly (see its Swagger doc) — camelCase `minPrice`/`maxPrice`, and
+      // `keyword` for free-text search. The old `/properties` list endpoint
+      // this used to call has no text-search support at all, and snake_case
+      // param names (`q`, `min_price`, `party_allowed`, ...) are silently
+      // ignored by this endpoint rather than erroring, which is what made
+      // search look like it was "connected" while actually filtering nothing.
       const params: Record<string, string | number | boolean> = {
         page: pageNum,
         limit: 8,
@@ -853,6 +870,7 @@ function SearchPageContent() {
       if (locationParam) params.compound = locationParam;
       if (guestsParam) params.guests = guestsParam;
 
+      // Map filter states
       if (filters.bedrooms && filters.bedrooms !== "Any") {
         params.bedrooms = filters.bedrooms.replace("+", "");
       }
@@ -868,6 +886,9 @@ function SearchPageContent() {
       if (filters.selectedAmenities && filters.selectedAmenities.length > 0) {
         params.amenities = filters.selectedAmenities.join(",");
       }
+      // Note: partyAllowed/petsAllowed/mixedGroups have no corresponding
+      // filter on the search API (not in its documented parameter list), so
+      // they aren't sent — there is currently no backend support for them.
 
       if (activeFilter === "Top rated") {
         params.sort = "rating_desc";
@@ -911,10 +932,12 @@ function SearchPageContent() {
     }
   };
 
+  /* ── Keep the input in sync if the URL's ?q= changes ── */
   useEffect(() => {
     setSearchQuery(searchParams.get("q") ?? "");
   }, [searchParams]);
 
+  /* ── Debounce the live-typed query so we don't fire a request on every keystroke ── */
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 350);
     return () => clearTimeout(timer);
@@ -984,6 +1007,7 @@ function SearchPageContent() {
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #E0D9CF; border-radius: 4px; }
 
+        /* ── Price range slider thumbs ── */
         .price-slider-min::-webkit-slider-thumb {
           -webkit-appearance: none;
           width: 18px; height: 18px;
@@ -1029,12 +1053,14 @@ function SearchPageContent() {
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
+        {/* ══════════════ FILTERS (flex sibling, animates its own width — no more fixed/left hacks) ══════════════ */}
         <FiltersPanel
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
           onApply={handleApplyFilters}
         />
 
+        {/* ══════════════ MAIN (plain flex:1, no manual marginLeft anymore) ══════════════ */}
         <main
           style={{
             flex: 1,
@@ -1044,6 +1070,8 @@ function SearchPageContent() {
             background: "#F4EBE1",
           }}
         >
+
+          {/* ── Navbar / Header ── */}
           <header
             style={{
               position: "sticky",
@@ -1058,6 +1086,7 @@ function SearchPageContent() {
               gap: 16,
             }}
           >
+            {/* Search bar */}
             <div style={{ flex: 1, maxWidth: 480, position: "relative" }}>
               <Search
                 style={{
@@ -1094,6 +1123,7 @@ function SearchPageContent() {
                   transition: "border-color 0.15s, box-shadow 0.15s",
                 }}
               />
+              {/* Small sliders icon inside search */}
               <button
                 style={{
                   position: "absolute",
@@ -1112,6 +1142,7 @@ function SearchPageContent() {
               </button>
             </div>
 
+            {/* User info */}
             <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ textAlign: "right" }}>
                 <p style={{ fontSize: 13, fontWeight: 700, color: "#1A1A1A", lineHeight: 1.2 }}>
@@ -1138,7 +1169,10 @@ function SearchPageContent() {
             </div>
           </header>
 
+          {/* ── Page content ── */}
           <div style={{ padding: "20px 28px 48px" }}>
+
+            {/* ── Single unified filter bar: tabs + divider + Filters button ── */}
             <div
               style={{
                 display: "flex",
@@ -1150,9 +1184,10 @@ function SearchPageContent() {
                 boxShadow: "0 1px 6px rgba(0,0,0,0.07)",
                 marginBottom: 20,
                 gap: 2,
-                width: "100%",
+               width: "100%",
               }}
             >
+              {/* Filter tab pills */}
               {filterTabs.map((f) => (
                 <button
                   key={f}
@@ -1176,17 +1211,19 @@ function SearchPageContent() {
                 </button>
               ))}
 
+              {/* Vertical divider */}
               <div
                 style={{
                   width: 1,
                   height: 20,
                   background: "#EDEBE6",
-                  marginLeft: "auto",
+                   marginLeft: "auto",
                   marginRight: 6,
                   flexShrink: 0,
                 }}
               />
 
+              {/* Filters button — inside same bar, toggles the inline panel */}
               <button
                 onClick={() => setFiltersOpen((o) => !o)}
                 className="filters-trigger"
@@ -1206,11 +1243,12 @@ function SearchPageContent() {
                   transition: "all 0.15s",
                 }}
               >
-                <SlidersHorizontal style={{ width: 14, height: 14, color: "#C5A572" }} />
+                <SlidersHorizontal style={{ width: 14, height: 14, color: filtersOpen ? "#C5A572" : "#C5A572" }} />
                 Filters
               </button>
             </div>
 
+            {/* ── Results count + Sort ── */}
             {filteredProperties.length > 0 && (
               <div
                 style={{
@@ -1248,6 +1286,7 @@ function SearchPageContent() {
               </div>
             )}
 
+            {/* ── Empty state ── */}
             {loading ? (
               <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 340 }}>
                 <span style={{ fontSize: 14, color: "#5E6470", fontWeight: 600 }}>Loading properties...</span>
@@ -1355,6 +1394,7 @@ function SearchPageContent() {
     </>
   );
 }
+
 
 export default function SearchPage() {
   return (

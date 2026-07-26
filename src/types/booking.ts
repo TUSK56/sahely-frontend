@@ -5,17 +5,41 @@ export interface BookingPayload {
   guests: number;
 }
 
-// Every field here is either a direct backend value (from POST /bookings/calculate)
-// or an exact arithmetic remainder of backend values — never an independently
-// assumed rate. `total` is always the backend's own `total_charged`, verbatim.
+// This is GET /bookings/my's embedded breakdown shape specifically (built in
+// normalizeBookingItem from that endpoint's own baseAmount/serviceFee/
+// securityDepositPiastres/totalCharged fields, confirmed live there) — NOT
+// POST /bookings/calculate's shape, which is a different endpoint with a
+// different real field set (base_amount/vat/security_deposit/total_charged/
+// owner_payout, no service_fee at all — see BookingCalculation below). The
+// two were previously conflated under this one type, which is exactly what
+// led a VAT display to read a nonexistent `.vat` field and print "NaN".
 export interface BookingPriceBreakdown {
   nights: number;
   pricePerNight: number;
-  subtotal: number;        // base_amount
-  serviceFee: number;      // service_fee (cleaning fee)
+  subtotal: number;        // baseAmount
+  serviceFee: number;      // serviceFee
+  securityDeposit: number; // securityDepositPiastres, converted to EGP
+  otherFees: number;       // totalCharged - subtotal - serviceFee - securityDeposit (unlabeled remainder, if any)
+  total: number;           // totalCharged, verbatim — never recomputed client-side
+}
+
+// POST /bookings/calculate's response, verbatim — confirmed live. Every
+// field is a direct backend value (parsed from its EGP decimal string);
+// nothing here is computed, assumed, or derived client-side except
+// pricePerNight, which is an exact division of two real fields (baseAmount
+// / nights) purely for the "EGP x per night" label — it never feeds into
+// vat/securityDeposit/totalCharged. Only `vat` and `securityDeposit` have
+// `_piastres` integer siblings on the raw response — those are never used
+// for display, only the EGP decimal strings are.
+export interface BookingCalculation {
+  nights: number;
+  guests: number;
+  baseAmount: number;    // base_amount
+  pricePerNight: number; // baseAmount / nights — exact, display-only
+  vat: number;           // vat
   securityDeposit: number; // security_deposit
-  otherFees: number;       // total - subtotal - serviceFee - securityDeposit (unlabeled backend charges, if any)
-  total: number;           // total_charged, verbatim — never recomputed client-side
+  totalCharged: number;  // total_charged
+  ownerPayout: number;   // owner_payout — owner-facing figure; renter-facing UI doesn't render it
 }
 
 export interface BookingResponse {
@@ -36,14 +60,10 @@ export interface BookingResponse {
 
 export type DoorLockStatus = "locked" | "unlocked";
 
-/** Browser geolocation failure modes surfaced by useDoorAccess. */
-export type GeoErrorKind = "denied" | "unsupported" | "timeout" | "unavailable";
-
 export interface DoorAccessInfo {
-  bookingId: string;
-  pin: string; // keypad passcode (e.g. "4831130") — empty string when locked
-  validFrom: string; // ISO datetime
-  validUntil: string; // ISO datetime — passcode stays valid until checkout
-  distanceMeters: number; // distance in meters from property
-  instructions: string; // instruction text from backend
+  propertyId: string;
+  code: string; // keypad passcode, revealed once the guest is in range
+  unlockRadiusKm: number; // proximity threshold that reveals the passcode
+  checkInAt: string; // ISO datetime
+  checkOutAt: string; // ISO datetime — passcode stays valid until checkout
 }

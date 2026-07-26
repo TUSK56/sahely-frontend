@@ -484,8 +484,8 @@ export default function OwnerDashboardPage() {
           )}
 
           {/* Exclusive Partnership + Cyan Retreat */}
-          <div className="flex flex-col md:flex-row gap-4 mb-8">
-<div className="relative rounded-2xl overflow-hidden w-3/4 h-56 shadow-sm group">
+     <div className="flex gap-4 mb-5">
+              <div className="relative rounded-2xl overflow-hidden flex-[1.5] h-56 shadow-sm group">
               <img
                 src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80"
                 alt="Marassi Marina"

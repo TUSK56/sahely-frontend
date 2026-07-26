@@ -12,8 +12,6 @@ import { getPropertyById, getPropertyAvailability } from "@/src/app/renter/prope
 import type { Property } from "@/src/types/property";
 import { formatCurrency, cn, toDateOnlyString } from "@/src/lib/utils";
 import { FaUserFriends } from "react-icons/fa";
-
-
 /* Calendar helpers  */
 
 function startOfMonth(year: number, month: number) {
@@ -51,7 +49,6 @@ interface CalendarProps {
   checkOut: Date | null;
   onSelectDate: (date: Date) => void;
 }
-
 function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -145,7 +142,7 @@ function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps) {
             !isPast &&
               !isSelected &&
               inRange &&
-              "bg-[#EBF4FB] text-[#1B2A41]",
+              "bg-[#E2DCCB] text-[#1B2A41]",
             !isPast &&
               !isSelected &&
               !inRange &&
@@ -393,11 +390,15 @@ function PayDetailsPageContent() {
           {/* ── Row 1: Plan Your Stay — property card ─ */}
           <SectionCard>
             <div className="flex items-center gap-4">
-              <img
-                src={property.images[0]}
-                alt={property.title}
-                className="w-20 h-16 sm:w-24 sm:h-18 rounded-xl object-cover shrink-0"
-              />
+              {property.images[0] ? (
+                <img
+                  src={property.images[0]}
+                  alt={property.title}
+                  className="w-20 h-16 sm:w-24 sm:h-18 rounded-xl object-cover shrink-0"
+                />
+              ) : (
+                <div className="w-20 h-16 sm:w-24 sm:h-18 rounded-xl bg-gray-100 shrink-0" />
+              )}
               <div className="min-w-0">
                 <p className="text-sm font-bold text-[#1A1A1A] truncate mb-1">{property.title}</p>
                 

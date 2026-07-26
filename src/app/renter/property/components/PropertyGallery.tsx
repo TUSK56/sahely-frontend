@@ -25,11 +25,12 @@ export function PropertyGallery({ title, imageUrl }: PropertyGalleryProps) {
             priority
             className="object-cover"
           />
-        ) : (
+        ) 
+        : (
           <div className="flex h-full w-full items-center justify-center bg-gray-200 text-gray-400 text-sm">
-            No image available
           </div>
-        )}
+        )
+        }
       </div>
 
       {/* Top actions */}

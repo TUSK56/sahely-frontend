@@ -1,6 +1,6 @@
 import { apiFetch } from "@/src/lib/api/client";
 import { piastresToEgp } from "@/src/lib/utils";
-import type { BookingPriceBreakdown } from "@/src/types/booking";
+import type { BookingCalculation, BookingPriceBreakdown } from "@/src/types/booking";
 
 // Types matching the backend API conventions (snake_case)
 export interface BookingCalculatePayload {
@@ -16,9 +16,18 @@ export interface BookingCalculateResponse {
     property_id: string;
     number_of_nights: number;
     number_of_guests: number;
-    // Money fields are returned as decimal strings (e.g. "15000.00"), not numbers.
+    // Money fields are EGP decimal strings (e.g. "8400.00") — confirmed live.
+    // There is no `service_fee` field at all (a prior assumption here was
+    // wrong); `vat` and `security_deposit` are the only two with a
+    // `_piastres` integer sibling, and those siblings are never used for
+    // display, only the EGP strings are. Confirmed live example:
+    // { base_amount: "8400.00", vat: "1176.00", vat_piastres: 117600,
+    //   security_deposit: "2100.00", security_deposit_piastres: 210000,
+    //   total_charged: "11676.00", owner_payout: "7140.00" } — and
+    // total_charged === base_amount + vat + security_deposit exactly.
     base_amount: string;
-    service_fee: string;
+    vat: string;
+    vat_piastres: number;
     security_deposit: string;
     security_deposit_piastres: number;
     total_charged: string;
@@ -218,14 +227,14 @@ export interface ReceiptResponse {
 }
 
 export interface SmartLockPinResponse {
-  success: boolean;
+  status: string;
   data: {
-    booking_id: string;
-    pin: string;
-    valid_from: string;
-    valid_until: string;
-    distance_meters: number;
-    instructions: string;
+    property_id: string;
+    code: string;
+    unlock_radius_km: number;
+    check_in_at: string;
+    check_out_at: string;
+    distance_km?: number;
   };
 }
 
@@ -283,6 +292,32 @@ export async function calculateBookingPrice(
     auth: false,
     body: JSON.stringify(payload),
   });
+}
+
+/**
+ * Normalizes POST /bookings/calculate's response `data` into the shared
+ * BookingCalculation shape. Every field is a direct backend value (parsed
+ * from its EGP decimal string) except `pricePerNight`, an exact division of
+ * baseAmount by nights purely for the "EGP x per night" label. Extracted
+ * here so every caller of this endpoint (the renter's own date-picker
+ * booking flow, or any other page quoting a fixed property/date/guest
+ * combination) parses the response the same way instead of re-deriving it.
+ */
+export function parseBookingCalculation(
+  data: BookingCalculateResponse["data"]
+): BookingCalculation {
+  const baseAmount = Number(data.base_amount);
+  const nights = data.number_of_nights;
+  return {
+    nights,
+    guests: data.number_of_guests,
+    baseAmount,
+    pricePerNight: nights > 0 ? baseAmount / nights : 0,
+    vat: Number(data.vat),
+    securityDeposit: Number(data.security_deposit),
+    totalCharged: Number(data.total_charged),
+    ownerPayout: Number(data.owner_payout),
+  };
 }
 
 /**

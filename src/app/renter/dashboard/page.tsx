@@ -1,6 +1,6 @@
   "use client";
 
-  import { useState, useEffect } from "react";
+  import { useState } from "react";
   import { useRouter } from "next/navigation";
   import Navbar from "@/src/components/shared/Navbar";
   import {
@@ -16,9 +16,8 @@
   } from "lucide-react";
   import Link from "next/link";
 
-  import { searchProperties } from "@/src/app/renter/propertyService";
   import type { WishlistItem } from "@/src/lib/wishlistStore";
-  import { mapApiPropertyToWishlistItem } from "@/src/lib/mapApiPropertyToWishlistItem";
+  import { useHomeProperties } from "@/src/features/hooks/useHomeProperties";
   import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
   import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
   import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
@@ -112,9 +111,7 @@
     const [dates, setDates] = useState("");
     const [guests, setGuests] = useState("");
 
-    const [featuredProperties, setFeaturedProperties] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const { items, isLoading: loading, error } = useHomeProperties();
 
     const {
       profile: mawsemProfile,
@@ -133,29 +130,6 @@
       : 0;
     const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
 
-    useEffect(() => {
-      async function loadProperties() {
-        try {
-          setLoading(true);
-          const res = await searchProperties({ limit: 8, page: 1 });
-          // res.data may be Property[] directly or {data: Property[], total: number, ...}
-          const raw: any[] = Array.isArray(res.data)
-            ? res.data
-            : Array.isArray((res.data as any)?.data)
-              ? (res.data as any).data
-              : [];
-          setFeaturedProperties(raw);
-        } catch (err) {
-          console.error("Failed to load properties:", err);
-          setError("Could not load properties.");
-        } finally {
-          setLoading(false);
-        }
-      }
-      loadProperties();
-    }, []);
-
-    const items = featuredProperties.map(mapApiPropertyToWishlistItem);
     const displayProperties = items.slice(0, 6);
   const cyanRetreatItem = items.length > 6 ? items[6] : null;
   

@@ -26,8 +26,6 @@ export function BookingCard({ property }: BookingCardProps) {
     handleBook,
   } = useBooking({
     propertyId: property.id,
-    pricePerNight: property.pricePerNight ?? 0,
-    serviceFee: property.serviceFee ?? 0,
   });
 
   const router = useRouter();
@@ -213,7 +211,9 @@ export function BookingCard({ property }: BookingCardProps) {
         </div>
       )} 
 
-      {/* Price breakdown */}
+      {/* Price breakdown — every value is a direct field from POST
+          /bookings/calculate (base_amount/vat/security_deposit/total_charged),
+          parsed to a number and formatted; nothing here is computed. */}
       {priceBreakdown && (
         <div className="space-y-2 rounded-xl bg-gray-50 p-3 text-sm">
           <div className="flex justify-between text-gray-600">
@@ -223,26 +223,28 @@ export function BookingCard({ property }: BookingCardProps) {
               {priceBreakdown.nights > 1 ? "s" : ""}
             </span>
             <span>
-              {formatCurrency(priceBreakdown.subtotal, property.currency ?? "EGP")}
+              {formatCurrency(priceBreakdown.baseAmount, property.currency ?? "EGP")}
             </span>
           </div>
 
           <div className="flex justify-between text-gray-600">
-            <span>Cleaning fee</span>
-            <span>
-              {formatCurrency(priceBreakdown.serviceFee, property.currency ?? "EGP")}
-            </span>
-          </div>
-          <div className="flex justify-between text-gray-600">
-            <span>VAT 14%</span>
+            <span>VAT</span>
             <span>
               {formatCurrency(priceBreakdown.vat, property.currency ?? "EGP")}
             </span>
           </div>
+          {priceBreakdown.securityDeposit > 0 && (
+            <div className="flex justify-between text-gray-600">
+              <span>Security Deposit</span>
+              <span>
+                {formatCurrency(priceBreakdown.securityDeposit, property.currency ?? "EGP")}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-gray-900">
             <span>Total</span>
             <span>
-              {formatCurrency(priceBreakdown.total, property.currency ?? "EGP")}
+              {formatCurrency(priceBreakdown.totalCharged, property.currency ?? "EGP")}
             </span>
           </div>
         </div>
