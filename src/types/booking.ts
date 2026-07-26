@@ -36,10 +36,14 @@ export interface BookingResponse {
 
 export type DoorLockStatus = "locked" | "unlocked";
 
+/** Browser geolocation failure modes surfaced by useDoorAccess. */
+export type GeoErrorKind = "denied" | "unsupported" | "timeout" | "unavailable";
+
 export interface DoorAccessInfo {
-  propertyId: string;
-  code: string; // keypad passcode, revealed once the guest is in range
-  unlockRadiusKm: number; // proximity threshold that reveals the passcode
-  checkInAt: string; // ISO datetime
-  checkOutAt: string; // ISO datetime — passcode stays valid until checkout
+  bookingId: string;
+  pin: string; // keypad passcode (e.g. "4831130") — empty string when locked
+  validFrom: string; // ISO datetime
+  validUntil: string; // ISO datetime — passcode stays valid until checkout
+  distanceMeters: number; // distance in meters from property
+  instructions: string; // instruction text from backend
 }

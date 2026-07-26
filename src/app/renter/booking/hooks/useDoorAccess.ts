@@ -1,143 +1,258 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getMyBookings, getSmartLockPin } from "@/src/app/renter/booking/bookingService";
-import type { DoorAccessInfo, DoorLockStatus } from "@/src/types/booking";
-import { formatShortDate, getDistanceInKm } from "@/src/lib/utils";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getSmartLockPin, getBookingById, type SmartLockPinResponse } from "@/src/app/renter/booking/bookingService";
+import type { DoorAccessInfo, DoorLockStatus, GeoErrorKind } from "@/src/types/booking";
+import { formatShortDate } from "@/src/lib/utils";
 
-const DEFAULT_MOCK_USER_LOCATION = { lat: 30.9756, lng: 28.648 };
+/** Seconds between GPS+API re-polls while the code is locked. */
+const POLL_INTERVAL_MS = 45_000;
 
-export const DOOR_CODE_LENGTH = 6;
+// ---------------------------------------------------------------------------
+// Geolocation helpers
+// ---------------------------------------------------------------------------
 
-interface UseDoorAccessOptions {
-  propertyId: string;
-  propertyLocation: { lat: number; lng: number };
-  userLocation?: { lat: number; lng: number };
+interface GeoResult {
+  lat: number;
+  lng: number;
 }
 
-export function useDoorAccess({
-  propertyId,
-  propertyLocation,
-  userLocation = DEFAULT_MOCK_USER_LOCATION,
-}: UseDoorAccessOptions) {
+function classifyGeoError(err: GeolocationPositionError): GeoErrorKind {
+  switch (err.code) {
+    case err.PERMISSION_DENIED:
+      return "denied";
+    case err.POSITION_UNAVAILABLE:
+      return "unavailable";
+    case err.TIMEOUT:
+      return "timeout";
+    default:
+      return "unavailable";
+  }
+}
+
+function getCurrentPosition(): Promise<GeoResult> {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => {
+        // High accuracy often times out on desktop Chrome / Windows without GPS hardware.
+        // Fall back to low accuracy (IP/Cell triangulation) if high accuracy timed out or unavailable.
+        if (err.code === err.TIMEOUT || err.code === err.POSITION_UNAVAILABLE) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+            (err2) => reject(err2),
+            { enableHighAccuracy: false, timeout: 10_000, maximumAge: 120_000 }
+          );
+        } else {
+          reject(err);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 6_000, maximumAge: 60_000 }
+    );
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hook
+// ---------------------------------------------------------------------------
+
+interface UseDoorAccessOptions {
+  /** The booking ID whose smart-lock code to fetch. */
+  bookingId: string | null;
+}
+
+export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
+  // Data returned from a SUCCESSFUL API response (HTTP 2xx).
   const [access, setAccess] = useState<DoorAccessInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Human-readable error message (from the backend or generated locally). */
   const [loadError, setLoadError] = useState<string | null>(null);
+  /** Geolocation-specific error type — drives the specialised permission-denied UI. */
+  const [geoError, setGeoError] = useState<GeoErrorKind | null>(null);
   const [copied, setCopied] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [pinError, setPinError] = useState<string | null>(null);
+  /** Property name sourced from the booking detail. */
+  const [propertyName, setPropertyName] = useState<string>("");
+  /** Checkout date from booking detail as fallback for display. */
+  const [bookingCheckOut, setBookingCheckOut] = useState<string>("");
 
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const unmountedRef = useRef(false);
+
+  // ------ core fetch ------
   const fetchAccess = useCallback(async () => {
+    if (!bookingId) {
+      setLoadError("No booking specified.");
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setLoadError(null);
-    try {
-      // 1. Fetch renter's bookings to find the active booking for the property
-      const bookingsResponse = await getMyBookings();
-      const bookings = bookingsResponse.data || [];
-      const activeBooking = bookings.find(
-        (b) => b.propertyId === propertyId || b.propertyName.toLowerCase().includes(propertyId.toLowerCase())
-      );
+    setGeoError(null);
 
-      if (!activeBooking) {
-        throw new Error("No active booking found for this property.");
-      }
-
-      // 2. Fetch the smart lock PIN using GPS coordinates
-      const pinResponse = await getSmartLockPin(
-        activeBooking.id,
-        userLocation.lat,
-        userLocation.lng
-      );
-
-      if (pinResponse.status === "success" && pinResponse.data) {
-        const pinData = pinResponse.data;
-        setAccess({
-          propertyId: pinData.property_id,
-          code: pinData.code,
-          unlockRadiusKm: pinData.unlock_radius_km,
-          checkInAt: pinData.check_in_at,
-          checkOutAt: pinData.check_out_at,
-        });
-      } else {
-        throw new Error("Failed to retrieve smart lock pin.");
-      }
-    } catch (err) {
-      // Fallback mock if API call fails
-      setAccess({
-        propertyId,
-        code: "482917",
-        unlockRadiusKm: 2,
-        checkInAt: new Date().toISOString(),
-        checkOutAt: new Date(Date.now() + 86400000 * 3).toISOString(),
-      });
-      console.error("Failed to load real door passcode. Using fallback mockup:", err);
-    } finally {
+    // 1. Geolocation ---------------------------------------------------
+    if (!navigator.geolocation) {
+      setGeoError("unsupported");
+      setLoadError("Your browser does not support geolocation.");
       setLoading(false);
+      return;
     }
-  }, [propertyId, userLocation.lat, userLocation.lng]);
 
+    let coords: GeoResult;
+    try {
+      coords = await getCurrentPosition();
+    } catch (err) {
+      const kind = classifyGeoError(err as GeolocationPositionError);
+      setGeoError(kind);
+      setLoadError(
+        kind === "denied"
+          ? "Location permission denied. Please enable location access in your browser settings and try again."
+          : kind === "timeout"
+          ? "Could not determine your location in time. Please try again."
+          : "Unable to determine your location. Please try again."
+      );
+      setLoading(false);
+      return;
+    }
+
+    if (unmountedRef.current) return;
+
+    // 2. Fetch booking detail for property name & fallback checkout ----
+    try {
+      const detail = await getBookingById(bookingId);
+      if (!unmountedRef.current) {
+        setPropertyName(detail.data.propertyName || "");
+        setBookingCheckOut(detail.data.checkOut || "");
+      }
+    } catch {
+      // Non-critical — we still proceed without a property name.
+    }
+
+    if (unmountedRef.current) return;
+
+    // 3. Smart Lock PIN API call ---------------------------------------
+    try {
+      const res = (await getSmartLockPin(
+        bookingId,
+        coords.lat,
+        coords.lng
+      )) as unknown as SmartLockPinResponse;
+
+      if (unmountedRef.current) return;
+
+      const data = res?.data;
+
+      if (!data || typeof data.pin !== "string") {
+        throw new Error("Unexpected response from the server.");
+      }
+
+      setAccess({
+        bookingId: data.booking_id ?? bookingId,
+        pin: data.pin ?? "",
+        validFrom: data.valid_from ?? "",
+        validUntil: data.valid_until ?? "",
+        distanceMeters: typeof data.distance_meters === "number" ? data.distance_meters : 0,
+        instructions: data.instructions ?? "",
+      });
+      setLoadError(null);
+    } catch (err: unknown) {
+      if (unmountedRef.current) return;
+
+      // Surface the backend's error.message verbatim — it's already
+      // user-appropriate for both "no smart lock configured" and "code not
+      // generated yet" (confirmed via live Postman testing).
+      const apiErr = err as { data?: { error?: { message?: string } }; message?: string };
+      const backendMessage =
+        apiErr?.data?.error?.message ?? apiErr?.message ?? "Something went wrong. Please try again.";
+
+      setLoadError(backendMessage);
+      setAccess(null);
+    } finally {
+      if (!unmountedRef.current) setLoading(false);
+    }
+  }, [bookingId]);
+
+  // ------ initial load ------
   useEffect(() => {
+    unmountedRef.current = false;
     fetchAccess();
+    return () => {
+      unmountedRef.current = true;
+    };
   }, [fetchAccess]);
 
-  const distanceKm = useMemo(
-    () =>
-      getDistanceInKm(
-        userLocation.lat,
-        userLocation.lng,
-        propertyLocation.lat,
-        propertyLocation.lng
-      ),
-    [propertyLocation, userLocation]
-  );
+  // ------ periodic polling (only while LOCKED and successfully loaded) ------
+  useEffect(() => {
+    const isLocked = access !== null && !access.pin;
+    if (!isLocked) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      return;
+    }
 
+    pollRef.current = setInterval(() => {
+      fetchAccess();
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [access, fetchAccess]);
+
+  // ------ derived values ------
   const status: DoorLockStatus | null = useMemo(() => {
     if (!access) return null;
-    return distanceKm <= access.unlockRadiusKm ? "unlocked" : "locked";
-  }, [access, distanceKm]);
-
-  const copyCode = useCallback(async () => {
-    if (!access) return;
-    await navigator.clipboard.writeText(access.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    // Server is the GPS gate: non-empty pin = unlocked, empty pin = locked.
+    return access.pin ? "unlocked" : "locked";
   }, [access]);
 
-  const submitCode = useCallback(
-    async (pin: string): Promise<boolean> => {
-      setVerifying(true);
-      setPinError(null);
-      try {
-        // Compare entered code with retrieved pin
-        const success = access !== null && pin === access.code;
-        if (!success) {
-          setPinError("Incorrect code. Please try again.");
-        }
-        return success;
-      } catch {
-        setPinError("Something went wrong verifying your code. Please try again.");
-        return false;
-      } finally {
-        setVerifying(false);
-      }
-    },
-    [access]
-  );
+  // Convert distance_meters to kilometers for UI display
+  const distanceKm = useMemo(() => {
+    if (!access) return 0;
+    return access.distanceMeters / 1000;
+  }, [access]);
+
+  const copyCode = useCallback(async () => {
+    if (!access?.pin) return;
+    try {
+      await navigator.clipboard.writeText(access.pin);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API can fail in insecure contexts — silent no-op.
+    }
+  }, [access]);
+
+  const validUntilDate = access?.validUntil ? new Date(access.validUntil) : null;
+  const validUntilLabel = validUntilDate && !isNaN(validUntilDate.getTime())
+    ? formatShortDate(validUntilDate)
+    : bookingCheckOut
+    ? formatShortDate(new Date(bookingCheckOut))
+    : "";
+
+  const validFromDate = access?.validFrom ? new Date(access.validFrom) : null;
+  const checkInLabel = validFromDate && !isNaN(validFromDate.getTime())
+    ? formatShortDate(validFromDate)
+    : "";
 
   return {
     loading,
     loadError,
+    geoError,
     refetch: fetchAccess,
     status,
-    code: access?.code ?? "",
+    pin: access?.pin ?? "",
     distanceKm,
-    unlockRadiusKm: access?.unlockRadiusKm ?? 0,
-    checkInLabel: access ? formatShortDate(new Date(access.checkInAt)) : "",
-    checkOutLabel: access ? formatShortDate(new Date(access.checkOutAt)) : "",
+    instructions: access?.instructions ?? "",
+    propertyName,
+    checkInLabel,
+    checkOutLabel: validUntilLabel,
     copied,
     copyCode,
-    verifying,
-    pinError,
-    submitCode,
   };
 }

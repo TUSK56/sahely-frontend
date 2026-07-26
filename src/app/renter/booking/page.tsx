@@ -123,7 +123,7 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
               is active, so this action is gated separately from the badge. */}
           {isActiveBooking(booking) && (
             <button
-              onClick={() => router.push(`${basePath}/booking/codeLocked`)}
+              onClick={() => router.push(`${basePath}/booking/codeLocked?bookingId=${booking.id}`)}
               className="flex items-center gap-2 bg-white backdrop-blur-sm border border-white/30 text-black text-xs font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors"
             >
               <LockOpen className="w-3.5 h-3.5 text-black" />

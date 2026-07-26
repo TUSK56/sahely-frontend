@@ -1,11 +1,35 @@
 import { ApiError, apiFetch } from "@/src/lib/api/client";
+import { getPropertyImages } from "@/src/lib/utils";
 import type { OwnerProperty, GetMyPropertiesResponse } from "@/src/types/ownerProperty";
+
+/**
+ * Normalizes a raw property record returned from owner API endpoints.
+ * Extracts cover-first ordered image URLs via getPropertyImages() and sets
+ * coverImageUrl so downstream components (dashboard, properties list, details,
+ * edit, preview, portfolio) receive clean normalized image data.
+ */
+export function normalizeOwnerProperty(raw: OwnerProperty): OwnerProperty {
+  if (!raw) return raw;
+  const rawRecord = raw as unknown as Record<string, unknown>;
+  const images = getPropertyImages(rawRecord);
+  const coverImageUrl =
+    raw.coverImageUrl ??
+    (typeof rawRecord.cover_image_url === "string" ? rawRecord.cover_image_url : undefined) ??
+    images[0] ??
+    null;
+  return {
+    ...raw,
+    images,
+    coverImageUrl,
+  };
+}
 
 export async function getMyProperties(): Promise<OwnerProperty[]> {
   const res = await apiFetch<GetMyPropertiesResponse>("/properties/mine", {
     method: "GET",
   });
-  return res.data;
+  const list = res.data ?? [];
+  return list.map(normalizeOwnerProperty);
 }
 
 export interface PropertyPayload {
@@ -39,7 +63,7 @@ export async function createProperty(
     method: "POST",
     body: JSON.stringify(payload),
   });
-  return res.data;
+  return normalizeOwnerProperty(res.data);
 }
 
 export async function updateProperty(
@@ -50,7 +74,7 @@ export async function updateProperty(
     method: "PATCH",
     body: JSON.stringify(payload),
   });
-  return res.data;
+  return normalizeOwnerProperty(res.data);
 }
 
 /**
@@ -147,7 +171,7 @@ export async function submitPropertyForReview(id: string): Promise<OwnerProperty
   const res = await apiFetch<SinglePropertyResponse>(`/properties/${id}/submit`, {
     method: "POST",
   });
-  return res.data;
+  return normalizeOwnerProperty(res.data);
 }
 
 export async function deleteProperty(propertyId: string): Promise<void> {

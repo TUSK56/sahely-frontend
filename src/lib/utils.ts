@@ -12,6 +12,7 @@ export function cn(...inputs: ClassValue[]) {
 // real image (missing/blank url, wrong type entirely).
 interface RawPropertyImageObject {
   url?: unknown;
+  image_url?: unknown;
   is_cover?: unknown;
   isCover?: unknown;
   sort_order?: unknown;
@@ -23,8 +24,13 @@ function toImageUrl(entry: unknown): string | null {
     return entry.trim().length > 0 ? entry : null;
   }
   if (entry && typeof entry === "object") {
-    const url = (entry as RawPropertyImageObject).url;
-    return typeof url === "string" && url.trim().length > 0 ? url : null;
+    const raw = entry as RawPropertyImageObject;
+    if (typeof raw.url === "string" && raw.url.trim().length > 0) {
+      return raw.url;
+    }
+    if (typeof raw.image_url === "string" && raw.image_url.trim().length > 0) {
+      return raw.image_url;
+    }
   }
   return null;
 }
@@ -63,8 +69,11 @@ export function filterValidImageUrls(images: unknown[]): string[] {
 interface PropertyImageSource {
   coverImageUrl?: unknown;
   coverImage?: unknown;
+  cover_image_url?: unknown;
+  cover_image?: unknown;
   imageUrl?: unknown;
   image?: unknown;
+  image_url?: unknown;
   images?: unknown;
 }
 
@@ -97,8 +106,11 @@ export function getPropertyImages(source: PropertyImageSource | null | undefined
   const candidates: unknown[] = [
     source.coverImageUrl,
     source.coverImage,
+    source.cover_image_url,
+    source.cover_image,
     source.imageUrl,
     source.image,
+    source.image_url,
     ...orderedEntries,
   ];
   return Array.from(new Set(filterValidImageUrls(candidates)));

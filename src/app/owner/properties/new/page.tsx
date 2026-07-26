@@ -64,6 +64,7 @@ const steps = [
 interface BasicInfo {
   title: string;
   type: string;
+  pricePerNight: string;
   description: string;
   bedrooms: number;
   beds: number;
@@ -79,6 +80,7 @@ interface BasicInfo {
 const initialBasicInfo: BasicInfo = {
   title: "",
   type: "",
+  pricePerNight: "",
   description: "",
   bedrooms: 3,
   beds: 5,
@@ -529,6 +531,7 @@ export default function AddNewPropertyPage() {
   const [propertyId, setPropertyId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
@@ -560,7 +563,7 @@ export default function AddNewPropertyPage() {
     bathrooms: info.bathrooms,
     max_guests: info.maxGuests,
     max_occupancy: info.maxGuests,
-    base_price_per_night: "0.00",
+    base_price_per_night: info.pricePerNight,
   });
 
   const buildLocationPayload = (): Partial<PropertyPayload> => ({
@@ -694,6 +697,14 @@ export default function AddNewPropertyPage() {
 
   const goToNextStep = async () => {
     setSaveError(null);
+    if (step === 1) {
+      const priceNum = Number(info.pricePerNight);
+      if (!info.pricePerNight || isNaN(priceNum) || priceNum < 1 || priceNum > 1000000) {
+        setPriceError("Enter a nightly price between 1 and 1,000,000 EGP");
+        return;
+      }
+      setPriceError(null);
+    }
     setIsSaving(true);
     try {
       if (step === 1) {
@@ -828,6 +839,22 @@ const handlePublish = async () => {
                       <option value="apartment">Apartment</option>
                     </select>
                   </div>
+                </div>
+
+                <div className="mb-5">
+                  <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Price per Night (EGP)</p>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000000}
+                    value={info.pricePerNight}
+                    onChange={(e) => update("pricePerNight", e.target.value)}
+                    placeholder="e.g., 3500"
+                    className="w-full text-sm border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
+                  />
+                  {priceError && (
+                    <p className="text-xs text-[#D64545] font-semibold mt-1.5">{priceError}</p>
+                  )}
                 </div>
 
                 <div className="mb-6">

@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Copy, Check, Info, Loader2, LockKeyhole, Unplug } from "lucide-react";
+import { ChevronLeft, Copy, Check, Info, LockKeyhole, Unplug, Navigation } from "lucide-react";
 import type { DoorLockStatus } from "@/src/types/booking";
 
 const PAGE_BG = "#0B1220";
@@ -11,82 +10,18 @@ const CODE_BOX_BG = "#0F1728";
 const MUTED = "#7C8698";
 const GOLD = "#C5A572";
 
-interface PinEntryProps {
-  length: number;
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  hasError?: boolean;
-}
-
-function PinEntry({ length, value, onChange, disabled, hasError }: PinEntryProps) {
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = Array.from({ length }, (_, i) => value[i] ?? "");
-
-  // Refocus the first box whenever a fresh error comes back
-  useEffect(() => {
-    if (hasError) inputRefs.current[0]?.focus();
-  }, [hasError]);
-
-  const handleChange = (index: number, raw: string) => {
-    const digit = raw.replace(/[^0-9]/g, "").slice(-1);
-    const next = digits.slice();
-    next[index] = digit;
-    onChange(next.join("").slice(0, length));
-    if (digit && index < length - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  return (
-    <div className="flex items-center justify-center gap-2">
-      {digits.map((digit, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            inputRefs.current[i] = el;
-          }}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxLength={1}
-          autoFocus={i === 0}
-          disabled={disabled}
-          value={digit}
-          onChange={(e) => handleChange(i, e.target.value)}
-          onKeyDown={(e) => handleKeyDown(i, e)}
-          aria-label={`Passcode digit ${i + 1}`}
-          className="flex h-10 w-8 items-center justify-center rounded-lg border text-center text-base font-bold text-white outline-none transition-colors disabled:opacity-50"
-          style={{
-            backgroundColor: CODE_BOX_BG,
-            borderColor: hasError ? "#DC2626" : "transparent",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
 interface DoorPasscodeCardProps {
   status: DoorLockStatus;
   propertyName: string;
   distanceKm: number;
-  unlockRadiusKm: number;
-  code: string;
+  unlockRadiusKm?: number;
+  pin: string;
+  instructions?: string;
   checkInLabel: string;
   checkOutLabel: string;
   copied: boolean;
   onCopyCode: () => void;
-  pinLength: number;
-  verifying: boolean;
-  pinError: string | null;
-  onSubmitCode: (pin: string) => void;
+  onGetDirections: () => void;
   onBack: () => void;
 }
 
@@ -94,27 +29,20 @@ export function DoorPasscodeCard({
   status,
   propertyName,
   distanceKm,
-  unlockRadiusKm,
-  code,
+  unlockRadiusKm = 2,
+  pin,
+  instructions,
   checkInLabel,
   checkOutLabel,
   copied,
   onCopyCode,
-  pinLength,
-  verifying,
-  pinError,
-  onSubmitCode,
+  onGetDirections,
   onBack,
 }: DoorPasscodeCardProps) {
   const isLocked = status === "locked";
-  const digits = code.split("");
-
-  const [pin, setPin] = useState("");
-  useEffect(() => {
-    if (pinError) setPin("");
-  }, [pinError]);
-
-  const isPinComplete = pin.length === pinLength;
+  const digits = pin ? pin.split("") : [];
+  // Dynamic PIN length: use actual PIN length if available, else default 6
+  const displayLength = digits.length > 0 ? digits.length : 6;
 
   return (
     <div
@@ -185,15 +113,21 @@ export function DoorPasscodeCard({
 
         <div className="mt-3">
           {isLocked ? (
-            <PinEntry
-              length={pinLength}
-              value={pin}
-              onChange={setPin}
-              disabled={verifying}
-              hasError={!!pinError}
-            />
+            /* Masked placeholder dots when locked — dynamically sized */
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {Array.from({ length: displayLength }).map((_, i) => (
+                <span
+                  key={i}
+                  className="flex h-10 w-8 items-center justify-center rounded-lg text-base font-bold text-white/30"
+                  style={{ backgroundColor: CODE_BOX_BG }}
+                >
+                  •
+                </span>
+              ))}
+            </div>
           ) : (
-            <div className="flex items-center justify-center gap-2">
+            /* Dynamic digit rendering — handles any PIN length (6, 7, etc.) */
+            <div className="flex items-center justify-center gap-2 flex-wrap">
               {digits.map((digit, i) => (
                 <span
                   key={i}
@@ -209,17 +143,13 @@ export function DoorPasscodeCard({
 
         <div className="mt-3.5 flex items-center justify-center">
           {isLocked ? (
-            pinError ? (
-              <span className="text-[11px] font-medium text-[#F87171]">{pinError}</span>
-            ) : (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white/70"
-                style={{ backgroundColor: CODE_BOX_BG }}
-              >
-                <LockKeyhole className="h-3 w-3" />
-                Locked until in range
-              </span>
-            )
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white/70"
+              style={{ backgroundColor: CODE_BOX_BG }}
+            >
+              <LockKeyhole className="h-3 w-3" />
+              Locked until in range
+            </span>
           ) : (
             <button
               onClick={onCopyCode}
@@ -240,7 +170,7 @@ export function DoorPasscodeCard({
             {isLocked ? "Distance" : "Valid until"}
           </p>
           <p className="mt-1 text-sm font-bold leading-snug text-white">
-            {isLocked ? `${distanceKm.toFixed(1)} km away` : `Checkout • ${checkOutLabel}`}
+            {isLocked ? `${distanceKm.toFixed(1)} km away` : checkOutLabel ? `Checkout • ${checkOutLabel}` : "Checkout"}
           </p>
         </div>
         <div className="rounded-xl px-3.5 py-3" style={{ backgroundColor: PANEL_BG }}>
@@ -253,31 +183,32 @@ export function DoorPasscodeCard({
         </div>
       </div>
 
-      {/* Info note */}
+      {/* Info note & Backend Instructions */}
       <div className="mt-3 flex items-start gap-2 px-0.5">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: MUTED }} />
         <p className="text-[11px] leading-relaxed" style={{ color: MUTED }}>
           {isLocked
             ? `The code appears automatically once you're within ${unlockRadiusKm} km of the property. Head over — it won't change until you check out.`
-            : `Revealed because you're within ${unlockRadiusKm} km of the property. Enter it on the door keypad — it won't change until you check out.`}
+            : instructions || `Revealed because you're within ${unlockRadiusKm} km of the property. Enter it on the door keypad — it won't change until you check out.`}
         </p>
       </div>
 
       {isLocked && (
         <button
-          onClick={() => onSubmitCode(pin)}
-          disabled={!isPinComplete || verifying}
-          className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-[#151B27] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={onGetDirections}
+          className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-[#151B27] transition-opacity hover:opacity-90"
           style={{ backgroundColor: GOLD }}
         >
-          {verifying && <Loader2 className="h-4 w-4 animate-spin" />}
-          {verifying ? "Verifying…" : "Get Directions"}
+          <Navigation className="h-4 w-4" />
+          Get Directions
         </button>
       )}
 
-      <p className={`text-center text-[11px] ${isLocked ? "mt-3" : "mt-6"}`} style={{ color: MUTED }}>
-        Check-in: {checkInLabel} • Check-out: {checkOutLabel}
-      </p>
+      {(checkInLabel || checkOutLabel) && (
+        <p className={`text-center text-[11px] ${isLocked ? "mt-3" : "mt-6"}`} style={{ color: MUTED }}>
+          {checkInLabel && `Check-in: ${checkInLabel}`} {checkInLabel && checkOutLabel && "•"} {checkOutLabel && `Check-out: ${checkOutLabel}`}
+        </p>
+      )}
     </div>
   );
 }

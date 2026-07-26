@@ -13,6 +13,7 @@ import {
   Calendar as CalendarIcon,
 } from "lucide-react";
 import React from "react";
+import { getPropertyImages } from "@/src/lib/utils";
 
 interface PropertyDetail {
   title: string;
@@ -42,7 +43,7 @@ const azureBeachVillaData: PropertyDetail = {
   price: 4500,
   rating: 4.8,
   reviewsCount: 12,
-  image: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1200&q=80",
+  image: "",
   tags: ["Villa", "320 m²", "6 Guests", "Pool"],
   statusText: "Live",
   ownerName: "Layla Mansour",
@@ -63,14 +64,14 @@ const mockDataMap: Record<string, Partial<PropertyDetail>> = {
     title: "Marassi Chalet",
     location: "Marassi, Sidi Abdel Rahman",
     tags: ["Chalet", "240 m²", "8 Guests", "Sea View"],
-    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=1200&q=80",
+    image: "",
     commissionEarned: 32000,
   },
   "ref-3": {
     title: "Cyan Villa",
     location: "Marassi, Sidi Abdel Rahman",
     tags: ["Chalet", "280 m²", "6 Guests", "Sea View"],
-    image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
+    image: "",
     commissionEarned: 38500,
   },
 };
@@ -80,10 +81,16 @@ export default function ReferredPropertyDetailPage() {
   const params = useParams();
   const propertyId = params?.id as string;
 
-  // Retrieve property detailed info, defaulting to Azure Beach Villa
-  const propertyDetails: PropertyDetail = {
+  // Retrieve property detailed info, resolving image via getPropertyImages()
+  const rawTarget = {
     ...azureBeachVillaData,
     ...(mockDataMap[propertyId] || {}),
+  };
+  const resolvedImage = getPropertyImages(rawTarget)[0] ?? rawTarget.image;
+
+  const propertyDetails: PropertyDetail = {
+    ...rawTarget,
+    image: resolvedImage,
   };
 
   // Calendar dates details for June 2026
@@ -156,13 +163,23 @@ export default function ReferredPropertyDetailPage() {
           {/* Property Banner Card */}
           <div className="bg-white rounded-[24px] overflow-hidden shadow-sm border border-gray-100 mb-6">
             {/* Cover Image Block */}
-            <div className="relative h-64 md:h-80 overflow-hidden">
-              <img
-                src={propertyDetails.image}
-                alt={propertyDetails.title}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="relative h-64 md:h-80 overflow-hidden bg-[#EAEAEA]">
+              {propertyDetails.image ? (
+                <img
+                  src={propertyDetails.image}
+                  alt={propertyDetails.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                    <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                    <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
               
               {/* Status Badge */}
               <span className="absolute top-4 right-4 bg-[#1B7A43] text-white text-[10px] font-bold px-3.5 py-1.5 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5">

@@ -44,7 +44,7 @@ const upcomingCheckIns: UpcomingCheckIn[] = [
   {
     id: "checkin-1",
     propertyName: "Palm Chalet",
-    propertyImage: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=200&q=80",
+    propertyImage: "",
     guestName: "Yousr A.",
     dates: "Jun 19",
     profit: 500,
@@ -52,7 +52,7 @@ const upcomingCheckIns: UpcomingCheckIn[] = [
   {
     id: "checkin-2",
     propertyName: "Dune House",
-    propertyImage: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=200&q=80",
+    propertyImage: "",
     guestName: "Sarah M.",
     dates: "Jun 22",
     profit: 860,
@@ -73,12 +73,22 @@ function PropertyCard({ property }: { property: WishlistItem }) {
       onClick={() => router.push(`/broker/property/${property.id}`)}
       className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 group border border-gray-100 cursor-pointer"
     >
-      <div className="relative h-40 overflow-hidden">
-        <img
-          src={property.image}
-          alt={property.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+      <div className="relative h-40 overflow-hidden bg-[#EAEAEA]">
+        {property.image ? (
+          <img
+            src={property.image}
+            alt={property.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </div>
+        )}
         {property.badge && (
           <span className="absolute bottom-3 left-3 bg-[#1B2A41] text-white text-[9px] font-bold px-2 py-1 rounded tracking-wider uppercase">
             {property.badge}
@@ -533,11 +543,21 @@ export default function BrokerDashboardPage() {
                   className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between hover:shadow-md transition-shadow"
                 >
                   <div className="flex items-center gap-3">
-                    <img
-                      src={checkin.propertyImage}
-                      alt={checkin.propertyName}
-                      className="w-11 h-11 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
-                    />
+                    {checkin.propertyImage ? (
+                      <img
+                        src={checkin.propertyImage}
+                        alt={checkin.propertyName}
+                        className="w-11 h-11 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-xl bg-[#EAEAEA] border border-gray-100 flex items-center justify-center text-[#B8BCC4] shrink-0">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                          <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                          <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                          <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+                        </svg>
+                      </div>
+                    )}
                     <div>
                       <p className="text-sm font-semibold text-[#1A1A1A] mb-0.5">
                         {checkin.propertyName}

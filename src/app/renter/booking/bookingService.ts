@@ -218,14 +218,14 @@ export interface ReceiptResponse {
 }
 
 export interface SmartLockPinResponse {
-  status: string;
+  success: boolean;
   data: {
-    property_id: string;
-    code: string;
-    unlock_radius_km: number;
-    check_in_at: string;
-    check_out_at: string;
-    distance_km?: number;
+    booking_id: string;
+    pin: string;
+    valid_from: string;
+    valid_until: string;
+    distance_meters: number;
+    instructions: string;
   };
 }
 
