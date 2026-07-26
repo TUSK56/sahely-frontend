@@ -2,11 +2,11 @@ import type { WishlistItem } from "@/src/lib/wishlistStore";
 import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 
 export const FALLBACK_IMAGES: Record<string, string> = {
-  chalet: "",
-  villa: "",
-  studio: "",
-  apartment: "",
-  default: "",
+  chalet: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?w=800&q=80",
+  villa: "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=800&q=80",
+  studio: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800&q=80",
+  apartment: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&q=80",
+  default: "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80",
 };
 
 // Maps the actual backend property shape to WishlistItem.
@@ -25,11 +25,9 @@ export function mapApiPropertyToWishlistItem(p: any): WishlistItem {
 
   const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 4.8;
   const type = (p.propertyType ?? p.property_type ?? p.type ?? "chalet").toLowerCase();
-
-  // Extract cover-first normalized image URL from real property data.
-  // When zero images are available, returns "" so downstream UI renders
-  // a clean neutral placeholder box rather than static stock photos.
-  const image = getPropertyImages(p)[0] ?? "";
+  // A themed stock photo is the last resort only when the property truly
+  // has no image of its own under any field name.
+  const image = getPropertyImages(p)[0] || FALLBACK_IMAGES[type] || FALLBACK_IMAGES.default;
 
   return {
     id: p.id,
@@ -77,7 +75,7 @@ export function mapWishlistDetailPropertyToItem(p: any, category: string): Wishl
 
   const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 0;
 
-  const image = getPropertyImages(p)[0] ?? "";
+  const image = getPropertyImages(p)[0] || FALLBACK_IMAGES.default;
 
   return {
     id: p.id,

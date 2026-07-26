@@ -70,11 +70,46 @@ export async function updateFcmToken(fcmToken: string): Promise<void> {
   });
 }
 
-export async function getUserPublicProfile(userId: string): Promise<UserProfile> {
-  return apiFetch<UserProfile>(`/users/${userId}`, {
+export interface PublicUserProfile {
+  id: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  role?: string;
+}
+
+interface RawPublicUserProfile {
+  id: string;
+  first_name?: string;
+  last_name?: string;
+  avatar_url?: string | null;
+  role?: string;
+}
+
+interface GetUserPublicProfileResponse {
+  success: boolean;
+  data: RawPublicUserProfile;
+}
+
+// Confirmed live: GET /users/:id returns a privacy-filtered snake_case shape
+// wrapped in {success, data} — { id, first_name, last_name, avatar_url, role }
+// only (no email/kycStatus/aboutYou/etc., unlike the authenticated /users/me
+// response UserProfile above models) — this previously returned the raw
+// envelope cast as UserProfile, so every field read off it was silently
+// undefined. Normalized here so callers get real camelCase values.
+export async function getUserPublicProfile(userId: string): Promise<PublicUserProfile> {
+  const res = await apiFetch<GetUserPublicProfileResponse>(`/users/${userId}`, {
     method: "GET",
     auth: false,
   });
+  const raw = res.data;
+  return {
+    id: raw.id,
+    firstName: raw.first_name ?? "",
+    lastName: raw.last_name ?? "",
+    avatarUrl: raw.avatar_url ?? null,
+    role: raw.role,
+  };
 }
 
 export interface ChangePasswordPayload {

@@ -1,4 +1,8 @@
 export interface OwnerBookingRenter {
+  // Confirmed live on GET /bookings/pending-approval. Optional since it
+  // hasn't been independently confirmed on the other booking-type endpoints
+  // (active/past/approved/declined) that share this same type.
+  id?: string;
   firstName: string;
   lastName: string;
   avatarUrl: string;
@@ -6,6 +10,9 @@ export interface OwnerBookingRenter {
 
 export interface OwnerBooking {
   id: string;
+  // Confirmed live on GET /bookings/pending-approval, alongside renter.id
+  // above (same value, different location) — optional for the same reason.
+  renterId?: string;
   renter: OwnerBookingRenter;
   propertyId: string;
   checkIn: string;

@@ -8,17 +8,13 @@ import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { addPropertyImage, removePropertyImage, setPropertyCoverImage, updateProperty } from "@/src/services/ownerPropertyService";
 import type { PropertyPayload } from "@/src/services/ownerPropertyService";
 import { uploadPropertyImage } from "@/src/lib/api/uploads";
+import { getPropertyImages } from "@/src/lib/utils";
 
 // Photos aren't wired to a real endpoint yet on this page — keeping the
 // existing static gallery shape until "Add Property Image" is hooked up here.
 // Amenities aren't part of the confirmed Update Property payload yet —
 // kept local-only until a backend field/endpoint exists for them.
 const initialAmenities = ["Pool", "WiFi", "AC", "Smart Lock"];
-
-interface ImageInfo {
-  id: string;
-  url: string;
-}
 
 export default function EditPropertyPage() {
   const router = useRouter();
@@ -35,9 +31,8 @@ export default function EditPropertyPage() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<ImageInfo[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
-  const [coverImageId, setCoverImageId] = useState<string | null>(null);
   const [isPhotoUpdating, setIsPhotoUpdating] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -52,48 +47,9 @@ export default function EditPropertyPage() {
       setPrice(rate);
       setSavedPrice(rate);
       setDescription(property.description ?? "");
-
-      const rawRecord = property as unknown as Record<string, unknown>;
-      const rawImages = Array.isArray(rawRecord.images) ? rawRecord.images : [];
-      const photoItems: ImageInfo[] = [];
-      let coverItem: ImageInfo | null = null;
-
-      for (const entry of rawImages) {
-        if (entry && typeof entry === "object") {
-          const entryRecord = entry as Record<string, unknown>;
-          const id = typeof entryRecord.id === "string" ? entryRecord.id : null;
-          const url =
-            typeof entryRecord.url === "string"
-              ? entryRecord.url
-              : typeof entryRecord.image_url === "string"
-              ? entryRecord.image_url
-              : null;
-
-          if (id && url) {
-            const item: ImageInfo = { id, url };
-            photoItems.push(item);
-            if (entryRecord.is_cover || entryRecord.isCover) {
-              coverItem = item;
-            }
-          }
-        }
-      }
-
-      setPhotos(photoItems);
-
-      if (coverItem) {
-        setCoverImageUrl(coverItem.url);
-        setCoverImageId(coverItem.id);
-      } else if (photoItems.length > 0) {
-        setCoverImageUrl(photoItems[0].url);
-        setCoverImageId(photoItems[0].id);
-      } else if (property.coverImageUrl) {
-        setCoverImageUrl(property.coverImageUrl);
-        setCoverImageId(null);
-      } else {
-        setCoverImageUrl(null);
-        setCoverImageId(null);
-      }
+      const allPhotos = getPropertyImages(property);
+      setPhotos(allPhotos);
+      setCoverImageUrl(property.coverImageUrl ?? allPhotos[0] ?? null);
     });
   }, [property]);
 
@@ -126,13 +82,8 @@ export default function EditPropertyPage() {
     setPhotoError(null);
     try {
       const { publicUrl } = await uploadPropertyImage(file, property.id);
-      const addedImage = await addPropertyImage(property.id, publicUrl);
-      setPhotos((current) => {
-        if (current.some((p) => p.id === addedImage.id)) {
-          return current;
-        }
-        return [...current, { id: addedImage.id, url: publicUrl }];
-      });
+      await addPropertyImage(property.id, publicUrl);
+      setPhotos((current) => Array.from(new Set([...current, publicUrl])));
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : "Failed to upload photo");
     } finally {
@@ -141,14 +92,13 @@ export default function EditPropertyPage() {
     }
   };
 
-  const handleSetCover = async (photo: ImageInfo) => {
+  const handleSetCover = async (imageUrl: string) => {
     if (!property) return;
     setIsPhotoUpdating(true);
     setPhotoError(null);
     try {
-      await setPropertyCoverImage(property.id, photo.id);
-      setCoverImageUrl(photo.url);
-      setCoverImageId(photo.id);
+      await setPropertyCoverImage(property.id, imageUrl);
+      setCoverImageUrl(imageUrl);
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : "Failed to set cover photo");
     } finally {
@@ -156,17 +106,14 @@ export default function EditPropertyPage() {
     }
   };
 
-  const handleRemovePhoto = async (photo: ImageInfo) => {
+  const handleRemovePhoto = async (imageUrl: string) => {
     if (!property) return;
     setIsPhotoUpdating(true);
     setPhotoError(null);
     try {
-      await removePropertyImage(property.id, photo.id);
-      setPhotos((current) => current.filter((p) => p.id !== photo.id));
-      if (coverImageId === photo.id) {
-        setCoverImageUrl(null);
-        setCoverImageId(null);
-      }
+      await removePropertyImage(property.id, imageUrl);
+      setPhotos((current) => current.filter((photo) => photo !== imageUrl));
+      if (coverImageUrl === imageUrl) setCoverImageUrl(null);
     } catch (e) {
       setPhotoError(e instanceof Error ? e.message : "Failed to remove photo");
     } finally {
@@ -304,35 +251,18 @@ export default function EditPropertyPage() {
                 <div className="grid grid-cols-4 gap-4">
                   {photos.map((photo) => (
                     <div
-                      key={photo.id}
+                      key={photo}
                       className="relative h-56 rounded-2xl overflow-hidden border border-gray-100 group"
                     >
-                      <img src={photo.url} alt="Property" className="w-full h-full object-cover" />
-                      {coverImageId === photo.id && (
+                      <img src={photo} alt="Property" className="w-full h-full object-cover" />
+                      {coverImageUrl === photo && (
                         <span className="absolute top-2 left-2 bg-[#C9A04A] text-white text-[9px] font-bold px-2.5 py-1 rounded-md">
                           COVER
                         </span>
                       )}
                       <div className="absolute inset-x-2 bottom-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        {coverImageId !== photo.id && (
-                          <button
-                            type="button"
-                            onClick={() => handleSetCover(photo)}
-                            disabled={isPhotoUpdating}
-                            className="rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50"
-                          >
-                            Set cover
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleRemovePhoto(photo)}
-                          disabled={isPhotoUpdating}
-                          aria-label="Remove photo"
-                          className="ml-auto rounded-md bg-black/60 p-1 text-white disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {coverImageUrl !== photo && <button type="button" onClick={() => handleSetCover(photo)} disabled={isPhotoUpdating} className="rounded-md bg-black/60 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-50">Set cover</button>}
+                        <button type="button" onClick={() => handleRemovePhoto(photo)} disabled={isPhotoUpdating} aria-label="Remove photo" className="ml-auto rounded-md bg-black/60 p-1 text-white disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     </div>
                   ))}
@@ -371,7 +301,7 @@ export default function EditPropertyPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value.slice(0, maxLength))}
                   rows={4}
-                  className="w-full text-sm text-[#1A1A1A] border border-[#EDE8E0] rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
+                  className="w-full text-sm text-[#1A1A1A] border border-gray-100 rounded-xl px-4 py-3 outline-none focus:border-[#C5A572] transition-colors resize-none"
                 />
                 <p className="text-right text-[10px] text-[#9AA1AC] mt-1">
                   {description.length} / {maxLength}

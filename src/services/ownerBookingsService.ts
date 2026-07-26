@@ -36,6 +36,14 @@ function resolveGuestName(booking: OwnerBooking): string {
   return [booking.renter?.firstName, booking.renter?.lastName].filter(Boolean).join(" ").trim() || "Renter";
 }
 
+// Confirmed live on GET /bookings/pending-approval: both booking.renterId
+// and booking.renter.id carry the same real user id. Neither is guaranteed
+// present on every booking-type endpoint, so this resolves to undefined
+// rather than a fabricated value when both are missing.
+function resolveRenterId(booking: OwnerBooking): string | undefined {
+  return booking.renterId || booking.renter?.id || undefined;
+}
+
 function resolvePropertyName(property?: OwnerProperty): string {
   return property?.title || "Property";
 }
@@ -187,6 +195,16 @@ function formatDetailDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : formatDate(date);
 }
 
+// Check-in date + 1 day, matching the app's "released 24h after check-in"
+// payout-timing policy — a mechanical derivation of the real check-in date,
+// never an invented one.
+function resolvePayoutExpectedDate(checkIn: string): string {
+  const date = new Date(checkIn);
+  if (Number.isNaN(date.getTime())) return "";
+  date.setDate(date.getDate() + 1);
+  return formatDate(date);
+}
+
 // No time-of-day, guest rating, or repeat-stays count exists on the
 // booking/renter contract, so checkIn/checkOut show date only, and
 // guest.rating/showRateGuest are left undefined (ActiveBookingGuest and
@@ -299,14 +317,30 @@ export async function getPendingOwnerRequestCards(): Promise<PendingRequest[]> {
   return bookings.map((booking) => mapOwnerBookingToPendingRequest(booking, propertiesById.get(booking.propertyId)));
 }
 
-async function getPendingOwnerBookingById(
+// A request notification is created the moment a booking enters
+// pending-approval, but the booking doesn't stay there: by the time an
+// older notification is opened, the owner (or an auto-expiry) may already
+// have moved it to approved/declined/active/past. Looking it up in only
+// the pending-approval bucket — confirmed live to return solely
+// PENDING_OWNER_APPROVAL bookings, unlike "approved"/"declined" which mix
+// statuses — made every one of those since-resolved bookings resolve to
+// null, and the page had no way to distinguish that from a truly
+// non-existent booking. Checking every bucket the owner's bookings are
+// split across (the same ones already confirmed for the Requests/Bookings
+// tabs) keeps this resolvable for the booking's entire lifecycle, in this
+// one place, instead of the page guessing which bucket to call.
+async function getOwnerBookingByIdAnyStatus(
   id: string
 ): Promise<{ booking: OwnerBooking; property?: OwnerProperty } | null> {
-  const [bookings, propertiesById] = await Promise.all([
+  const [pending, active, past, approved, declined, propertiesById] = await Promise.all([
     getPendingApprovalBookings(),
+    getOwnerBookingsByType("active"),
+    getOwnerBookingsByType("past"),
+    getOwnerBookingsByType("approved"),
+    getOwnerBookingsByType("declined"),
     getOwnerPropertiesById(),
   ]);
-  const booking = bookings.find((b) => b.id === id);
+  const booking = [pending, active, past, approved, declined].flat().find((b) => b.id === id);
   if (!booking) return null;
   return { booking, property: propertiesById.get(booking.propertyId) };
 }
@@ -315,9 +349,12 @@ async function getPendingOwnerBookingById(
 // on the booking/renter contract, so they're left undefined/false (the page
 // already omits those sections when absent) rather than inventing content —
 // guestNote maps to the real `specialRequests` field instead of being blank.
+// rating/staysCount/reviewCount/idVerified are enriched separately by the
+// renter-profile page itself (GET /users/:id + reviews), not invented here.
 export function mapOwnerBookingToRequestDetail(booking: OwnerBooking, property?: OwnerProperty): RequestDetail {
   return {
     id: booking.id,
+    renterId: resolveRenterId(booking),
     guestName: resolveGuestName(booking),
     guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
     rating: undefined,
@@ -325,18 +362,30 @@ export function mapOwnerBookingToRequestDetail(booking: OwnerBooking, property?:
     reviewCount: undefined,
     idVerified: false,
     propertyName: resolvePropertyName(property),
+    location: resolvePropertyLocation(property),
+    images: resolvePropertyImages(property),
+    status: booking.status,
+    checkIn: formatDetailDate(booking.checkIn),
+    checkOut: formatDetailDate(booking.checkOut),
+    checkInDate: booking.checkIn,
+    checkOutDate: booking.checkOut,
     dateRange: formatDateRange(booking.checkIn, booking.checkOut),
     guestsBreakdown: pluralize(booking.numberOfGuests, "guest"),
+    numberOfGuests: booking.numberOfGuests,
     childrenAges: undefined,
     orderNo: `SHLY-${booking.id.slice(0, 8).toUpperCase()}`,
+    propertyId: booking.propertyId,
+    nights: booking.numberOfNights,
+    totalCharged: booking.totalCharged,
     payout: booking.ownerPayout,
+    payoutExpectedDate: resolvePayoutExpectedDate(booking.checkIn),
     guestNote: booking.specialRequests || undefined,
     hostReview: undefined,
   };
 }
 
 export async function getOwnerRequestDetail(id: string): Promise<RequestDetail | null> {
-  const result = await getPendingOwnerBookingById(id);
+  const result = await getOwnerBookingByIdAnyStatus(id);
   if (!result) return null;
   return mapOwnerBookingToRequestDetail(result.booking, result.property);
 }

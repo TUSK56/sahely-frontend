@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from "react";
 import {
   calculateBookingPrice,
   createBooking,
+  parseBookingCalculation,
 } from "@/src/app/renter/booking/bookingService";
-import type { BookingPayload, BookingPriceBreakdown, BookingResponse } from "@/src/types/booking";
+import type { BookingPayload, BookingCalculation, BookingResponse } from "@/src/types/booking";
 import { toDateOnlyString } from "@/src/lib/utils";
 
 interface UseBookingOptions {
@@ -23,7 +24,7 @@ interface UseBookingReturn {
   bookingError: string | null;
   bookingSuccess: boolean;
   bookingResponse: BookingResponse | null;
-  priceBreakdown: BookingPriceBreakdown | null;
+  priceBreakdown: BookingCalculation | null;
   isPriceLoading: boolean;
   priceError: string | null;
   setCheckIn: (date: Date | null) => void;
@@ -50,7 +51,7 @@ export function useBooking({
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [bookingResponse, setBookingResponse] = useState<BookingResponse | null>(null);
-  const [priceBreakdown, setPriceBreakdown] = useState<BookingPriceBreakdown | null>(null);
+  const [priceBreakdown, setPriceBreakdown] = useState<BookingCalculation | null>(null);
   const [isPriceLoading, setIsPriceLoading] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
 
@@ -106,22 +107,7 @@ export function useBooking({
         }
 
         if (active) {
-          const apiData = response.data;
-          const subtotal = Number(apiData.base_amount);
-          const serviceFeeAmount = Number(apiData.service_fee);
-          const securityDeposit = Number(apiData.security_deposit);
-          const total = Number(apiData.total_charged);
-          setPriceBreakdown({
-            nights: apiData.number_of_nights,
-            pricePerNight: apiData.number_of_nights > 0 ? subtotal / apiData.number_of_nights : 0,
-            subtotal,
-            serviceFee: serviceFeeAmount,
-            securityDeposit,
-            // Exact remainder of backend-given numbers, never an assumed rate — the
-            // backend doesn't break this portion out into its own field.
-            otherFees: total - subtotal - serviceFeeAmount - securityDeposit,
-            total,
-          });
+          setPriceBreakdown(parseBookingCalculation(response.data));
           setPriceError(null);
         }
       } catch (err) {
