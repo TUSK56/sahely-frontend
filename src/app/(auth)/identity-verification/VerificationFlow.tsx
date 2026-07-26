@@ -10,11 +10,10 @@ import { uploadIdentityVerificationImage } from "@/src/lib/api/uploads";
 import { getVerificationStatus, scanVerificationQr, startLiveness, startVerification, submitLiveness, submitVerificationDocuments } from "@/src/lib/api/identity-verification";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
-type DesktopState = "starting" | "waiting" | "scanned" | "verified" | "failed" | "expired" | "error";
+type DesktopState = "starting" | "waiting" | "scanned" | "verified" | "in_review" | "failed" | "expired" | "error";
 type Step = "connecting" | "selfie" | "selfiePreview" | "livenessSubmitting" | "front" | "frontPreview" | "back" | "backPreview" | "uploading" | "verifying" | "success" | "error";
 type FlowPoint = "selfie" | "front" | "back" | "submitting" | "done";
 type UploadState = "idle" | "uploading" | "uploaded" | "error";
-const COMPLETE = new Set(["verified", "completed"]); const FAILED = new Set(["failed", "rejected", "expired", "cancelled"]);
 function firstString(value: unknown, keys: string[]) { if (!value || typeof value !== "object") return undefined; const record = value as Record<string, unknown>; return keys.map((key) => record[key]).find((item): item is string => typeof item === "string" && item.length > 0); }
 
 export default function VerificationFlow() { const token = useSearchParams().get("qr_token"); return token ? <MobileFlow qrToken={token} /> : <DesktopFlow />; }
@@ -25,20 +24,73 @@ function DesktopFlow() {
   useEffect(() => { if (!started.current) { started.current = true; void createSession(); } // create one backend session per visit
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { if (!sessionId || !["waiting", "scanned"].includes(state)) return; let cancelled = false; const poll = async () => { try { const data = await getVerificationStatus(sessionId); const status = String(data.status ?? "").toLowerCase(); if (COMPLETE.has(status)) { setState("verified"); setMessage("Identity verified. Taking you to the next step…"); const registrationId = getSessionId(); if (registrationId) { await skipCardStep6(registrationId); const result = await completeRegistration(registrationId); saveRegistrationDraft({ ...result, registrationComplete: true, identityVerified: true }); } if (!cancelled) router.replace("/welcome"); } else if (FAILED.has(status)) { setState(status === "expired" ? "expired" : "failed"); setMessage(status === "expired" ? "This QR code expired." : "Verification could not be completed."); } else if (["scanned", "liveness", "processing", "verifying"].includes(status)) { setState("scanned"); setMessage("Phone connected — completing verification…"); } } catch { /* the next poll retries */ } }; void poll(); const timer = window.setInterval(poll, 3000); return () => { cancelled = true; window.clearInterval(timer); }; }, [router, sessionId, state]);
+  useEffect(() => {
+    if (!sessionId || !["waiting", "scanned"].includes(state)) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const data = await getVerificationStatus(sessionId);
+        const stateVal = String(data.state ?? "").toLowerCase();
+        const sessionStatusVal = String(data.session_status ?? "").toLowerCase();
+
+        if (stateVal === "completed") {
+          setState("verified");
+          setMessage("Identity verified. Taking you to the next step…");
+          const registrationId = getSessionId();
+          if (registrationId) {
+            await skipCardStep6(registrationId);
+            const result = await completeRegistration(registrationId);
+            saveRegistrationDraft({ ...result, registrationComplete: true, identityVerified: true });
+          }
+          if (!cancelled) router.replace("/welcome");
+        } else if (stateVal === "in_review") {
+          setState("in_review");
+          setMessage("Your documents are under manual review, we'll notify you once complete.");
+        } else if (stateVal === "failed") {
+          if (sessionStatusVal === "expired") {
+            setState("expired");
+            setMessage("This QR code expired.");
+          } else if (sessionStatusVal === "liveness_passed") {
+            setState("failed");
+            setMessage("Document verification failed. Verification could not be completed.");
+          } else {
+            setState("failed");
+            setMessage("Verification could not be completed.");
+          }
+        } else if (stateVal === "in_progress") {
+          if (["in_progress", "liveness_passed", "qr_issued"].includes(sessionStatusVal)) {
+            setState("scanned");
+            setMessage("Phone connected — completing verification…");
+          }
+        } else {
+          console.warn("Received unexpected verification state:", data.state, data);
+        }
+      } catch {
+        /* the next poll retries */
+      }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [router, sessionId, state]);
   const qr = token && typeof window !== "undefined" ? `${window.location.origin}/identity-verification?qr_token=${encodeURIComponent(token)}` : "";
-  return <DesktopShell title="Verify your identity from your phone" subtitle="Scan this secure QR code with your phone to take your selfie and photograph your ID."><div className="flex flex-col items-center gap-5 p-6">{qr && state !== "expired" ? <QRCodeSVG value={qr} size={224} level="M" includeMargin /> : <Loader2 className="m-20 h-10 w-10 animate-spin" style={{ color: colors.accent }} />}<Notice message={message} error={["error", "failed", "expired"].includes(state)} />{["error", "failed", "expired"].includes(state) && <button className="primary-button" onClick={() => void createSession()}><RefreshCw className="h-4 w-4" /> Generate a new QR code</button>}</div></DesktopShell>;
+  return <DesktopShell title="Verify your identity from your phone" subtitle="Scan this secure QR code with your phone to take your selfie and photograph your ID."><div className="flex flex-col items-center gap-5 p-6">{qr && !["expired", "in_review", "verified"].includes(state) ? <QRCodeSVG value={qr} size={224} level="M" includeMargin /> : state === "in_review" ? <ShieldCheck className="m-12 h-16 w-16" style={{ color: colors.accent }} /> : <Loader2 className="m-20 h-10 w-10 animate-spin" style={{ color: colors.accent }} />}<Notice message={message} error={["error", "failed", "expired"].includes(state)} />{["error", "failed", "expired"].includes(state) && <button className="primary-button" onClick={() => void createSession()}><RefreshCw className="h-4 w-4" /> Generate a new QR code</button>}</div></DesktopShell>;
 }
 
 function MobileFlow({ qrToken }: { qrToken: string }) {
-  const [step, setStep] = useState<Step>("connecting"); const [message, setMessage] = useState("Connecting securely…"); const [sessionToken, setSessionToken] = useState(""); const [livenessId, setLivenessId] = useState(""); const [selfie, setSelfie] = useState<Blob>(); const [front, setFront] = useState<Blob>(); const [back, setBack] = useState<Blob>(); const [frontUpload, setFrontUpload] = useState<UploadState>("idle"); const [backUpload, setBackUpload] = useState<UploadState>("idle"); const [retryDocument, setRetryDocument] = useState<"front" | "back">("front"); const initiated = useRef(false);
+  const [step, setStep] = useState<Step>("connecting"); const [message, setMessage] = useState("Connecting securely…"); const [sessionToken, setSessionToken] = useState(""); const [livenessId, setLivenessId] = useState(""); const [selfie, setSelfie] = useState<Blob>(); const [selfieKey, setSelfieKey] = useState(""); const [front, setFront] = useState<Blob>(); const [back, setBack] = useState<Blob>(); const [frontUpload, setFrontUpload] = useState<UploadState>("idle"); const [backUpload, setBackUpload] = useState<UploadState>("idle"); const [retryDocument, setRetryDocument] = useState<"front" | "back">("front"); const initiated = useRef(false);
   useEffect(() => { if (initiated.current) return; initiated.current = true; void (async () => { try { const scan = await scanVerificationQr(qrToken); const token = firstString(scan, ["verification_session_token", "session_token"]); if (!token) throw new Error("This QR code is invalid or has expired."); setSessionToken(token); const liveness = await startLiveness(token); const id = firstString(liveness, ["liveness_session_id", "session_id", "id"]); if (!id) throw new Error("Could not initialize the liveness check."); setLivenessId(id); setStep("selfie"); setMessage("Center your face in the frame and hold still."); } catch (error) { setStep("error"); setMessage(error instanceof Error ? error.message : "We couldn’t connect this phone to your session."); } })(); }, [qrToken]);
  const confirmSelfie = async () => {
   if (!sessionToken || !livenessId || !selfie) return;
   setStep("livenessSubmitting");
   setMessage("Confirming your liveness…");
   try {
-    const result = await submitLiveness(sessionToken, livenessId);
+    const key = await uploadIdentityVerificationImage(selfie, sessionToken, "VERIFICATION_IMAGE");
+    setSelfieKey(key);
+    const result = await submitLiveness(sessionToken, livenessId, key);
     const isLive = (result as { live?: boolean })?.live;
     if (isLive === false) {
       setStep("selfie");
@@ -54,6 +106,11 @@ function MobileFlow({ qrToken }: { qrToken: string }) {
 };
 const uploadDocuments = async () => {
     if (!sessionToken || !front || !back) return;
+    if (!selfieKey) {
+      setStep("error");
+      setMessage("Selfie photo missing. Please retake your selfie.");
+      return;
+    }
     setStep("uploading");
     setMessage("Uploading your ID photos securely…");
     try {
@@ -65,7 +122,7 @@ const uploadDocuments = async () => {
       setBackUpload("uploaded");
       setStep("verifying");
       setMessage("Verifying your documents…");
-      await submitVerificationDocuments(sessionToken, frontKey, backKey);
+      await submitVerificationDocuments(sessionToken, frontKey, backKey, selfieKey);
       setStep("success");
       setMessage("Verification submitted!");
     } catch (error) {

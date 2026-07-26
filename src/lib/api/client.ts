@@ -109,7 +109,9 @@ async function performRequest<T>(
   rest: RequestInit,
   finalHeaders: Record<string, string>
 ): Promise<{ response: Response; data: unknown }> {
+  const method = rest.method?.toUpperCase() ?? "GET";
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    cache: method === "GET" ? (rest.cache ?? "no-store") : rest.cache,
     ...rest,
     headers: finalHeaders,
   });

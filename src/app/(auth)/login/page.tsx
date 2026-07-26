@@ -12,8 +12,7 @@ import { FaEyeSlash } from "react-icons/fa";
 import { FaEye } from "react-icons/fa";
 import AuthNav from "@/src/components/ui/AuthNav";
 import LogoHeader from "@/src/components/ui/logoHeader";
-import { login, loginWithGoogle } from "@/src/lib/api/login";
-import GoogleSignInButton from "@/src/components/auth/GoogleSignInButton";
+import { login } from "@/src/lib/api/login";
 
 interface LoginErrors {
   email?: string;
@@ -28,7 +27,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const router = useRouter();
 
   const validate = (): LoginErrors => {
@@ -53,17 +51,6 @@ export default function LoginPage() {
     }
 
     return newErrors;
-  };
-
-  const handleGoogleCredential = async (idToken: string) => {
-    setIsGoogleLoading(true);
-    setErrors({});
-    try {
-      await loginWithGoogle(idToken);
-      router.push("/welcome");
-    } finally {
-      setIsGoogleLoading(false);
-    }
   };
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -302,13 +289,6 @@ export default function LoginPage() {
                 Touch ID
               </button>
             </div>
-            <GoogleSignInButton
-              className="mt-4"
-              loading={isGoogleLoading}
-              disabled={isLoading}
-              onCredential={handleGoogleCredential}
-              onError={(message) => setErrors({ general: message })}
-            />
           </div>
 
           <div className="flex justify-center gap-6 mt-8 text-gray-400">

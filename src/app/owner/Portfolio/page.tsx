@@ -16,7 +16,7 @@ import type { TimeRange } from "./data/types";
 
 export default function PortfolioPage() {
   const [activeRange, setActiveRange] = useState<TimeRange>("yearly");
-  const { view, isLoading, error, refetch } = useOwnerPortfolioDashboard();
+  const { view, isLoading, error, refetch } = useOwnerPortfolioDashboard(activeRange);
 
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
