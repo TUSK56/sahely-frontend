@@ -14,7 +14,7 @@ export interface MapSuggestion {
 
 const numberValue = (value: unknown) => typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
 async function mapFetch(path: string): Promise<unknown> {
-  // This rewrite targets https://sahely-backend.vercel.app/api/v1 in next.config.ts.
+  // This rewrite targets https://apisahely.staysahely.com/api/v1 in next.config.ts.
   const response = await fetch(`/api/proxy${path}`);
   if (!response.ok) throw new Error(`Map request failed (${response.status})`);
   return response.json();

@@ -10,13 +10,13 @@ const nextConfig: NextConfig = {
     ],
   },
   typescript: {
-  ignoreBuildErrors: true,
-},
+    ignoreBuildErrors: true,
+  },
   async rewrites() {
     return [
       {
         source: "/api/proxy/:path*",
-        destination: "https://sahely-backend.vercel.app/api/v1/:path*",
+        destination: "https://apisahely.staysahely.com/api/v1/:path*",
       },
     ];
   },

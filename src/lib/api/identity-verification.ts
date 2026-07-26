@@ -1,6 +1,6 @@
 const IDENTITY_API_BASE_URL =
   process.env.NEXT_PUBLIC_IDENTITY_API_BASE_URL ??
-  "https://sahely-backend.vercel.app/api/v1";
+  "https://apisahely.staysahely.com/api/v1";
 
 export class IdentityVerificationError extends Error {
   constructor(message: string, public readonly status: number) {
@@ -62,6 +62,8 @@ export function scanVerificationQr(qr_token: string) {
 }
 
 export interface VerificationStatusResponse {
+  state?: string;
+  session_status?: string;
   status?: string;
   [key: string]: unknown;
 }
@@ -84,20 +86,34 @@ export function startLiveness(session_token: string) {
   });
 }
 
-export function submitLiveness(session_token: string, liveness_session_id: string) {
+export function submitLiveness(
+  session_token: string,
+  liveness_session_id: string,
+  liveness_image_key?: string
+) {
   return verificationFetch<unknown>("/verification/liveness/submit", {
     method: "POST",
-    body: JSON.stringify({ session_token, liveness_session_id }),
+    body: JSON.stringify({
+      session_token,
+      liveness_session_id,
+      ...(liveness_image_key ? { liveness_image_key, image_key: liveness_image_key } : {}),
+    }),
   });
 }
 
 export function submitVerificationDocuments(
   session_token: string,
   id_front_object_key: string,
-  id_back_object_key: string
+  id_back_object_key: string,
+  selfie_object_key: string
 ) {
   return verificationFetch<VerificationStatusResponse>("/verification/documents", {
     method: "POST",
-    body: JSON.stringify({ session_token, id_front_object_key, id_back_object_key }),
+    body: JSON.stringify({
+      session_token,
+      id_front_object_key,
+      id_back_object_key,
+      selfie_object_key,
+    }),
   });
 }

@@ -34,22 +34,22 @@ function getCurrentPosition(): Promise<GeoResult> {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      (err) => {
-        // High accuracy often times out on desktop Chrome / Windows without GPS hardware.
-        // Fall back to low accuracy (IP/Cell triangulation) if high accuracy timed out or unavailable.
-        if (err.code === err.TIMEOUT || err.code === err.POSITION_UNAVAILABLE) {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-            (err2) => reject(err2),
-            { enableHighAccuracy: false, timeout: 10_000, maximumAge: 120_000 }
-          );
-        } else {
-          reject(err);
-        }
-      },
-      { enableHighAccuracy: true, timeout: 6_000, maximumAge: 60_000 }
+      (err) => reject(err),
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60_000 }
     );
   });
+}
+
+async function checkGeolocationPermission(): Promise<PermissionState | null> {
+  if (typeof window === "undefined" || !navigator.permissions?.query) {
+    return null;
+  }
+  try {
+    const result = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+    return result.state;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -98,6 +98,16 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
       return;
     }
 
+    const permState = await checkGeolocationPermission();
+    if (permState === "denied") {
+      setGeoError("denied");
+      setLoadError(
+        "Location access is blocked. Please enable location permissions for this site in your browser settings and try again."
+      );
+      setLoading(false);
+      return;
+    }
+
     let coords: GeoResult;
     try {
       coords = await getCurrentPosition();
@@ -106,7 +116,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
       setGeoError(kind);
       setLoadError(
         kind === "denied"
-          ? "Location permission denied. Please enable location access in your browser settings and try again."
+          ? "Location access is blocked. Please enable location permissions for this site in your browser settings and try again."
           : kind === "timeout"
           ? "Could not determine your location in time. Please try again."
           : "Unable to determine your location. Please try again."
