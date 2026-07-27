@@ -9,9 +9,7 @@ import signupImg from "@/public/images/signupImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import { registerStep2 } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
-import { getRegistrationDraft, getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
-import { loginWithGoogle } from "@/src/lib/api/login";
-import GoogleSignInButton from "@/src/components/auth/GoogleSignInButton";
+import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
 interface FormData {
   fullName: string;
@@ -48,7 +46,6 @@ export default function Page() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [step] = useState(2);
   const totalSteps = 5;
   const router = useRouter();
@@ -154,55 +151,40 @@ export default function Page() {
         terms_accepted: formData.agreeToTerms,
       });
 
-saveRegistrationDraft({
-  ...response,
-  accountDetailsSubmitted: true,
-  phone: formData.phoneNumber.replace(/\s/g, ""),
-});
-  router.push("/email-verification");
-} catch (error) {
-  if (error instanceof ApiError) {
-    const responseBody = error.data as {
-      error?: { field?: string };
-      data?: { details?: string[] };
-    };
-    const field = responseBody?.error?.field;
-    const details = responseBody?.data?.details;
-
-    if (field === "email") {
-      setErrors((prev) => ({ ...prev, emailAddress: error.message }));
-    } else if (field === "phone") {
-      setErrors((prev) => ({ ...prev, phoneNumber: error.message }));
-    } else if (details && details.length > 0) {
-      setSubmitError(details.join(" "));
-    } else {
-      setSubmitError(error.message);
-    }
-  } else {
-    setSubmitError("An unexpected error occurred. Please try again.");
-  }
-} finally {
-  setIsLoading(false);
-}
-};
-  const handleGoogleCredential = async (idToken: string) => {
-    const draft = getRegistrationDraft();
-    const role = draft.role;
-    setSubmitError(null);
-    setIsGoogleLoading(true);
-    try {
-      await loginWithGoogle(idToken, {
-        role: role === "renter" || role === "owner" || role === "broker" ? role : undefined,
-        registrationSessionId: getSessionId(),
+      saveRegistrationDraft({
+        ...response,
+        accountDetailsSubmitted: true,
+        phone: formData.phoneNumber.replace(/\s/g, ""),
       });
-      router.push("/welcome");
+      router.push("/email-verification");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        const responseBody = error.data as {
+          error?: { field?: string };
+          data?: { details?: string[] };
+        };
+        const field = responseBody?.error?.field;
+        const details = responseBody?.data?.details;
+
+        if (field === "email") {
+          setErrors((prev) => ({ ...prev, emailAddress: error.message }));
+        } else if (field === "phone") {
+          setErrors((prev) => ({ ...prev, phoneNumber: error.message }));
+        } else if (details && details.length > 0) {
+          setSubmitError(details.join(" "));
+        } else {
+          setSubmitError(error.message);
+        }
+      } else {
+        setSubmitError("An unexpected error occurred. Please try again.");
+      }
     } finally {
-      setIsGoogleLoading(false);
+      setIsLoading(false);
     }
   };
+
   return (
     <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
-
       {/* ── Left panel ── */}
       <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
         <Image src={signupImg} alt="sign up" fill className="object-cover" />
@@ -233,7 +215,7 @@ saveRegistrationDraft({
         </div>
       </div>
 
-<div className="w-full lg:w-1/2 overflow-y-auto bg-white">
+      <div className="w-full lg:w-1/2 overflow-y-auto bg-white">
         <div className="flex flex-col justify-center min-h-full px-6 py-6 sm:px-8">
           <div className="w-full max-w-[420px] mx-auto">
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
@@ -412,14 +394,6 @@ saveRegistrationDraft({
                 Login
               </Link>
             </p>
-            <GoogleSignInButton
-              context="signup"
-              className="mt-3"
-              loading={isGoogleLoading}
-              disabled={isLoading}
-              onCredential={handleGoogleCredential}
-              onError={setSubmitError}
-            />
           </div>
         </div>
       </div>
@@ -438,7 +412,7 @@ function inputClass(hasError: boolean) {
       ? "border-red-400 focus:ring-2 focus:ring-red-200"
       : "border-gray-200 focus:border-[#C49A3C] focus:ring-2 focus:ring-[#C49A3C]/20",
   ].join(" ");
-} 
+}
 
 function Field({
   label,
@@ -494,6 +468,6 @@ function ShieldIcon() {
         strokeLinejoin="round"
         d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
       />
-   </svg>
+    </svg>
   );
 }

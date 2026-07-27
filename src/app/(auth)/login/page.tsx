@@ -1,18 +1,17 @@
 "use client";
-import { useState, ChangeEvent, FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, ChangeEvent, FormEvent, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import seaEntrance from "@/public/images/seaEntrance.png";
 import biometric from "@/public/icons/biometric.png";
 import checkIcon from "@/public/icons/checkIcon.png";
 import container from "@/public/icons/container.png";
-import { FaRegUser } from "react-icons/fa";
+import { FaRegUser, FaEyeSlash, FaEye } from "react-icons/fa";
 import { CiLock } from "react-icons/ci";
-import { FaEyeSlash } from "react-icons/fa";
-import { FaEye } from "react-icons/fa";
 import AuthNav from "@/src/components/ui/AuthNav";
 import LogoHeader from "@/src/components/ui/logoHeader";
 import { login } from "@/src/lib/api/login";
+import { API_BASE_URL, setAuthToken } from "@/src/lib/api/client";
 
 interface LoginErrors {
   email?: string;
@@ -20,14 +19,73 @@ interface LoginErrors {
   general?: string;
 }
 
-export default function LoginPage() {
+function GoogleLogo() {
+  return (
+    <svg aria-hidden="true" className="h-[18px] w-[18px] shrink-0" viewBox="0 0 18 18">
+      <path fill="#EA4335" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.716v2.259h2.909c1.703-1.568 2.684-3.875 2.684-6.616Z"/>
+      <path fill="#4285F4" d="M9 18c2.43 0 4.467-.806 5.956-2.179l-2.909-2.259c-.806.54-1.837.859-3.047.859-2.342 0-4.325-1.581-5.033-3.706H.96v2.332A9 9 0 0 0 9 18Z"/>
+      <path fill="#FBBC05" d="M3.967 10.715A5.41 5.41 0 0 1 3.685 9c0-.595.103-1.173.282-1.715V4.953H.96A9 9 0 0 0 0 9c0 1.452.348 2.828.96 4.047l3.007-2.332Z"/>
+      <path fill="#34A853" d="M9 3.58c1.322 0 2.51.455 3.445 1.348l2.584-2.584C13.463.886 11.426 0 9 0A9 9 0 0 0 .96 4.953l3.007 2.332C4.675 5.16 6.658 3.58 9 3.58Z"/>
+    </svg>
+  );
+}
+
+function LoginPageContent() {
   const [activeTab, setActiveTab] = useState<"login" | "Signup">("login");
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const errorParam = searchParams.get("error");
+    const accessToken = searchParams.get("access_token") || searchParams.get("token");
+    const refreshToken = searchParams.get("refresh_token");
+
+    if (errorParam === "google_account_not_registered") {
+      setErrors({
+        general:
+          "This Google account is not linked to a Sahely account. Please register first using the normal Sign Up flow.",
+      });
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("error");
+        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+      }
+    } else if (accessToken) {
+      setAuthToken(accessToken);
+      if (refreshToken) {
+        localStorage.setItem("refreshToken", refreshToken);
+      }
+      router.push("/welcome");
+    }
+  }, [searchParams, router]);
+
+  const handleGoogleLogin = async () => {
+    setIsGoogleLoading(true);
+    setErrors({});
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/google`);
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
+      const json = await response.json();
+      const authUrl = json?.data?.authUrl;
+      if (!authUrl) {
+        throw new Error("Google sign-in is temporarily unavailable. Please try again.");
+      }
+      window.location.href = authUrl;
+    } catch (err) {
+      setIsGoogleLoading(false);
+      const message =
+        err instanceof Error ? err.message : "Unable to start Google sign-in. Please try again.";
+      setErrors({ general: message });
+    }
+  };
 
   const validate = (): LoginErrors => {
     const newErrors: LoginErrors = {};
@@ -162,16 +220,16 @@ export default function LoginPage() {
             >
               Login
             </button>
-           <button
-  onClick={() => router.push("/ChooseRolePage")}
-  className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
-    activeTab === "login"
-      ? "text-gray-400 hover:text-gray-600"
-      : "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
-  }`}
->
-  Signup
-</button>
+            <button
+              onClick={() => router.push("/ChooseRolePage")}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === "login"
+                  ? "text-gray-400 hover:text-gray-600"
+                  : "border-b-2 border-[#c89f4a] text-[#1a1f2e]"
+              }`}
+            >
+              Signup
+            </button>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-3 text-center lg:text-start">
@@ -289,6 +347,19 @@ export default function LoginPage() {
                 Touch ID
               </button>
             </div>
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={isGoogleLoading}
+              className="w-full mt-3 flex items-center justify-center gap-2 py-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:border-[#c89f4a]/50 hover:text-[#1a1f2e] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isGoogleLoading ? (
+                <span className="w-4 h-4 border-2 border-gray-300 border-t-[#4285F4] rounded-full animate-spin" />
+              ) : (
+                <GoogleLogo />
+              )}
+              <span>{isGoogleLoading ? "Connecting to Google…" : "Continue with Google"}</span>
+            </button>
           </div>
 
           <div className="flex justify-center gap-6 mt-8 text-gray-400">
@@ -305,5 +376,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen w-full flex items-center justify-center bg-white">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#1a1f2e]" />
+        </div>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }
