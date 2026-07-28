@@ -88,32 +88,42 @@ export function startLiveness(session_token: string) {
 
 export function submitLiveness(
   session_token: string,
-  liveness_session_id: string,
-  liveness_image_key?: string
+  liveness_session_id: string
 ) {
   return verificationFetch<unknown>("/verification/liveness/submit", {
     method: "POST",
     body: JSON.stringify({
       session_token,
       liveness_session_id,
-      ...(liveness_image_key ? { liveness_image_key, image_key: liveness_image_key } : {}),
     }),
   });
+}
+
+export interface SubmitDocumentsResponse {
+  decision?: "approved" | "manual_review" | "rejected" | "retry_upload";
+  reason?: "no_national_id" | "no_text" | "invalid_national_id" | "poor_image_quality" | "ocr_retries_exceeded" | string;
+  message?: string;
+  retry?: boolean;
+  user?: Record<string, unknown>;
+  access_token?: string;
+  refresh_token?: string;
+  [key: string]: unknown;
 }
 
 export function submitVerificationDocuments(
   session_token: string,
   id_front_object_key: string,
   id_back_object_key: string,
-  selfie_object_key: string
+  selfie_object_key?: string
 ) {
-  return verificationFetch<VerificationStatusResponse>("/verification/documents", {
+  return verificationFetch<SubmitDocumentsResponse>("/verification/documents", {
     method: "POST",
     body: JSON.stringify({
       session_token,
       id_front_object_key,
       id_back_object_key,
-      selfie_object_key,
+      ...(selfie_object_key ? { selfie_object_key } : {}),
     }),
   });
 }
+

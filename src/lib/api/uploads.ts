@@ -17,14 +17,25 @@ export class UploadValidationError extends Error {
   }
 }
 
-const MAX_IDENTITY_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB limit
+const MAX_IDENTITY_DOCUMENT_SIZE_BYTES = 25 * 1024 * 1024; // 25MB limit
+const MAX_VERIFICATION_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit
 const ALLOWED_IDENTITY_EXTENSIONS = new Set(["jpg", "jpeg", "png"]);
+const ALLOWED_VERIFICATION_IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
 
-function validateAndNormalizeIdentityFile(file: Blob): string {
-  // 1. File size check (<= 5MB)
-  if (file.size > MAX_IDENTITY_FILE_SIZE_BYTES) {
+function validateAndNormalizeIdentityFile(
+  file: Blob,
+  uploadType: "IDENTITY_DOCUMENT" | "VERIFICATION_IMAGE" = "IDENTITY_DOCUMENT"
+): string {
+  const isVerificationImage = uploadType === "VERIFICATION_IMAGE";
+  const maxBytes = isVerificationImage
+    ? MAX_VERIFICATION_IMAGE_SIZE_BYTES
+    : MAX_IDENTITY_DOCUMENT_SIZE_BYTES;
+  const maxMb = isVerificationImage ? 10 : 25;
+
+  // 1. File size check
+  if (file.size > maxBytes) {
     throw new UploadValidationError(
-      `File size (${(file.size / (1024 * 1024)).toFixed(2)}MB) exceeds maximum allowed limit of 5MB.`,
+      `File size (${(file.size / (1024 * 1024)).toFixed(2)}MB) exceeds maximum allowed limit of ${maxMb}MB for ${uploadType}.`,
       "FILE_TOO_LARGE"
     );
   }
@@ -34,9 +45,14 @@ function validateAndNormalizeIdentityFile(file: Blob): string {
   if ("name" in file && typeof (file as File).name === "string") {
     const filename = (file as File).name;
     extension = filename.split(".").pop()?.toLowerCase();
-    if (extension && !ALLOWED_IDENTITY_EXTENSIONS.has(extension)) {
+    const allowedExtensions = isVerificationImage
+      ? ALLOWED_VERIFICATION_IMAGE_EXTENSIONS
+      : ALLOWED_IDENTITY_EXTENSIONS;
+
+    if (extension && !allowedExtensions.has(extension)) {
+      const allowedStr = isVerificationImage ? "jpg, jpeg, png, or webp" : "jpg, jpeg, or png";
       throw new UploadValidationError(
-        `File extension .${extension} is not allowed. Must be jpg, jpeg, or png.`,
+        `File extension .${extension} is not allowed for ${uploadType}. Must be ${allowedStr}.`,
         "INVALID_FILE_EXTENSION"
       );
     }
@@ -50,14 +66,29 @@ function validateAndNormalizeIdentityFile(file: Blob): string {
     contentType = "image/jpeg";
   } else if (rawType === "image/png") {
     contentType = "image/png";
-  } else if (rawType === "" && extension && ALLOWED_IDENTITY_EXTENSIONS.has(extension)) {
-    contentType = extension === "png" ? "image/png" : "image/jpeg";
+  } else if (rawType === "image/webp" && isVerificationImage) {
+    contentType = "image/webp";
+  } else if (rawType === "" && extension) {
+    if (extension === "png") {
+      contentType = "image/png";
+    } else if (extension === "webp" && isVerificationImage) {
+      contentType = "image/webp";
+    } else if (extension === "jpg" || extension === "jpeg") {
+      contentType = "image/jpeg";
+    } else {
+      const allowedStr = isVerificationImage ? "image/jpeg, image/png, or image/webp" : "image/jpeg or image/png";
+      throw new UploadValidationError(
+        `File extension .${extension} is not supported for ${uploadType}. Must be ${allowedStr}.`,
+        "INVALID_FILE_TYPE"
+      );
+    }
   } else if (rawType === "" && !extension) {
     // Canvas blob or fallback without explicit MIME header
     contentType = "image/jpeg";
   } else {
+    const allowedStr = isVerificationImage ? "image/jpeg, image/png, or image/webp" : "image/jpeg or image/png";
     throw new UploadValidationError(
-      `File MIME type '${rawType || "unknown"}' is not supported. Must be image/jpeg or image/png.`,
+      `File MIME type '${rawType || "unknown"}' is not supported for ${uploadType}. Must be ${allowedStr}.`,
       "INVALID_FILE_TYPE"
     );
   }
@@ -72,16 +103,13 @@ export async function uploadIdentityVerificationImage(
   uploadType: "IDENTITY_DOCUMENT" | "VERIFICATION_IMAGE" = "IDENTITY_DOCUMENT"
 ): Promise<string> {
   // Validate file parameters client-side before any network request
-  const contentType = validateAndNormalizeIdentityFile(file);
+  const contentType = validateAndNormalizeIdentityFile(file, uploadType);
 
   const bodyPayload: Record<string, unknown> = {
     uploadType,
     contentType,
+    fileSize: file.size,
   };
-
-  if (uploadType === "VERIFICATION_IMAGE") {
-    bodyPayload.fileSize = file.size;
-  }
 
   const requestRes = await apiFetch<RequestUploadUrlResponse>("/files/upload/request-url", {
     method: "POST",

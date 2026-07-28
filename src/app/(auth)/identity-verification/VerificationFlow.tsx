@@ -11,7 +11,7 @@ import { getVerificationStatus, scanVerificationQr, startLiveness, startVerifica
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 
 type DesktopState = "starting" | "waiting" | "scanned" | "verified" | "in_review" | "failed" | "expired" | "error";
-type Step = "connecting" | "selfie" | "selfiePreview" | "livenessSubmitting" | "front" | "frontPreview" | "back" | "backPreview" | "uploading" | "verifying" | "success" | "error";
+type Step = "connecting" | "selfie" | "selfiePreview" | "livenessSubmitting" | "front" | "frontPreview" | "back" | "backPreview" | "uploading" | "verifying" | "in_review" | "success" | "error";
 type FlowPoint = "selfie" | "front" | "back" | "submitting" | "done";
 type UploadState = "idle" | "uploading" | "uploaded" | "error";
 function firstString(value: unknown, keys: string[]) { if (!value || typeof value !== "object") return undefined; const record = value as Record<string, unknown>; return keys.map((key) => record[key]).find((item): item is string => typeof item === "string" && item.length > 0); }
@@ -83,28 +83,28 @@ function DesktopFlow() {
 function MobileFlow({ qrToken }: { qrToken: string }) {
   const [step, setStep] = useState<Step>("connecting"); const [message, setMessage] = useState("Connecting securely…"); const [sessionToken, setSessionToken] = useState(""); const [livenessId, setLivenessId] = useState(""); const [selfie, setSelfie] = useState<Blob>(); const [selfieKey, setSelfieKey] = useState(""); const [front, setFront] = useState<Blob>(); const [back, setBack] = useState<Blob>(); const [frontUpload, setFrontUpload] = useState<UploadState>("idle"); const [backUpload, setBackUpload] = useState<UploadState>("idle"); const [retryDocument, setRetryDocument] = useState<"front" | "back">("front"); const initiated = useRef(false);
   useEffect(() => { if (initiated.current) return; initiated.current = true; void (async () => { try { const scan = await scanVerificationQr(qrToken); const token = firstString(scan, ["verification_session_token", "session_token"]); if (!token) throw new Error("This QR code is invalid or has expired."); setSessionToken(token); const liveness = await startLiveness(token); const id = firstString(liveness, ["liveness_session_id", "session_id", "id"]); if (!id) throw new Error("Could not initialize the liveness check."); setLivenessId(id); setStep("selfie"); setMessage("Center your face in the frame and hold still."); } catch (error) { setStep("error"); setMessage(error instanceof Error ? error.message : "We couldn’t connect this phone to your session."); } })(); }, [qrToken]);
- const confirmSelfie = async () => {
-  if (!sessionToken || !livenessId || !selfie) return;
-  setStep("livenessSubmitting");
-  setMessage("Confirming your liveness…");
-  try {
-    const key = await uploadIdentityVerificationImage(selfie, sessionToken, "VERIFICATION_IMAGE");
-    setSelfieKey(key);
-    const result = await submitLiveness(sessionToken, livenessId, key);
-    const isLive = (result as { live?: boolean })?.live;
-    if (isLive === false) {
-      setStep("selfie");
-      setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
-      return;
+  const confirmSelfie = async () => {
+    if (!sessionToken || !livenessId || !selfie) return;
+    setStep("livenessSubmitting");
+    setMessage("Confirming your liveness…");
+    try {
+      const key = await uploadIdentityVerificationImage(selfie, sessionToken, "VERIFICATION_IMAGE");
+      setSelfieKey(key);
+      const result = await submitLiveness(sessionToken, livenessId);
+      const isLive = (result as { live?: boolean })?.live;
+      if (isLive === false) {
+        setStep("selfie");
+        setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
+        return;
+      }
+      setStep("front");
+      setMessage("Take a clear photo of the front of your ID.");
+    } catch (error) {
+      setStep("error");
+      setMessage(error instanceof Error ? error.message : "Liveness submission failed.");
     }
-    setStep("front");
-    setMessage("Take a clear photo of the front of your ID.");
-  } catch (error) {
-    setStep("error");
-    setMessage(error instanceof Error ? error.message : "Liveness submission failed.");
-  }
-};
-const uploadDocuments = async () => {
+  };
+  const uploadDocuments = async () => {
     if (!sessionToken || !front || !back) return;
     if (!selfieKey) {
       setStep("error");
@@ -115,16 +115,35 @@ const uploadDocuments = async () => {
     setMessage("Uploading your ID photos securely…");
     try {
       setFrontUpload("uploading");
-      const frontKey = await uploadIdentityVerificationImage(front, sessionToken);
+      const frontKey = await uploadIdentityVerificationImage(front, sessionToken, "IDENTITY_DOCUMENT");
       setFrontUpload("uploaded");
       setBackUpload("uploading");
-      const backKey = await uploadIdentityVerificationImage(back, sessionToken);
+      const backKey = await uploadIdentityVerificationImage(back, sessionToken, "IDENTITY_DOCUMENT");
       setBackUpload("uploaded");
       setStep("verifying");
       setMessage("Verifying your documents…");
-      await submitVerificationDocuments(sessionToken, frontKey, backKey, selfieKey);
-      setStep("success");
-      setMessage("Verification submitted!");
+      const result = await submitVerificationDocuments(sessionToken, frontKey, backKey, selfieKey);
+      
+      const decision = result?.decision;
+      if (decision === "approved") {
+        setStep("success");
+        setMessage(result.message ?? "Registration complete. Welcome to Sahely!");
+      } else if (decision === "manual_review") {
+        setStep("in_review");
+        setMessage(result.message ?? "Your identity is under review. We'll notify you shortly.");
+      } else if (decision === "rejected") {
+        setStep("error");
+        setMessage(result.message ?? "Identity verification was rejected. Please try again.");
+      } else if (decision === "retry_upload") {
+        setStep("front");
+        setFrontUpload("idle");
+        setBackUpload("idle");
+        setRetryDocument("front");
+        setMessage(result.message ?? "Image unclear — please upload clearer photos of your ID.");
+      } else {
+        setStep("success");
+        setMessage(result?.message ?? "Verification submitted!");
+      }
     } catch (error) {
       setFrontUpload((value) => (value === "uploading" ? "error" : value));
       setBackUpload((value) => (value === "uploading" ? "error" : value));
@@ -141,10 +160,10 @@ const uploadDocuments = async () => {
     setMessage(retryDocument === "front" ? "Take a clear photo of the front of your ID." : "Now take a photo of the back of your ID.");
   };
 
- 
-    if (step === "connecting") return <MobileShell point="selfie" title="Connecting securely" subtitle="We’re preparing your private verification session."><Loading message={message} /></MobileShell>;
+  if (step === "connecting") return <MobileShell point="selfie" title="Connecting securely" subtitle="We’re preparing your private verification session."><Loading message={message} /></MobileShell>;
   if (step === "error") return <MobileShell point={retryDocument} title="We need your attention" subtitle="Your verification session is still secure."><ErrorState message={message} onRetry={retry} /></MobileShell>;
   if (["livenessSubmitting", "uploading", "verifying"].includes(step)) return <MobileShell point={step === "livenessSubmitting" ? "selfie" : "submitting"} title={step === "verifying" ? "Verifying your documents" : "Keeping things secure"} subtitle={step === "verifying" ? "This usually takes a few seconds." : "Please keep this page open."}><Loading message={message} uploads={step === "uploading" ? [frontUpload, backUpload] : undefined} /></MobileShell>;
+  if (step === "in_review") return <MobileShell point="done" title="Under manual review" subtitle="We’re reviewing your document photos manually."><div className="py-12 text-center"><ShieldCheck className="mx-auto h-16 w-16" style={{ color: colors.accent }} /><p className="mt-6 text-sm" style={{ color: colors.text.secondary }}>{message}</p></div></MobileShell>;
   if (step === "success") return <MobileShell point="done" title="Verification submitted!" subtitle="Your desktop will update automatically."><div className="py-12 text-center"><CheckCircle2 className="mx-auto h-16 w-16" style={{ color: colors.success }} /><p className="mt-6 text-sm" style={{ color: colors.text.secondary }}>You can close this page.</p></div></MobileShell>;
   if (step === "selfie") return <CaptureScreen point="selfie" title="Let’s verify it’s really you" text={message} facing="user" guide="face" onCapture={(blob) => { setSelfie(blob); setStep("selfiePreview"); }} />;
   if (step === "selfiePreview") return <PreviewScreen point="selfie" photo={selfie} title="Is your face clear?" text="Make sure your face is centered and well lit." onRetake={() => setStep("selfie")} onUse={() => void confirmSelfie()} />;
@@ -153,6 +172,7 @@ const uploadDocuments = async () => {
   if (step === "back") return <CaptureScreen point="back" title="Back of your ID" text={message} facing="environment" guide="id" onBack={() => setStep("frontPreview")} onCapture={(blob) => { setBack(blob); setStep("backPreview"); }} />;
   return <PreviewScreen point="back" photo={back} title="Ready to submit?" text="We’ll securely upload both sides of your ID." onRetake={() => setStep("back")} onUse={() => void uploadDocuments()} />;
 }
+
 
 function CaptureScreen({ point, title, text, facing, guide, onCapture, onBack }: { point: "selfie" | "front" | "back"; title: string; text: string; facing: "user" | "environment"; guide: "face" | "id"; onCapture: (blob: Blob) => void; onBack?: () => void }) { return <MobileShell point={point} title={title} subtitle={text}><CameraView facing={facing} guide={guide} onCapture={onCapture} onBack={onBack} /><div className="mt-6 grid grid-cols-3 gap-2"><Tip icon={<Sun className="h-4 w-4" />} text="Good lighting" /><Tip icon={<AlertCircle className="h-4 w-4" />} text="Avoid glare" /><Tip icon={<Check className="h-4 w-4" />} text="All corners visible" /></div></MobileShell>; }
 function CameraView({ facing, guide, onCapture, onBack }: { facing: "user" | "environment"; guide: "face" | "id"; onCapture: (blob: Blob) => void; onBack?: () => void }) { const video = useRef<HTMLVideoElement>(null); const [ready, setReady] = useState(false); const [error, setError] = useState(""); useEffect(() => { let stream: MediaStream | undefined; navigator.mediaDevices?.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false }).then((next) => { stream = next; if (video.current) video.current.srcObject = next; setReady(true); }).catch(() => setError("Camera access is off. Enable it in your browser settings, then try again.")); return () => stream?.getTracks().forEach((track) => track.stop()); }, [facing]); const capture = () => { const source = video.current; if (!source) return; const canvas = document.createElement("canvas"); canvas.width = source.videoWidth; canvas.height = source.videoHeight; const context = canvas.getContext("2d"); if (!context) return; context.drawImage(source, 0, 0); canvas.toBlob((blob) => blob && onCapture(blob), "image/jpeg", 0.92); }; return <div className="mt-7"><div className="relative overflow-hidden" style={{ backgroundColor: colors.primary, borderRadius: radius.xl, aspectRatio: guide === "face" ? "3 / 4" : "4 / 3" }}><video ref={video} autoPlay muted playsInline className="h-full w-full object-cover" />{guide === "face" ? <div className="absolute left-1/2 top-1/2 h-[68%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2" style={{ borderColor: colors.accent, boxShadow: `0 0 0 999px ${colors.overlay.light}` }} /> : <div className="absolute left-1/2 top-1/2 w-[84%] -translate-x-1/2 -translate-y-1/2 border-2" style={{ aspectRatio: "1.586 / 1", borderColor: colors.accent, boxShadow: `0 0 0 999px ${colors.overlay.light}` }} />}{!ready && !error && <Loader2 className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 animate-spin" style={{ color: colors.accent }} />}</div>{error ? <div className="mt-4 rounded-xl p-4" style={{ backgroundColor: colors.accentTint.soft }}><p className="text-sm" style={{ color: colors.text.secondary }}>{error}</p><button className="secondary-button mt-3" onClick={() => window.location.reload()}>Try camera again</button></div> : <div className="flex items-center justify-between pt-7"><button onClick={onBack} aria-label="Back" className="h-12 w-12" style={{ color: colors.text.secondary, visibility: onBack ? "visible" : "hidden" }}><ChevronLeft /></button><button onClick={capture} disabled={!ready} aria-label="Capture photo" className="flex h-20 w-20 items-center justify-center rounded-full border-[6px] disabled:opacity-50" style={{ backgroundColor: colors.accent, borderColor: colors.surface, boxShadow: shadows.button }}><Camera className="h-7 w-7" style={{ color: colors.primary }} /></button><span className="w-12" /></div>}</div>; }
