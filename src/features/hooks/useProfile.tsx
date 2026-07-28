@@ -1,11 +1,38 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { getMyProfile, updateMyProfile, uploadMyAvatar } from "@/src/lib/api/profile";
 import type { UpdateProfileApiPayload } from "@/src/lib/api/profile";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
 import type { UpdateProfilePayload, UserProfile } from "@/src/types/profile";
+
+/**
+ * Routes that should never trigger a profile fetch or a 401→/login redirect.
+ * These are all pre-auth (registration/login funnel) or public pages where the
+ * user is not expected to have a session token — e.g. the mobile browser
+ * scanning the identity-verification QR code.
+ *
+ * Verified against the actual folder names in src/app/(auth)/ and src/app/.
+ */
+const PUBLIC_ROUTES = [
+  "/identity-verification",
+  "/login",
+  "/signup",
+  "/ChooseRolePage",
+  "/email-verification",
+  "/verification",
+  "/verify-code",
+  "/reset-access",
+  "/set-new-password",
+  "/access-restored",
+  "/welcome",
+  "/terms",
+];
+
+function isPublicRoute(pathname: string): boolean {
+  return PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));
+}
 
 interface UseProfileReturn {
   profile: UserProfile | null;
@@ -22,6 +49,7 @@ interface UseProfileReturn {
 
 function useProfileState(): UseProfileReturn {
   const router = useRouter();
+  const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +60,14 @@ function useProfileState(): UseProfileReturn {
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
 
   useEffect(() => {
+    // On public/unauthenticated routes, skip the profile fetch entirely so
+    // an expected 401 doesn't redirect the user to /login (this was breaking
+    // the mobile identity-verification flow where the phone has no session).
+    if (isPublicRoute(pathname)) {
+      setIsLoading(false);
+      return;
+    }
+
     let cancelled = false;
 
     getMyProfile()
@@ -60,7 +96,7 @@ function useProfileState(): UseProfileReturn {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, router]);
+  }, [reloadToken, router, pathname]);
 
   const refetch = useCallback(() => {
     setIsLoading(true);

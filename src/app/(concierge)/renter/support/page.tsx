@@ -30,7 +30,6 @@ export default function RenterConciergePage() {
   const [quickReplies, setQuickReplies] = useState<string[]>([
     "Search Almaza Bay",
     "Check Booking Policy",
-    "Speak to Human",
   ]);
 
   const onQuickReplyClick = (text: string) => {
