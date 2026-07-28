@@ -93,8 +93,17 @@ function MobileFlow({ qrToken }: { qrToken: string }) {
       const result = await submitLiveness(sessionToken, livenessId);
       const isLive = (result as { live?: boolean })?.live;
       if (isLive === false) {
-        setStep("selfie");
-        setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
+        try {
+          const liveness = await startLiveness(sessionToken);
+          const newLivenessId = firstString(liveness, ["liveness_session_id", "session_id", "id"]);
+          if (!newLivenessId) throw new Error("Could not restart the liveness check.");
+          setLivenessId(newLivenessId);
+          setStep("selfie");
+          setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
+        } catch (livenessError) {
+          setStep("error");
+          setMessage(livenessError instanceof Error ? livenessError.message : "Could not restart the liveness check. Please try again.");
+        }
         return;
       }
       setStep("front");
@@ -152,10 +161,23 @@ function MobileFlow({ qrToken }: { qrToken: string }) {
     }
   };
 
-  const retry = () => {
+  const retry = async () => {
     if (!sessionToken) return window.location.reload();
     if (front && back) return void uploadDocuments();
-    if (selfie && !front) return setStep("selfiePreview");
+    if (selfie && !front) {
+      try {
+        const liveness = await startLiveness(sessionToken);
+        const newLivenessId = firstString(liveness, ["liveness_session_id", "session_id", "id"]);
+        if (!newLivenessId) throw new Error("Could not restart the liveness check.");
+        setLivenessId(newLivenessId);
+        setStep("selfie");
+        setMessage("Center your face in the frame and hold still.");
+      } catch (error) {
+        setStep("error");
+        setMessage(error instanceof Error ? error.message : "Could not restart the liveness check.");
+      }
+      return;
+    }
     setStep(retryDocument);
     setMessage(retryDocument === "front" ? "Take a clear photo of the front of your ID." : "Now take a photo of the back of your ID.");
   };
