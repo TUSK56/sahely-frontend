@@ -19,6 +19,9 @@ import Loader from "@/src/components/ui/loader";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { ProfileProvider, useProfile } from "@/src/features/hooks/useProfile";
 import { useBrokerWallet } from "@/src/features/hooks/useBrokerWallet";
+import { useReviews } from "@/src/features/hooks/useReviews";
+import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
+import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
 import MembershipBanner from "@/src/app/renter/profile/components/MembershipBanner";
 import SettingsListCard from "@/src/app/renter/profile/components/SettingsListCard";
@@ -26,18 +29,45 @@ import { ReferralCodeBar } from "@/src/app/broker/portfolio/components/ReferralC
 import BrokerProfileHeaderCard from "./components/BrokerProfileHeaderCard";
 import { BrokerTierProgressBanner } from "./components/BrokerTierProgressBanner";
 import CurrencyModal from "./components/Currency";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
-const MOCK_RATING_LABEL = "★ 4.9";
-const MOCK_PAYOUT_IBAN_LABEL = "EG••4821";
 
 function BrokerProfileContent() {
   const router = useRouter();
   const { profile, isLoading, error, refetch } = useProfile();
   const { summary } = useBrokerWallet();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const { currency, setCurrency } = useCurrency();
+  const [currency, setCurrency] = useState("EGP");
+
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemLoading,
+    error: mawsemError,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const mawsemExtraInfo = isMawsemLoading
+    ? "Loading your Al Mawsem status…"
+    : mawsemError
+    ? "Couldn't load Al Mawsem status"
+    : !mawsemProfile
+    ? "Join Al Mawsem — earn stars when you rent"
+    : `${currentMawsemLevel?.name ?? "Member"} · ${mawsemProfile.stars} ★`;
+
+  // Same source the Reviews page itself uses (useReviews) — no separate
+  // "broker rating" endpoint exists, so the average is computed here from
+  // real reviews written about this account, not a fabricated figure.
+  const { reviewsAboutMe, isLoading: isReviewsLoading } = useReviews(profile?.id);
+  const averageRating =
+    reviewsAboutMe.length > 0
+      ? reviewsAboutMe.reduce((sum, r) => sum + r.rating, 0) / reviewsAboutMe.length
+      : null;
+  const ratingLabel = isReviewsLoading
+    ? "…"
+    : averageRating !== null
+    ? `★ ${averageRating.toFixed(1)}`
+    : "No reviews yet";
 
   const paymentCardItems = [
     {
@@ -54,15 +84,21 @@ function BrokerProfileContent() {
     {
       Icon: Star,
       label: "My Reviews",
-      value: MOCK_RATING_LABEL,
+      value: ratingLabel,
       valueClassName: "text-[#C5A572] font-semibold",
       onClick: () => router.push("/broker/profile/reviews"),
     },
     {
       Icon: Landmark,
       label: "Payout Bank · IBAN",
-      value: MOCK_PAYOUT_IBAN_LABEL,
-      valueClassName: "text-[#16A34A] font-semibold",
+      // No bank/IBAN endpoint exists anywhere in this codebase yet — the
+      // payout page itself (src/app/broker/payout/page.tsx) is a local-state
+      // form with no fetch, and getLatestWithdrawalRequest() explicitly
+      // throws "unavailable until the secure withdrawal flow is enabled."
+      // Showing a real value here isn't possible until that backend exists;
+      // this is an honest empty state, not a fabricated account number.
+      value: "Not added yet",
+      valueClassName: "text-[#5E6470] font-medium",
       onClick: () => router.push("/broker/payout"),
     },
     {
@@ -135,8 +171,7 @@ function BrokerProfileContent() {
 
               <MembershipBanner
                 tier="AL MAWSEM Season Pass"
-                extraInfo="Shore Explorer · 22 ★ · earn stars when you
-rent"
+                extraInfo={mawsemExtraInfo}
                 icon={Zap}
                 bgColor="bg-[#2D2D2D]"
                 iconBgColor="bg-[#0D9488]"

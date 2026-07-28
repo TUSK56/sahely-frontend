@@ -39,11 +39,6 @@ export function useWallet(): UseWalletReturn {
     ]).then(([summaryResult, transactionsResult]) => {
       if (cancelled) return;
 
-      console.log("[wallet-debug][useWallet] settled results", {
-        summaryResult,
-        transactionsResult,
-      });
-
       if (summaryResult.status === "fulfilled") {
         setSummary(summaryResult.value);
       }

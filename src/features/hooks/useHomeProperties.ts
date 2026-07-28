@@ -24,7 +24,7 @@ interface UseHomePropertiesReturn {
 // not-yet-loaded profile.id (undefined) would briefly render the owner's
 // own listings before a second pass removed them, which is exactly the
 // "must NOT see" case this exists to prevent.
-export function useHomeProperties(): UseHomePropertiesReturn {
+export function useHomeProperties(limit: number = 8): UseHomePropertiesReturn {
   const { profile, isLoading: isProfileLoading } = useProfile();
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,7 +38,7 @@ export function useHomeProperties(): UseHomePropertiesReturn {
       try {
         setIsLoading(true);
         setError(null);
-        const res = await searchProperties({ limit: 8, page: 1 });
+        const res = await searchProperties({ limit, page: 1 });
         // res.data may be Property[] directly or {data: Property[], total: number, ...}
         const raw: any[] = Array.isArray(res.data)
           ? res.data
@@ -76,7 +76,7 @@ export function useHomeProperties(): UseHomePropertiesReturn {
     return () => {
       cancelled = true;
     };
-  }, [isProfileLoading, profile?.id]);
+  }, [isProfileLoading, profile?.id, limit]);
 
   return { items, isLoading, error };
 }

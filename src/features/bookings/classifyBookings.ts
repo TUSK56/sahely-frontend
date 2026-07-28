@@ -126,6 +126,19 @@ export function selectPrimaryBooking(classified: ClassifiedBookings): BookingIte
   );
 }
 
+// Broker "All Bookings" hero priority — deliberately different order from
+// selectPrimaryBooking above: active (checked-in) first, otherwise the most
+// recently completed stay, otherwise the soonest upcoming one, so the hero
+// is never empty as long as the broker has any booking history at all (past
+// or upcoming), not just an active or upcoming one.
+export function selectBrokerHeroBooking(classified: ClassifiedBookings): BookingItemResponse | undefined {
+  return (
+    classified.active ??
+    mostRecentCheckOut(classified.past) ??
+    earliestCheckIn(classified.upcoming)
+  );
+}
+
 // Shared status → display-label mapping, reused by every booking card/page
 // (My Bookings hub, payment-request page, ...) so the same status always
 // reads as the same label everywhere. "ACTIVE NOW" and "AWAITING PAYMENT"

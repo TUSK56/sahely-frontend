@@ -19,11 +19,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
-import type { OwnerProperty as ApiOwnerProperty } from "@/src/types/ownerProperty";
+import { useHomeProperties } from "@/src/features/hooks/useHomeProperties";
+import type { WishlistItem } from "@/src/lib/wishlistStore";
 import { useOwnerSearchQuery } from "@/src/features/context/OwnerSearchContext";
 import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
 import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
-import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
@@ -33,49 +33,7 @@ function formatCompactEgp(amount: number): string {
   return amount.toLocaleString();
 }
 
-interface DashboardProperty {
-  id: string;
-  title: string;
-  location: string;
-  price: number;
-  rating: number;
-  beds: number;
-  image: string;
-  badge?: string;
-  tags: string[];
-  guests?: number;
-}
-
-function mapToDashboardProperty(p: ApiOwnerProperty): DashboardProperty {
-  const location = [p.city, p.governorate].filter(Boolean).join(", ") || "North Coast, Egypt";
-  const price = Number(p.nightlyRate) || piastresToEgp(p.basePricePerNight) || 0;
-
-  return {
-    id: p.id,
-    title: p.title,
-    location,
-    price,
-    rating: p.totalReviews > 0 ? Number(p.averageRating) : 0,
-    beds: p.bedrooms,
-    image: getPropertyImages(p)[0] ?? "",
-    tags: [],
-    guests: p.maxGuests,
-  };
-}
-
-// const cyanRetreat: DashboardProperty = {
-//   id: "s4-cyan",
-//   title: "Cyan Retreat",
-//   location: "Almaza Bay, Marsa Matrouh",
-//   price: 18000,
-//   rating: 4.8,
-//   beds: 5,
-//   image:
-//     "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&q=80",
-//   tags: [],
-// };
-
-function PropertyCard({ property }: { property: DashboardProperty }) {
+function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
   const { wishlisted, toggle } = useWishlistToggle(property.id);
 
@@ -142,23 +100,6 @@ function PropertyCard({ property }: { property: DashboardProperty }) {
           <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
           {property.location}
         </p>
-        {(property.tags.length > 0 || property.guests) && (
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {property.tags.map((tag) => (
-              <span
-                key={tag}
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#5E6470]"
-              >
-                {tag}
-              </span>
-            ))}
-            {property.guests && (
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EFEFEF] text-[#5E6470]">
-                {property.guests} Guests
-              </span>
-            )}
-          </div>
-        )}
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <div>
             <span className="text-[#1A1A1A] font-bold text-sm">
@@ -186,7 +127,15 @@ export default function OwnerDashboardPage() {
     approve: approveRequest,
     reject: declineRequest,
   } = usePendingOwnerRequests();
-  const { properties, isLoading, error } = useOwnerProperties();
+  // Owner's own portfolio — used only for the "Properties" stat tile below,
+  // never for the browse grid (that must show properties available to rent,
+  // same as Broker/Renter — see useHomeProperties below).
+  const { properties } = useOwnerProperties();
+  // Same shared discovery feed Broker and Renter dashboards use: real
+  // GET /properties?limit=9&page=1 results, already filtered to exclude the
+  // logged-in user's own listings (excludeCurrentOwnerProperties, keyed off
+  // the authenticated profile id — see useHomeProperties.ts).
+  const { items: rentableProperties, isLoading, error } = useHomeProperties(9);
   const searchQuery = useOwnerSearchQuery();
 
   const [monthlyRevenue, setMonthlyRevenue] = useState<number | null>(null);
@@ -227,14 +176,13 @@ export default function OwnerDashboardPage() {
     };
   }, []);
 
-  const activeProperties = properties
-    .filter((p) => p.status === "active")
-    .map(mapToDashboardProperty);
-
-  const filteredProperties = activeProperties.filter((p) => {
+  // Same filter predicate the Broker Dashboard already uses for this exact
+  // shared property shape (WishlistItem has no `tags` array — `badge`/`pool`
+  // are the only real signals available).
+  const filteredProperties = rentableProperties.filter((p) => {
     if (filter === "all") return true;
-    if (filter === "beachfront") return p.tags.includes("Beachfront");
-    if (filter === "pool") return p.tags.includes("Pool");
+    if (filter === "beachfront") return p.badge === "Chalet";
+    if (filter === "pool") return p.pool === true;
     return true;
   });
 

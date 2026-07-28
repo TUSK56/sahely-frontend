@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
+import { BookingHeaderTabs } from "./components/BookingHeaderTabs";
 import {
   LockOpen,
   X,
@@ -27,10 +28,14 @@ import {
   type BookingItemResponse,
   type BookingDetailResponse,
 } from "@/src/app/renter/booking/bookingService";
+import { getPropertyById } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
 import {
   classifyBookings,
   selectPrimaryBooking,
+  selectBrokerHeroBooking,
   isActiveBooking,
+  isPastBooking,
   isBookingPayable,
   resolveBookingStatusBadge,
   BOOKING_STATUS_BADGE_STYLES,
@@ -39,31 +44,30 @@ import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { onBookingsChanged } from "@/src/lib/bookingsSync";
 import { PayNowButton } from "./components/PayNowButton";
 
-type FilterTab = "all" | "upcoming" | "active" | "past";
-
 type ActiveBookingDetail = BookingDetailResponse["data"];
-
-const FILTER_TABS: { label: string; value: FilterTab }[] = [
-  { label: "All", value: "all" },
-  { label: "Upcoming", value: "upcoming" },
-  { label: "Active", value: "active" },
-  { label: "Past", value: "past" },
-];
 
 interface ActiveBookingCardProps {
   booking: BookingItemResponse;
+  property: Property | null;
   onPaid: () => void;
 }
 
-function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
+function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps) {
   const statusBadge = resolveBookingStatusBadge(booking.status, booking.paymentStatus);
   const statusBadgeStyle = BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-white/15 text-white";
   const router = useRouter();
   const { basePath, supportPath } = useRoleBasePath();
+  // Cover-first gallery image from the property record (getPropertyImages()'s
+  // priority order) when available; the booking's own denormalized snapshot
+  // field, then a generic placeholder, only as fallbacks for missing data.
   const image =
+    property?.images?.[0] ||
     booking.propertyImage ||
     "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80";
-  const location = booking.location || "North Coast, Egypt";
+  const title = property?.title || booking.propertyName;
+  const location = property?.location
+    ? `${property.location.city}, ${property.location.country}`
+    : booking.location || "North Coast, Egypt";
 
   const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
@@ -77,6 +81,13 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
     year: "numeric",
   });
 
+  // The hero can show any lifecycle stage depending on the page's hero
+  // selection (strictly active for the renter, active -> most-recent-past ->
+  // nearest-upcoming for the broker — see heroMode in the page below), so
+  // "View Details" must follow that same booking's real status via the
+  // shared classification helpers, never assume "active".
+  const detailsTab = isActiveBooking(booking) ? "active" : isPastBooking(booking) ? "past" : "upcoming";
+
   return (
     <div
       className="relative rounded-2xl overflow-hidden w-full"
@@ -84,11 +95,16 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
     >
       <img
         src={image}
-        alt={booking.propertyName}
+        alt={title}
         className="absolute inset-0 w-full h-full object-cover"
       />
       {/* Dark gradient overlay from bottom */}
       <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41] via-[#1B2A41]/50 to-transparent" />
+
+      {/* Booking ref — same corner-badge pattern used on the upcoming/past cards */}
+      <span className="absolute left-3 top-3 bg-white/90 backdrop-blur-sm text-[#1B2A41] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
+        Ref: {booking.bookingRef}
+      </span>
 
       {/* Status badge — derived from the real booking status, never hardcoded */}
       <span
@@ -103,7 +119,7 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
         style={{ minHeight: 260 }}
       >
         <h2 className="text-white font-bold text-xl sm:text-2xl mb-1 leading-tight drop-shadow">
-          {booking.propertyName}
+          {title}
         </h2>
         <div className="flex items-center gap-2 text-xs sm:text-sm mb-5">
           <div className="flex items-center gap-1.5 text-white/70">
@@ -117,10 +133,9 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
         </div>
         {/* Action row */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Unlocking the door only ever makes sense for a genuinely
-              checked-in stay — this card can now also render a fallback
-              (upcoming/awaiting-payment/pending/past) booking when nothing
-              is active, so this action is gated separately from the badge. */}
+          {/* This card only ever receives the genuinely checked-in booking
+              (see showActive below), but the guard stays as a cheap
+              defensive check against door-unlock ever rendering otherwise. */}
           {isActiveBooking(booking) && (
             <button
               onClick={() => router.push(`${basePath}/booking/codeLocked?bookingId=${booking.id}`)}
@@ -159,7 +174,7 @@ function ActiveBookingCard({ booking, onPaid }: ActiveBookingCardProps) {
   <span className="leading-none">SOS</span>
 </button>
           <Link
-            href={`${basePath}/booking/active?id=${booking.id}`}
+            href={`${basePath}/booking/${detailsTab}?id=${booking.id}`}
             className="ml-auto flex items-center gap-0.5 text-white/80 hover:text-white text-xs font-semibold transition-colors"
           >
             View Details
@@ -178,10 +193,29 @@ interface UpcomingBookingCardProps {
 
 function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps) {
   const { basePath } = useRoleBasePath();
-  const image =
-    booking.propertyImage ||
-    "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
-  const location = booking.location || "North Coast, Egypt";
+  const [property, setProperty] = useState<Property | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getPropertyById(booking.propertyId)
+      .then((res) => {
+        if (active) setProperty(res.data ?? null);
+      })
+      .catch(() => {
+        if (active) setProperty(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [booking.propertyId]);
+
+  // Cover-first gallery image from the real property record when available
+  // (same priority as the hero card above) — the booking's own denormalized
+  // snapshot field is the fallback, never a fake stock photo.
+  const image = property?.images?.[0] || booking.propertyImage;
+  const location = property?.location
+    ? `${property.location.city}, ${property.location.country}`
+    : booking.location;
 
   const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
@@ -210,11 +244,21 @@ function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps)
         className="relative w-40 sm:w-40 shrink-0 overflow-hidden"
         style={{ minHeight: 180 }}
       >
-        <img
-          src={image}
-          alt={booking.propertyName}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+        {image ? (
+          <img
+            src={image}
+            alt={booking.propertyName}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
@@ -226,10 +270,12 @@ function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps)
             {badge}
           </span>
         </div>
-        <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
-          <MapPin className="w-3 h-3 shrink-0" />
-          {location}
-        </p>
+        {location && (
+          <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+            <MapPin className="w-3 h-3 shrink-0" />
+            {location}
+          </p>
+        )}
         <span className="text-[#C5A572] text-xs font-medium">
           {checkInLabel} – {checkOutLabel}
         </span>
@@ -259,10 +305,26 @@ interface RequestBookingCardProps {
 }
 
 function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCardProps) {
-  const image =
-    booking.propertyImage ||
-    "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=800&q=80";
-  const location = booking.location || "North Coast, Egypt";
+  const [property, setProperty] = useState<Property | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getPropertyById(booking.propertyId)
+      .then((res) => {
+        if (active) setProperty(res.data ?? null);
+      })
+      .catch(() => {
+        if (active) setProperty(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [booking.propertyId]);
+
+  const image = property?.images?.[0] || booking.propertyImage;
+  const location = property?.location
+    ? `${property.location.city}, ${property.location.country}`
+    : booking.location;
 
   const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
@@ -284,11 +346,21 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
       }`}
     >
       <div className="relative w-40 sm:w-40 shrink-0 overflow-hidden" style={{ minHeight: 180 }}>
-        <img
-          src={image}
-          alt={booking.propertyName}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
+        {image ? (
+          <img
+            src={image}
+            alt={booking.propertyName}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
@@ -300,10 +372,12 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
             {statusBadge}
           </span>
         </div>
-        <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
-          <MapPin className="w-3 h-3 shrink-0" />
-          {location}
-        </p>
+        {location && (
+          <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+            <MapPin className="w-3 h-3 shrink-0" />
+            {location}
+          </p>
+        )}
         <span className="text-[#C5A572] text-xs font-medium">
           {checkInLabel} – {checkOutLabel}
         </span>
@@ -705,43 +779,38 @@ function StayInfoPanel({
   );
 }
 
-function EmptyState({ filter }: { filter: FilterTab }) {
-  const messages: Record<FilterTab, { title: string; sub: string }> = {
-    all: {
-      title: "No bookings yet",
-      sub: "Start exploring properties to book your next coastal getaway.",
-    },
-    upcoming: {
-      title: "No upcoming bookings",
-      sub: "Browse available properties and plan your next stay.",
-    },
-    active: {
-      title: "No active stay",
-      sub: "You don't have any active bookings right now.",
-    },
-    past: {
-      title: "No past stays yet",
-      sub: "Your completed stays will appear here.",
-    },
-  };
-  const { title, sub } = messages[filter];
-
+function EmptyState() {
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm flex flex-col items-center justify-center py-16 px-6 text-center">
       <div className="w-16 h-16 rounded-full bg-[#F5F3EF] flex items-center justify-center mb-4">
         <Calendar className="w-8 h-8 text-[#C5A572]" />
       </div>
-      <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">{title}</h3>
-      <p className="text-[#5E6470] text-sm max-w-xs leading-relaxed">{sub}</p>
+      <h3 className="text-lg font-bold text-[#1A1A1A] mb-2">No bookings yet</h3>
+      <p className="text-[#5E6470] text-sm max-w-xs leading-relaxed">
+        Start exploring properties to book your next coastal getaway.
+      </p>
     </div>
   );
 }
 
-function BookingsPageContent() {
+interface BookingsPageContentProps {
+  // Lets a role-specific wrapper (e.g. the broker "All Bookings" page) pick a
+  // different hero-selection strategy, reusing the exact same `classified`
+  // data this page already fetches — no extra request. A plain string, not a
+  // function: `page.tsx`'s Server Component wrappers (broker/owner) can't
+  // pass a function prop across the server/client boundary to this Client
+  // Component ("Functions cannot be passed directly to Client Components").
+  // The selection logic itself (selectBrokerHeroBooking) lives entirely in
+  // client-side booking code (classifyBookings.ts) and is looked up here from
+  // this serializable mode value. Defaults to the renter behavior: strictly
+  // the active (checked-in) booking, hero hidden otherwise.
+  heroMode?: "renter" | "broker";
+}
+
+function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { basePath } = useRoleBasePath();
-  const [activeFilter, setActiveFilter] = useState<FilterTab>("all");
   const [showStayInfo, setShowStayInfo] = useState(true);
 
   // Shown once right after a booking request is created (payDetails redirects
@@ -775,6 +844,11 @@ function BookingsPageContent() {
   const [activeBookingDetail, setActiveBookingDetail] =
     useState<ActiveBookingDetail | null>(null);
   const [activeDetailLoading, setActiveDetailLoading] = useState(false);
+
+  // Full property record for the hero (getPropertyById's normalizer gives a
+  // real cover-first-ordered gallery and structured location — the booking
+  // list item only carries a single denormalized image/location snapshot).
+  const [heroProperty, setHeroProperty] = useState<Property | null>(null);
 
   const fetchBookings = async () => {
     setLoading(true);
@@ -817,14 +891,34 @@ function BookingsPageContent() {
     past: pastBookings,
   } = classified;
 
-  // The literal "Active" tab only ever shows a genuinely checked-in stay
-  // (empty otherwise). The "All" tab's Header/Stay-Information/Arrival-
-  // Checklist slot falls back to the next most relevant booking via
-  // selectPrimaryBooking so it isn't empty just because nothing is checked
-  // in right now — Stay Information and Arrival Checklist below both read
-  // this exact same value, never a separately-filtered booking.
-  const primaryBooking = selectPrimaryBooking(classified);
-  const heroBooking = activeFilter === "active" ? activeBooking : primaryBooking;
+  // Stay Information and Arrival Checklist below fall back to the next most
+  // relevant booking via selectPrimaryBooking so those panels aren't empty
+  // just because nothing is checked in right now. The hero card is separate:
+  // renter mode is strictly `activeBooking` (checked-in only, hidden
+  // otherwise); broker mode uses selectBrokerHeroBooking's active -> most-
+  // recent-completed -> nearest-upcoming priority — both read this same
+  // already-fetched `classified` data, no extra request either way.
+  const heroBooking = selectPrimaryBooking(classified);
+  const heroCardBooking =
+    heroMode === "broker" ? selectBrokerHeroBooking(classified) : activeBooking;
+
+  useEffect(() => {
+    if (!heroCardBooking?.propertyId) {
+      setHeroProperty(null);
+      return;
+    }
+    let cancelled = false;
+    getPropertyById(heroCardBooking.propertyId)
+      .then((res) => {
+        if (!cancelled) setHeroProperty(res.data ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setHeroProperty(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [heroCardBooking?.propertyId]);
 
   // Stay Information panel needs fields (wifiCode/checkInTime/checkOutTime) that
   // only the single-booking detail endpoint returns, not the /bookings/my list.
@@ -850,17 +944,14 @@ function BookingsPageContent() {
     };
   }, [heroBooking?.id]);
 
-  const showActive =
-    (activeFilter === "all" || activeFilter === "active") && !!heroBooking;
-  const showUpcoming =
-    (activeFilter === "all" || activeFilter === "upcoming") &&
-    upcomingBookings.length > 0;
-  const showPast =
-    (activeFilter === "all" || activeFilter === "past") &&
-    pastBookings.length > 0;
+  const showActive = !!heroCardBooking;
+  const showUpcoming = upcomingBookings.length > 0;
+  const showPast = pastBookings.length > 0;
+  const showPending = pendingBookings.length > 0;
+  const showAwaitingPayment = awaitingPaymentBookings.length > 0;
 
   const isEmpty =
-    !showActive && !showUpcoming && !showPast;
+    !showActive && !showUpcoming && !showPast && !showPending && !showAwaitingPayment;
 
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
@@ -868,31 +959,7 @@ function BookingsPageContent() {
         <Navbar />
 
         <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-            <div className="flex flex-col gap-1">
-              <h1 className="text-2xl font-bold text-[#1A1A1A]">My Bookings</h1>
-              <p className="text-sm text-[#5E6470]">
-                Manage your luxury stays and planned escapes.
-              </p>
-            </div>
-
-            {/* Filter pills */}
-            <div className="flex items-center bg-white border border-[#EDEBE6] rounded-xl p-2 gap-2 overflow-x-auto">
-              {FILTER_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  onClick={() => setActiveFilter(tab.value)}
-                  className={`shrink-0 px-5 py-1 cursor-pointer rounded-xl text-sm font-medium transition-all ${
-                    activeFilter === tab.value
-                      ? "bg-[#1B2A41] text-white shadow-sm"
-                      : "bg-white text-[#5E6470] border border-[#EDEBE6] hover:border-[#1B2A41] hover:text-[#1B2A41]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <BookingHeaderTabs activeTabLabel="All" />
 
           {requestSentRef !== null && (
             <div className="mb-6 flex items-start gap-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3.5 text-green-800">
@@ -926,12 +993,56 @@ function BookingsPageContent() {
           ) : (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-6 w-full">
-                {/* Hero: the currently checked-in stay, if any */}
-                {showActive && heroBooking && (
-                  <ActiveBookingCard booking={heroBooking} onPaid={fetchBookings} />
+                {/* Hero: `heroCardBooking` — the active stay by default, or
+                    whatever a `heroSelector` prop resolves to (e.g. the
+                    broker page's active -> most-recent-past -> soonest-
+                    upcoming priority). Hidden entirely when there's nothing
+                    to show. */}
+                {showActive && heroCardBooking && (
+                  <ActiveBookingCard
+                    booking={heroCardBooking}
+                    property={heroProperty}
+                    onPaid={fetchBookings}
+                  />
                 )}
 
-           
+                {/* Pending Requests — awaiting the owner's decision */}
+                {showPending && (
+                  <section>
+                    <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
+                      Pending Requests
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {pendingBookings.map((b) => (
+                        <RequestBookingCard
+                          key={b.id}
+                          booking={b}
+                          onPaid={fetchBookings}
+                          highlighted={b.id === highlightBookingId}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Awaiting Payment — owner approved, payment not yet completed */}
+                {showAwaitingPayment && (
+                  <section>
+                    <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
+                      Awaiting Payment
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {awaitingPaymentBookings.map((b) => (
+                        <RequestBookingCard
+                          key={b.id}
+                          booking={b}
+                          onPaid={fetchBookings}
+                          highlighted={b.id === highlightBookingId}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 {/* Upcoming retreats */}
                 {showUpcoming && (
@@ -961,12 +1072,12 @@ function BookingsPageContent() {
                   </section>
                 )}
 
-                {isEmpty && <EmptyState filter={activeFilter} />}
+                {isEmpty && <EmptyState />}
               </div>
 
               {/* stay info + checklist panels */}
               <div className="w-full flex flex-col gap-4">
-                {activeFilter === "all" && showStayInfo && heroBooking && (
+                {showStayInfo && heroBooking && (
                   <StayInfoPanel
                     booking={heroBooking}
                     detail={activeBookingDetail}
@@ -974,25 +1085,12 @@ function BookingsPageContent() {
                     onClose={() => setShowStayInfo(false)}
                   />
                 )}
-                {activeFilter !== "upcoming" &&
-                  activeFilter !== "past" &&
-
-                  (heroBooking || USE_MOCK_CHECKLIST) && (
-                    <ArrivalChecklistSection
-                      variant={activeFilter === "active" ? "active" : "all-bookings"}
-                      bookingId={heroBooking?.id}
-                      onReportIssue={
-                        activeFilter === "active"
-                          ? () =>
-                              router.push(
-                                `${basePath}/booking/ArrivalCheckList${
-                                  heroBooking?.id ? `?id=${heroBooking.id}` : ""
-                                }`
-                              )
-                          : undefined
-                      }
-                    />
-                  )}
+                {(heroBooking || USE_MOCK_CHECKLIST) && (
+                  <ArrivalChecklistSection
+                    variant="all-bookings"
+                    bookingId={heroBooking?.id}
+                  />
+                )}
               </div>
             </div>
           )}
@@ -1002,10 +1100,10 @@ function BookingsPageContent() {
   );
 }
 
-export default function BookingsPage() {
+export default function BookingsPage({ heroMode }: BookingsPageContentProps) {
   return (
     <Suspense fallback={null}>
-      <BookingsPageContent />
+      <BookingsPageContent heroMode={heroMode} />
     </Suspense>
   );
 }

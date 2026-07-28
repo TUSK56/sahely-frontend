@@ -13,7 +13,6 @@ import type {
 
 export async function getMyWallet(): Promise<ApiWallet> {
   const res = await apiFetch<GetMyWalletResponse>("/wallets/me", { method: "GET" });
-  console.log("[wallet-debug][lib/api/wallet] getMyWallet raw response", res);
   return res.data;
 }
 
@@ -21,7 +20,6 @@ export async function getWalletDashboard(): Promise<ApiWalletDashboard> {
   const res = await apiFetch<GetWalletDashboardResponse>("/wallets/me/dashboard", {
     method: "GET",
   });
-  console.log("[wallet-debug][lib/api/wallet] getWalletDashboard raw response", res);
   return res.data;
 }
 
@@ -36,7 +34,6 @@ export async function getMyWalletTransactions(
     `/wallets/me/transactions?${query}`,
     { method: "GET" }
   );
-  console.log("[wallet-debug][lib/api/wallet] getMyWalletTransactions raw response", res);
 
   return {
     items: res.data.data,

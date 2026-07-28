@@ -247,10 +247,10 @@ export default function AlMawsemPage() {
               </div>
               <div className="flex-1">
                 <div className="text-[10px] tracking-[0.1em] uppercase text-white/50 mb-1 font-semibold">
-                  {profileStatusText ?? `LEVEL ${profile?.level} OF 7`}
+                  {profileStatusText ?? (profile ? `LEVEL ${profile.level} OF 7` : "Not enrolled yet")}
                 </div>
                 <div className="text-2xl font-bold text-white mb-3">
-                  {profileStatusText ?? currentLevelName}
+                  {profileStatusText ?? (profile ? currentLevelName : "Join Al Mawsem")}
                 </div>
               </div>
             </div>
@@ -259,7 +259,7 @@ export default function AlMawsemPage() {
               <div className="flex items-center justify-between text-[13px] text-white/70 mb-2 font-medium">
                 <span>
                   {profileStatusText ??
-                    `${profile?.stars_to_next} ★ to ${nextLevelName}`}
+                    (profile ? `${profile.stars_to_next} ★ to ${nextLevelName}` : "Book a stay to start earning stars")}
                 </span>
                 <span>{profileStatusText ?? `${nextLevelStars} ★`}</span>
               </div>

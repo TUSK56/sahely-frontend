@@ -24,13 +24,6 @@ export default function WalletPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  console.log("[wallet-debug][renter/wallet/page] render", {
-    summary,
-    transactionsCount: transactions.length,
-    isLoading,
-    error,
-  });
-
   return (
     <div className="min-h-screen flex bg-[#F5F0E8]">
       <main className="flex-1 flex flex-col min-w-0">
@@ -52,6 +45,7 @@ export default function WalletPage() {
             <div className="flex flex-col gap-5">
               <WalletBalanceCard
                 balance={summary.balance}
+                pendingBalance={summary.pendingBalance}
                 currency={summary.currency}
                 onAddCredit={() => setIsModalOpen(true)}
               />
