@@ -69,7 +69,8 @@ function LoginPageContent() {
     setIsGoogleLoading(true);
     setErrors({});
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/google`);
+      const frontendLoginUrl = `${window.location.origin}/login`;
+      const response = await fetch(`${API_BASE_URL}/auth/google?redirect=${encodeURIComponent(frontendLoginUrl)}`);
       if (!response.ok) {
         throw new Error(`Server responded with ${response.status}`);
       }
