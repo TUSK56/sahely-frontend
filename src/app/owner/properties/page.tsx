@@ -274,32 +274,39 @@ export default function OwnerPropertiesPage() {
             <p className="text-[#D64545] text-sm mb-6">Couldn&apos;t load properties: {error}</p>
           )}
 
-          {!isLoading && !error && searchedListings.length === 0 && (
-            <p className="text-[#5E6470] text-sm mb-6">
-              No properties match &quot;{searchQuery.trim()}&quot;.
-            </p>
-          )}
-
-          {!isLoading && !error && searchedListings.length > 0 && (
+          {!isLoading && !error && (
             <div className="grid grid-cols-3 gap-4 mb-6">
-              {searchedListings.map((listing) => (
-                <ListingCard
-                  key={listing.id}
-                  listing={listing}
-                  onOpen={(id) => {
-                    const target = visibleListings.find((l) => l.id === id);
-                    if (target?.status === "pending_review") {
-                      router.push(`/owner/properties/${id}/review-status`);
-                    } else {
-                      router.push(`/owner/properties/${id}`);
-                    }
-                  }}
-                  onDelete={(id) => {
-                    const target = searchedListings.find((l) => l.id === id);
-                    setDeleteTarget({ id, title: target?.title ?? "this property" });
-                  }}
-                />
-              ))}
+              {searchedListings.length === 0 ? (
+                <div className="col-span-3 bg-white rounded-2xl px-6 py-10
+                 text-center border border-gray-100">
+                  <p className="text-[#5E6470] text-sm">
+                    {searchQuery.trim() !== ""
+                      ? `No properties match "${searchQuery.trim()}".`
+                      : filter !== "all"
+                      ? `No ${filter} properties yet.`
+                      : "You don't have any properties yet."}
+                  </p>
+                </div>
+              ) : (
+                searchedListings.map((listing) => (
+                  <ListingCard
+                    key={listing.id}
+                    listing={listing}
+                    onOpen={(id) => {
+                      const target = visibleListings.find((l) => l.id === id);
+                      if (target?.status === "pending_review") {
+                        router.push(`/owner/properties/${id}/review-status`);
+                      } else {
+                        router.push(`/owner/properties/${id}`);
+                      }
+                    }}
+                    onDelete={(id) => {
+                      const target = searchedListings.find((l) => l.id === id);
+                      setDeleteTarget({ id, title: target?.title ?? "this property" });
+                    }}
+                  />
+                ))
+              )}
               {filter === "all" && searchQuery.trim() === "" && (
                 <AddPropertyCard onClick={() => router.push("/owner/properties/new")} />
               )}

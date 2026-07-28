@@ -17,6 +17,7 @@ export interface WalletTransaction {
 
 export interface WalletSummary {
   balance: number;
+  pendingBalance: number;
   currency: string;
   addedThisSeason: number;
   openViolations: number;

@@ -67,23 +67,17 @@ export async function getWalletSummary(): Promise<WalletSummary> {
   const wallet = await getMyWallet();
   const summary: WalletSummary = {
     balance: piastresToEgp(wallet.balance),
+    pendingBalance: piastresToEgp(wallet.pendingBalance),
     currency: wallet.currency,
     addedThisSeason: UNSUPPORTED_ADDED_THIS_SEASON,
     openViolations: UNSUPPORTED_OPEN_VIOLATIONS,
   };
-  console.log("[wallet-debug][walletService] getWalletSummary ->", summary);
   return summary;
 }
 
 export async function getRecentTransactions(limit = 3): Promise<WalletTransaction[]> {
   const page = await getMyWalletTransactions({ page: 1, limit });
-  const mapped = page.items.map(mapApiTransaction);
-  console.log("[wallet-debug][walletService] getRecentTransactions ->", {
-    rawCount: page.items.length,
-    mappedCount: mapped.length,
-    mapped,
-  });
-  return mapped;
+  return page.items.map(mapApiTransaction);
 }
 
 // TODO(backend): there is no server-side category filter or "fetch all" option in the

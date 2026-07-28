@@ -2,21 +2,21 @@
 
 import { Plus } from "lucide-react";
 import Button from "@/src/components/ui/Button";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
+import { formatCurrency } from "@/src/lib/utils";
 
 interface WalletBalanceCardProps {
   balance: number;
+  pendingBalance: number;
   currency: string;
   onAddCredit: () => void;
 }
 
 export default function WalletBalanceCard({
   balance,
+  pendingBalance,
   currency,
   onAddCredit,
 }: WalletBalanceCardProps) {
-  const { formatPrice } = useCurrency();
-
   return (
     <div className="flex flex-col gap-3">
       <div className="bg-[#1B2A41] rounded-2xl p-6">
@@ -24,11 +24,16 @@ export default function WalletBalanceCard({
           Sahely Credit Balance
         </p>
         <p className="text-[#C5A572] text-4xl font-bold tracking-tight mb-2">
-          {formatPrice(balance)}
+          {formatCurrency(balance, currency)}
         </p>
         <p className="text-white/40 text-xs">
           Use credit toward bookings & services
         </p>
+        {pendingBalance > 0 && (
+          <p className="text-white/40 text-xs mt-1">
+            {formatCurrency(pendingBalance, currency)} still pending
+          </p>
+        )}
       </div>
 
       <Button

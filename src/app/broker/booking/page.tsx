@@ -8,7 +8,7 @@ export default function Page() {
       <BrokerSidebar />
       <div className="flex-1 flex flex-col min-w-0 md:ml-[260px] pt-16 md:pt-0">
         <RoleBasePathProvider basePath="/broker" supportPath="/broker/support">
-          <RenterBookingPage />
+          <RenterBookingPage heroMode="broker" />
         </RoleBasePathProvider>
       </div>
     </div>
