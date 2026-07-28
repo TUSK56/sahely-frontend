@@ -24,7 +24,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const t = useTranslations("Profile");
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-const { currency } = useCurrency();
+const { currency, setCurrency } = useCurrency();
   const { profile, isLoading, error, refetch } = useProfile();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -179,9 +179,11 @@ const { currency } = useCurrency();
         </div>
       </main>
 
-     <CurrencyModal
+      <CurrencyModal
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
+        selectedCurrency={currency}
+        onApply={(code) => void setCurrency(code as any)}
       />
     </div>
   );

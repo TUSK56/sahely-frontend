@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { getTextDirection, type AppLocale } from "@/src/i18n/config";
+import { ProfileProvider } from "@/src/features/hooks/useProfile";
+import { CurrencyProvider } from "@/src/features/context/CurrencyContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -34,9 +36,13 @@ export default async function RootLayout({
       dir={getTextDirection(locale)}
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <body>
+      <body suppressHydrationWarning>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
+          <ProfileProvider>
+            <CurrencyProvider>
+              {children}
+            </CurrencyProvider>
+          </ProfileProvider>
         </NextIntlClientProvider>
       </body>
     </html>

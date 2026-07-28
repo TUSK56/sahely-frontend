@@ -8,11 +8,13 @@ import ChatThread from "@/src/app/(concierge)/renter/support/components/ChatThre
 import ChatInput from "@/src/app/(concierge)/renter/support/components/ChatInput";
 import Loader from "@/src/components/ui/loader";
 import { useChatbotConversation } from "@/src/app/(concierge)/renter/support/hooks/useChatbotConversation";
+import { useProfile } from "@/src/features/hooks/useProfile";
 
 export type ConciergeRole = "renter" | "owner" | "broker";
 
 export default function OwnerConciergePage({ role = "owner" }: { role?: ConciergeRole }) {
   const router = useRouter();
+  const { profile } = useProfile();
   const {
     conversations,
     activeConversationId,
@@ -138,6 +140,7 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
               {/* Chat Messages Log */}
               <ChatThread
                 messages={messages}
+                userAvatar={profile?.avatarUrl || undefined}
                 isTyping={isTyping}
                 quickReplies={quickReplies}
                 onQuickReplyClick={onQuickReplyClick}

@@ -4,7 +4,10 @@ import { formatCurrency, formatShortDate } from "@/src/lib/utils";
 import { TRANSACTION_ICON, TRANSACTION_ICON_BG } from "../constants/transactionMeta";
 import type { WalletTransaction } from "@/src/types/wallet";
 
+import { useCurrency } from "@/src/features/context/CurrencyContext";
+
 function TransactionRow({ transaction }: { transaction: WalletTransaction }) {
+  const { formatPrice } = useCurrency();
   const Icon = TRANSACTION_ICON[transaction.type];
   const isCredit = transaction.amount > 0;
   const amountColor = transaction.isViolation
@@ -33,8 +36,7 @@ function TransactionRow({ transaction }: { transaction: WalletTransaction }) {
         </div>
       </div>
       <span className={`text-sm font-bold shrink-0 ${amountColor}`}>
-        {isCredit ? "+" : "-"}
-        {formatCurrency(Math.abs(transaction.amount))}
+        {isCredit ? "+" : "-"} {formatPrice(Math.abs(transaction.amount))}
       </span>
     </div>
   );

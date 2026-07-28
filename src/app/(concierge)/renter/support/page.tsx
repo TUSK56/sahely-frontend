@@ -8,9 +8,11 @@ import ChatThread from "./components/ChatThread";
 import ChatInput from "./components/ChatInput";
 import Loader from "@/src/components/ui/loader";
 import { useChatbotConversation } from "./hooks/useChatbotConversation";
+import { useProfile } from "@/src/features/hooks/useProfile";
 
 export default function RenterConciergePage() {
   const router = useRouter();
+  const { profile } = useProfile();
   const {
     conversations,
     activeConversationId,
@@ -136,6 +138,7 @@ export default function RenterConciergePage() {
               {/* Chat Messages Log */}
               <ChatThread
                 messages={messages}
+                userAvatar={profile?.avatarUrl || undefined}
                 isTyping={isTyping}
                 quickReplies={quickReplies}
                 onQuickReplyClick={onQuickReplyClick}

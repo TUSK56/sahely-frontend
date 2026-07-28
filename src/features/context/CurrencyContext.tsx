@@ -22,6 +22,15 @@ export const CURRENCY_META: Record<CurrencyCode, CurrencyMeta> = {
   AED: { code: "AED", symbol: "د.إ", name: "UAE Dirham", countryCode: "ae" },
 };
 
+export const FALLBACK_RATES: Record<CurrencyCode, number> = {
+  EGP: 1,
+  USD: 0.0204,
+  EUR: 0.0187,
+  GBP: 0.0161,
+  SAR: 0.0765,
+  AED: 0.0749,
+};
+
 interface CurrencyContextValue {
   currency: CurrencyCode;
   setCurrency: (currency: CurrencyCode) => Promise<void>;
@@ -40,9 +49,17 @@ function isCurrencyCode(value: string | null | undefined): value is CurrencyCode
   return Boolean(value && value in CURRENCY_META);
 }
 
+function useOptionalProfile() {
+  try {
+    return useProfile();
+  } catch {
+    return { profile: null, updateProfile: async () => {} };
+  }
+}
+
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const { profile, updateProfile } = useProfile();
-  const { rates, baseCurrency, isLoading, error } = useCurrencyRates();
+  const { profile, updateProfile } = useOptionalProfile();
+  const { rates, isLoading, error } = useCurrencyRates();
   const [currency, setCurrencyState] = useState<CurrencyCode>("EGP");
 
   useEffect(() => {
@@ -54,23 +71,32 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
 
   const setCurrency = useCallback(async (nextCurrency: CurrencyCode) => {
     setCurrencyState(nextCurrency);
-    localStorage.setItem(STORAGE_KEY, nextCurrency);
-    if (profile) await updateProfile({ preferredCurrency: nextCurrency });
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, nextCurrency);
+    }
+    if (profile && updateProfile) {
+      try {
+        await updateProfile({ preferredCurrency: nextCurrency });
+      } catch (err) {
+        console.error("Failed to sync currency preference with profile:", err);
+      }
+    }
   }, [profile, updateProfile]);
 
-  // Prices are stored in EGP. Until valid rates arrive (or if the request fails),
-  // keep displaying the base currency rather than applying an unsafe estimate.
-  const displayCurrency = rates && rates[currency] !== undefined ? currency : (baseCurrency === "EGP" ? "EGP" : "EGP");
   const convert = useCallback((amountInEGP: number) => {
-    if (!Number.isFinite(amountInEGP) || displayCurrency === "EGP") return amountInEGP;
-    return amountInEGP * (rates?.[displayCurrency] ?? 1);
-  }, [displayCurrency, rates]);
-  const formatPrice = useCallback((amountInEGP: number) => new Intl.NumberFormat("en-EG", {
-    style: "currency",
-    currency: displayCurrency,
-    minimumFractionDigits: displayCurrency === "EGP" ? 0 : 2,
-    maximumFractionDigits: displayCurrency === "EGP" ? 0 : 2,
-  }).format(convert(amountInEGP)), [convert, displayCurrency]);
+    if (!Number.isFinite(amountInEGP) || currency === "EGP") return amountInEGP;
+    const rate = rates?.[currency] ?? FALLBACK_RATES[currency] ?? 1;
+    return amountInEGP * rate;
+  }, [currency, rates]);
+
+  const formatPrice = useCallback((amountInEGP: number) => {
+    if (amountInEGP === undefined || amountInEGP === null || !Number.isFinite(amountInEGP)) {
+      return "";
+    }
+    const converted = convert(amountInEGP);
+    const formattedNum = Math.round(converted).toLocaleString();
+    return `${currency} ${formattedNum}`;
+  }, [convert, currency]);
 
   const value = useMemo(() => ({
     currency,

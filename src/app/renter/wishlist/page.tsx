@@ -83,9 +83,12 @@ function slugify(str: string): string {
     .replace(/-+/g, "-");
 }
 
+import { useCurrency } from "@/src/features/context/CurrencyContext";
+
 export default function WishlistPage() {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
   const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
@@ -546,7 +549,7 @@ export default function WishlistPage() {
                             <span className="truncate">{item.location}</span>
                           </div>
                           <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                            EGP {item.price.toLocaleString()} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                            {formatPrice(item.price)} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
                           </div>
                         </div>
 
@@ -739,7 +742,7 @@ export default function WishlistPage() {
 
                               <div className="flex flex-col items-end gap-0.5 shrink-0">
                                 <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
-                                  EGP {item.price.toLocaleString()}
+                                  {formatPrice(item.price)}
                                 </span>
                                 <span className="text-[#5E6470] text-[10px] font-medium">
                                   per/night

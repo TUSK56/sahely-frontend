@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, Info, X } from "lucide-react";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 interface Currency {
   code: string;
@@ -29,15 +30,27 @@ interface CurrencyModalProps {
 export default function CurrencyModal({
   isOpen,
   onClose,
-  selectedCurrency = "EGP",
+  selectedCurrency,
   onApply,
 }: CurrencyModalProps) {
-  const [selected, setSelected] = useState<string>(selectedCurrency);
+  const context = useCurrency();
+  const activeCurrency = selectedCurrency || context?.currency || "EGP";
+  const [selected, setSelected] = useState<string>(activeCurrency);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelected(activeCurrency);
+    }
+  }, [isOpen, activeCurrency]);
 
   if (!isOpen) return null;
 
   const handleApply = () => {
-    onApply?.(selected);
+    if (onApply) {
+      onApply(selected);
+    } else if (context?.setCurrency) {
+      void context.setCurrency(selected as any);
+    }
     onClose();
   };
 

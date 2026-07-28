@@ -48,10 +48,13 @@ const badgeStyles: Record<string, React.CSSProperties> = {
   pink:    { background: "#FFF0F0", color: "#C0392B" },
 };
 
+import { useCurrency } from "@/src/features/context/CurrencyContext";
+
 /* ─────────────── Property Card ─────────────── */
 function PropertyCard({ property }: { property: Property }) {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
   const [hovered, setHovered] = useState(false);
 
   const linkId = property.realId ?? property.id;
@@ -245,7 +248,7 @@ function PropertyCard({ property }: { property: Property }) {
         >
           <div style={{ lineHeight: 1.2 }}>
             <span style={{ fontWeight: 800, fontSize: 14, color: "#1A1A1A" }}>
-              EGP {property.price.toLocaleString()}
+              {formatPrice(property.price)}
             </span>
             <span style={{ fontSize: 11.5, color: "#9CA3AF", fontWeight: 400 }}> / night</span>
           </div>

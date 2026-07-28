@@ -60,18 +60,35 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
     };
   }
 
+  const rawRole =
+    raw.senderRole ||
+    raw.sender_role ||
+    raw.role ||
+    raw.senderType ||
+    raw.sender_type ||
+    raw.type;
+
+  const isAiFlag = Boolean(
+    raw.aiIntent || raw.ai_intent || raw.aiConfidence || raw.ai_confidence || raw.isAi || raw.is_ai
+  );
+
+  let defaultRole = "AI";
+  if (!isAiFlag && (safeSender || raw.senderId || raw.sender_id || raw.userId || raw.user_id)) {
+    defaultRole = "USER";
+  }
+
   return {
-    id: String(raw.id || crypto.randomUUID()),
-    createdAt: String(raw.createdAt || new Date().toISOString()),
-    conversationId: String(raw.conversationId || ""),
-    senderId: String(raw.senderId || ""),
-    senderRole: raw.senderRole || "AI",
-    message: String(raw.message || ""),
-    attachmentUrl: raw.attachmentUrl ? String(raw.attachmentUrl) : null,
-    isRead: Boolean(raw.isRead),
-    isDeleted: Boolean(raw.isDeleted),
-    aiIntent: raw.aiIntent ? String(raw.aiIntent) : null,
-    aiConfidence: raw.aiConfidence ? String(raw.aiConfidence) : null,
+    id: String(raw.id || raw._id || crypto.randomUUID()),
+    createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString()),
+    conversationId: String(raw.conversationId || raw.conversation_id || ""),
+    senderId: String(raw.senderId || raw.sender_id || raw.userId || raw.user_id || ""),
+    senderRole: rawRole ? (String(rawRole).toUpperCase() as any) : defaultRole,
+    message: String(raw.message || raw.text || raw.content || ""),
+    attachmentUrl: raw.attachmentUrl || raw.attachment_url ? String(raw.attachmentUrl || raw.attachment_url) : null,
+    isRead: Boolean(raw.isRead ?? raw.is_read),
+    isDeleted: Boolean(raw.isDeleted ?? raw.is_deleted),
+    aiIntent: raw.aiIntent || raw.ai_intent ? String(raw.aiIntent || raw.ai_intent) : null,
+    aiConfidence: raw.aiConfidence || raw.ai_confidence ? String(raw.aiConfidence || raw.ai_confidence) : null,
     sender: safeSender,
   };
 }

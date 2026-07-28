@@ -51,12 +51,20 @@ function truncate(str: string, maxLength: number): string {
 }
 
 function mapToComponentMessage(m: ChatbotMessage): Message {
-  // TODO: senderRole === "ADMIN" is currently mapped to "ai" (rendered with AI bubble style) as a temporary design decision.
-  // A distinct visual style for human agent replies (vs AI replies) should be revisited if ADMIN-authored messages become common.
-  const isUserSender =
-    m.senderRole === "RENTER" ||
-    m.senderRole === "OWNER" ||
-    m.senderRole === "BROKER";
+  const roleStr = String(m.senderRole || "").toUpperCase();
+  const isAiSender =
+    roleStr === "AI" ||
+    roleStr === "BOT" ||
+    roleStr === "ASSISTANT" ||
+    roleStr === "SYSTEM" ||
+    roleStr === "ADMIN" ||
+    roleStr === "CONCIERGE" ||
+    roleStr === "SUPPORT" ||
+    roleStr === "BOT_AI" ||
+    roleStr === "AI_BOT" ||
+    Boolean(m.aiIntent || m.aiConfidence);
+
+  const isUserSender = !isAiSender;
 
   return {
     id: m.id,
@@ -115,7 +123,8 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
       (m) =>
         m.senderRole === "RENTER" ||
         m.senderRole === "OWNER" ||
-        m.senderRole === "BROKER"
+        m.senderRole === "BROKER" ||
+        m.senderRole === "USER"
     );
 
     return firstUserMsg?.message || "";
@@ -201,10 +210,11 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
   };
 
   // Poll for AI reply after sending a message
-  const pollForAiReply = async (convId: string, initialCount: number) => {
+  const pollForAiReply = async (convId: string, minExpectedCount: number) => {
     setIsTyping(true);
 
-    const attempts = [0, 1500, 1500]; // 3 attempts with delays
+    // Delays in ms between fetch attempts: 0ms, 1.5s, 1.5s, 2s, 2s (total up to ~7 seconds)
+    const attempts = [0, 1500, 1500, 2000, 2000];
     for (let i = 0; i < attempts.length; i++) {
       if (attempts[i] > 0) {
         await new Promise((res) => setTimeout(res, attempts[i]));
@@ -214,8 +224,12 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
         const paginated = await listChatbotMessages(convId, 1, 50);
         const mapped = paginated.data.map(mapToComponentMessage);
         
-        // Check if a new message (presumably AI) arrived
-        if (mapped.length > initialCount) {
+        // Check if an AI reply has arrived after the user's message
+        const hasNewAiMessage = mapped.some(
+          (msg, idx) => idx >= Math.max(0, minExpectedCount - 1) && msg.sender === "ai"
+        );
+
+        if (mapped.length > minExpectedCount || hasNewAiMessage) {
           setMessages(mapped);
           setIsTyping(false);
           return;
@@ -263,18 +277,19 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
         setRawConversations(updatedList);
         updateSidebarThreads(updatedList, { [created.id]: trimmed });
 
-        // Poll for AI response
+        // Poll for AI response: after createChatbotConversation, DB has 1 message (user message)
         await pollForAiReply(created.id, 1);
       } else {
         // Send to existing conversation
+        // Count before sending user message; after sendChatbotMessage, DB has (initialCount + 1) messages
         const initialCount = messages.length;
         await sendChatbotMessage(activeConversationId, trimmed);
 
         // Update title if needed
         updateSidebarThreads(rawConversations, { [activeConversationId]: trimmed });
 
-        // Poll for AI response
-        await pollForAiReply(activeConversationId, initialCount);
+        // Poll for AI response: expecting at least (initialCount + 1) messages before AI reply
+        await pollForAiReply(activeConversationId, initialCount + 1);
       }
     } catch (err: any) {
       console.error("Failed to send chatbot message", err);

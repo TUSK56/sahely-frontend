@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check, Info, X } from "lucide-react";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 type CurrencyCode = "EGP" | "USD" | "EUR" | "GBP" | "SAR" | "AED";
 
@@ -34,14 +35,26 @@ export default function CurrencyModal({
   selectedCurrency,
   onApply,
 }: CurrencyModalProps) {
+  const context = useCurrency();
+  const activeCurrency = selectedCurrency || context?.currency || "EGP";
   const [selected, setSelected] = useState<CurrencyCode>(
-    (selectedCurrency as CurrencyCode) || "EGP"
+    (activeCurrency as CurrencyCode) || "EGP"
   );
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelected((activeCurrency as CurrencyCode) || "EGP");
+    }
+  }, [isOpen, activeCurrency]);
 
   if (!isOpen) return null;
 
   const handleApply = () => {
-    onApply?.(selected);
+    if (onApply) {
+      onApply(selected);
+    } else if (context?.setCurrency) {
+      void context.setCurrency(selected);
+    }
     onClose();
   };
 

@@ -26,6 +26,7 @@ import { ReferralCodeBar } from "@/src/app/broker/portfolio/components/ReferralC
 import BrokerProfileHeaderCard from "./components/BrokerProfileHeaderCard";
 import { BrokerTierProgressBanner } from "./components/BrokerTierProgressBanner";
 import CurrencyModal from "./components/Currency";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 const MOCK_RATING_LABEL = "★ 4.9";
@@ -36,7 +37,7 @@ function BrokerProfileContent() {
   const { profile, isLoading, error, refetch } = useProfile();
   const { summary } = useBrokerWallet();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const [currency, setCurrency] = useState("EGP");
+  const { currency, setCurrency } = useCurrency();
 
   const paymentCardItems = [
     {
