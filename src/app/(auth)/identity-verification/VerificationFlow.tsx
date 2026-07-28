@@ -82,33 +82,48 @@ function DesktopFlow() {
 
 function MobileFlow({ qrToken }: { qrToken: string }) {
   const [step, setStep] = useState<Step>("connecting"); const [message, setMessage] = useState("Connecting securely…"); const [sessionToken, setSessionToken] = useState(""); const [livenessId, setLivenessId] = useState(""); const [selfie, setSelfie] = useState<Blob>(); const [selfieKey, setSelfieKey] = useState(""); const [front, setFront] = useState<Blob>(); const [back, setBack] = useState<Blob>(); const [frontUpload, setFrontUpload] = useState<UploadState>("idle"); const [backUpload, setBackUpload] = useState<UploadState>("idle"); const [retryDocument, setRetryDocument] = useState<"front" | "back">("front"); const initiated = useRef(false);
-  useEffect(() => { if (initiated.current) return; initiated.current = true; void (async () => { try { const scan = await scanVerificationQr(qrToken); const token = firstString(scan, ["verification_session_token", "session_token"]); if (!token) throw new Error("This QR code is invalid or has expired."); setSessionToken(token); const liveness = await startLiveness(token); const id = firstString(liveness, ["liveness_session_id", "session_id", "id"]); if (!id) throw new Error("Could not initialize the liveness check."); setLivenessId(id); setStep("selfie"); setMessage("Center your face in the frame and hold still."); } catch (error) { setStep("error"); setMessage(error instanceof Error ? error.message : "We couldn’t connect this phone to your session."); } })(); }, [qrToken]);
+  useEffect(() => { if (initiated.current) return; initiated.current = true; void (async () => { try { console.log(`[KYC-TRACE] scanVerificationQr start @ ${Date.now()}`); const scan = await scanVerificationQr(qrToken); const token = firstString(scan, ["verification_session_token", "session_token"]); if (!token) throw new Error("This QR code is invalid or has expired."); setSessionToken(token); console.log(`[KYC-TRACE] startLiveness start (mount) @ ${Date.now()}`); const liveness = await startLiveness(token); console.log(`[KYC-TRACE] startLiveness success (mount) @ ${Date.now()}`, liveness); const id = firstString(liveness, ["liveness_session_id", "session_id", "id"]); if (!id) throw new Error("Could not initialize the liveness check."); setLivenessId(id); setStep("selfie"); setMessage("Center your face in the frame and hold still."); } catch (error) { console.error(`[KYC-TRACE] mount error @ ${Date.now()}:`, error); setStep("error"); setMessage(error instanceof Error ? error.message : "We couldn’t connect this phone to your session."); } })(); }, [qrToken]);
   const confirmSelfie = async () => {
-    if (!sessionToken || !livenessId || !selfie) return;
+    if (!sessionToken || !livenessId || !selfie) {
+      console.warn(`[KYC-TRACE] confirmSelfie aborted missing state @ ${Date.now()}`, { hasToken: !!sessionToken, hasLivenessId: !!livenessId, hasSelfie: !!selfie });
+      return;
+    }
+    console.log(`[KYC-TRACE] confirmSelfie entry ("Use this photo" clicked) @ ${Date.now()}`, { livenessId });
     setStep("livenessSubmitting");
     setMessage("Confirming your liveness…");
     try {
-      const key = await uploadIdentityVerificationImage(selfie, sessionToken, "VERIFICATION_IMAGE");
-      setSelfieKey(key);
+      console.log(`[KYC-TRACE] submitLiveness start @ ${Date.now()}`, { sessionToken, livenessId });
       const result = await submitLiveness(sessionToken, livenessId);
+      console.log(`[KYC-TRACE] submitLiveness success @ ${Date.now()}`, result);
       const isLive = (result as { live?: boolean })?.live;
       if (isLive === false) {
+        console.warn(`[KYC-TRACE] liveness check returned live: false @ ${Date.now()}`);
         try {
+          console.log(`[KYC-TRACE] startLiveness start (retry refresh) @ ${Date.now()}`);
           const liveness = await startLiveness(sessionToken);
+          console.log(`[KYC-TRACE] startLiveness success (retry refresh) @ ${Date.now()}`, liveness);
           const newLivenessId = firstString(liveness, ["liveness_session_id", "session_id", "id"]);
           if (!newLivenessId) throw new Error("Could not restart the liveness check.");
           setLivenessId(newLivenessId);
           setStep("selfie");
           setMessage("We couldn't verify it's really you. Please retake your selfie with good lighting, facing the camera directly.");
         } catch (livenessError) {
+          console.error(`[KYC-TRACE] startLiveness retry refresh failed @ ${Date.now()}:`, livenessError);
           setStep("error");
           setMessage(livenessError instanceof Error ? livenessError.message : "Could not restart the liveness check. Please try again.");
         }
         return;
       }
+
+      console.log(`[KYC-TRACE] uploadIdentityVerificationImage (selfie) start @ ${Date.now()}`);
+      const key = await uploadIdentityVerificationImage(selfie, sessionToken, "VERIFICATION_IMAGE");
+      console.log(`[KYC-TRACE] uploadIdentityVerificationImage (selfie) success @ ${Date.now()}`, { key });
+      setSelfieKey(key);
+
       setStep("front");
       setMessage("Take a clear photo of the front of your ID.");
     } catch (error) {
+      console.error(`[KYC-TRACE] confirmSelfie catch block triggered @ ${Date.now()}:`, error);
       setStep("error");
       setMessage(error instanceof Error ? error.message : "Liveness submission failed.");
     }
