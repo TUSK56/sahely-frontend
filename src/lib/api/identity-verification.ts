@@ -74,8 +74,22 @@ export function getVerificationStatus(verificationSessionId: string) {
   );
 }
 
+export interface LivenessCredentials {
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  sessionToken?: string;
+  expiration?: string;
+  access_key_id?: string;
+  secret_access_key?: string;
+  session_token?: string;
+}
+
 export interface StartLivenessResponse {
   liveness_session_id?: string;
+  session_id?: string;
+  id?: string;
+  region?: string;
+  credentials?: LivenessCredentials;
   [key: string]: unknown;
 }
 
