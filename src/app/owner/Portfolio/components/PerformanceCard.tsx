@@ -11,7 +11,7 @@ export function PerformanceCard({ performance }: PerformanceCardProps) {
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-5 sm:p-6 flex-1">
+    <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm p-4 sm:p-6 flex-1 min-w-0">
       <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#9CA3AF] mb-2">
         {performance.eyebrow}
       </p>
@@ -21,10 +21,10 @@ export function PerformanceCard({ performance }: PerformanceCardProps) {
 
       <div className="flex flex-col gap-4 my-5">
         {segments.map((segment) => (
-          <div key={segment.label}>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-bold text-[#1A1A1A] ">{segment.label}</span>
-              <span className="text-sm  text-[#1B2A41]">
+          <div key={segment.label} className="min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-xs font-bold text-[#1A1A1A] truncate">{segment.label}</span>
+              <span className="text-sm  text-[#1B2A41] shrink-0">
                 {segment.revenueLabel}
               </span>
             </div>
@@ -39,19 +39,19 @@ export function PerformanceCard({ performance }: PerformanceCardProps) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="bg-[#EEF3FB] rounded-xl p-3">
-          <p className="text-[8px]  uppercase text-[#5E6470] mb-1">
+        <div className="bg-[#EEF3FB] rounded-xl p-3 min-w-0">
+          <p className="text-[8px]  uppercase text-[#5E6470] mb-1 truncate">
             {performance.yieldOpportunity.label}
           </p>
-          <p className="text-sm  text-[#1B2A41]">
+          <p className="text-sm  text-[#1B2A41] truncate">
             {performance.yieldOpportunity.value}
           </p>
         </div>
-        <div className="bg-[#EEF3FB] rounded-xl p-3">
-          <p className="text-[8px]  uppercase text-[#5E6470] mb-1">
+        <div className="bg-[#EEF3FB] rounded-xl p-3 min-w-0">
+          <p className="text-[8px]  uppercase text-[#5E6470] mb-1 truncate">
             {performance.nextPeakForecast.label}
           </p>
-          <p className="text-sm  text-[#1B2A41]">
+          <p className="text-sm  text-[#1B2A41] truncate">
             {performance.nextPeakForecast.value}
           </p>
         </div>

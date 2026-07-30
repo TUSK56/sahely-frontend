@@ -8,6 +8,12 @@ export interface OwnerWalletTransaction {
   // Raw backend value, passed through as-is (including null) — never coerced into a
   // fabricated "Paid"/"Pending" label.
   status: string | null;
+  // What ledger entity this transaction is for (e.g. "booking", "withdrawal") and
+  // that entity's id — the only link from a transaction to a real booking record.
+  // Passed through verbatim; a transaction whose referenceType isn't a booking (or
+  // whose referenceId is null) simply has no bookable detail to drill into.
+  referenceType: string;
+  referenceId: string | null;
 }
 
 export interface OwnerWalletSummary {

@@ -43,8 +43,8 @@ export function useBooking({
   const isBookingInFlight = useRef(false);
   const [checkIn, setCheckIn] = useState<Date | null>(null);
   const [checkOut, setCheckOut] = useState<Date | null>(null);
-  const [guests, setGuests] = useState(1);
-  const [adults, setAdults] = useState(1);
+  const [guests, setGuests] = useState(0);
+  const [adults, setAdults] = useState(0);
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -197,8 +197,8 @@ export function useBooking({
   function resetBooking() {
     setCheckIn(null);
     setCheckOut(null);
-    setGuests(1);
-    setAdults(1);
+    setGuests(0);
+    setAdults(0);
     setChildren(0);
     setInfants(0);
     setBookingError(null);

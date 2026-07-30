@@ -2,6 +2,7 @@ import { formatCurrency, formatShortDate, formatSignedPercent, getPropertyImages
 import type {
   BestPerformingProperty,
   OccupancyAnalytics,
+  OperationalMetrics,
   PortfolioDashboardData,
   PortfolioKPIs,
   RevenueAnalytics,
@@ -19,8 +20,6 @@ import type {
   RevenuePoint,
   RevenueSummary,
 } from "./types";
-
-const FALLBACK_PROPERTY_IMAGE = "/images/property.png";
 
 function numberOf(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -74,9 +73,14 @@ export function mapRevenueSummary(data: RevenueAnalytics | undefined): RevenueSu
 
 // eyebrow/ringCaption are section chrome with no equivalent in the API
 // (same treatment as revenueSummary's static eyebrow/totalLabel below);
-// subtitle/activeBookings/upcomingArrivals now come straight from the
-// occupancy group.
-export function mapOccupancySummary(data: OccupancyAnalytics | undefined): OccupancySummary {
+// subtitle comes straight from the occupancy group. activeBookings/
+// upcomingArrivals prefer the top-level `operational` group (some payloads
+// report them there instead), falling back to occupancy.* so either shape
+// works without losing data.
+export function mapOccupancySummary(
+  data: OccupancyAnalytics | undefined,
+  operational: OperationalMetrics | undefined
+): OccupancySummary {
   const changePercentage = numberOf(data?.changePercentage);
 
   return {
@@ -86,8 +90,8 @@ export function mapOccupancySummary(data: OccupancyAnalytics | undefined): Occup
     changeCaption: `${changePercentage >= 0 ? "+" : ""}${changePercentage}% vs last period`,
     changeTone: changePercentage < 0 ? "negative" : "positive",
     subCaption: textOf(data?.subtitle),
-    activeBookings: numberOf(data?.activeBookings),
-    upcomingArrivals: numberOf(data?.upcomingArrivals),
+    activeBookings: numberOf(operational?.activeBookings ?? data?.activeBookings),
+    upcomingArrivals: numberOf(operational?.upcomingArrivals ?? data?.upcomingArrivals),
   };
 }
 
@@ -127,7 +131,11 @@ export function mapBestPerformingProperties(
       name: textOf(item.name ?? item.title ?? item.propertyName, "Property"),
       assetId: textOf(item.assetId ?? item.code ?? item.reference, `Asset #${id.slice(0, 8).toUpperCase()}`),
       location,
-      imageUrl: textOf(getPropertyImages(item)[0], FALLBACK_PROPERTY_IMAGE),
+      // Left empty (never a static stock image) when the property has no
+      // real photo, so PropertyPerformanceTable's row.imageUrl ? … : ImageOff
+      // check actually shows the "no image" icon instead of masking it with
+      // the same generic picture for every property that lacks one.
+      imageUrl: textOf(getPropertyImages(item)[0]),
       revenue: numberOf(item.revenueEgp ?? item.revenue),
       occupancyPercent: numberOf(item.occupancyRate ?? item.occupancyPercent),
       rating: numberOf(item.rating ?? item.averageRating),
@@ -147,6 +155,7 @@ export function mapPriceComparison(data: RevenueAnalytics | undefined): PriceCom
     title: "ADR vs. Base Price",
     adr: numberOf(data?.adrEgp),
     basePrice: numberOf(data?.averageBasePriceEgp),
+    pricingEfficiency: efficiency,
     efficiencyNote:
       efficiency > 0
         ? `Dynamic pricing is running at ${efficiency}% efficiency, optimizing yield across the portfolio.`
@@ -212,7 +221,7 @@ export interface PortfolioDashboardView {
 export function mapPortfolioDashboard(data: PortfolioDashboardData): PortfolioDashboardView {
   return {
     revenueSummary: mapRevenueSummary(data?.revenueAnalytics),
-    occupancySummary: mapOccupancySummary(data?.occupancy),
+    occupancySummary: mapOccupancySummary(data?.occupancy, data?.operational),
     kpiStats: mapKpiStats(data?.portfolioKPIs),
     propertyRows: mapBestPerformingProperties(data?.bestPerformingProperties),
     priceComparison: mapPriceComparison(data?.revenueAnalytics),

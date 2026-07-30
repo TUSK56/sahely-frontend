@@ -39,15 +39,15 @@ export function DashboardHeader({ activeRange, onRangeChange }: DashboardHeaderP
         </p>
       </div>
 
-   <div className="flex items-center gap-2 shrink-0 bg-white rounded-full border border-[#EDEBE6] shadow-sm p-1">
+   <div className="flex items-center gap-1 sm:gap-2 shrink-0 bg-white rounded-full border border-[#EDEBE6] shadow-sm p-1 max-w-full overflow-x-auto">
   {RANGE_TABS.map((tab) => (
     <button
       key={tab.value}
       type="button"
       onClick={() => onRangeChange(tab.value)}
-      className={`px-5 py-2 rounded-full
+      className={`px-3.5 sm:px-5 py-2 rounded-full
         font-normal
-        text-[12px]
+        text-[11px] sm:text-[12px]
         leading-[16px]
         tracking-[1.2px]
         text-center
@@ -55,6 +55,9 @@ export function DashboardHeader({ activeRange, onRangeChange }: DashboardHeaderP
         align-middle
         transition-colors
         cursor-pointer
+        whitespace-nowrap
+        shrink-0
+        min-h-11 sm:min-h-0
         ${
           activeRange === tab.value
             ? "bg-[#1B2A41] text-white shadow-sm"

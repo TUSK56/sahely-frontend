@@ -1,5 +1,4 @@
 "use client";
-
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,6 +29,7 @@ import {
 } from "@/src/app/renter/booking/bookingService";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
+import { formatCurrency } from "@/src/lib/utils";
 import {
   classifyBookings,
   selectPrimaryBooking,
@@ -81,11 +81,6 @@ function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps
     year: "numeric",
   });
 
-  // The hero can show any lifecycle stage depending on the page's hero
-  // selection (strictly active for the renter, active -> most-recent-past ->
-  // nearest-upcoming for the broker — see heroMode in the page below), so
-  // "View Details" must follow that same booking's real status via the
-  // shared classification helpers, never assume "active".
   const detailsTab = isActiveBooking(booking) ? "active" : isPastBooking(booking) ? "past" : "upcoming";
 
   return (
@@ -266,7 +261,7 @@ function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps)
           <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
             {booking.propertyName}
           </p>
-          <span className="bg-blue-50 text-[10px] font-bold px-3 py-1.5 rounded-full shrink-0">
+          <span className="bg-blue-50 text-[10px] font-bold px-3 py-1 rounded-full shrink-0">
             {badge}
           </span>
         </div>
@@ -341,17 +336,20 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
   return (
     <div
       data-booking-id={booking.id}
-      className={`bg-white rounded-2xl overflow-hidden border shadow-sm flex hover:shadow-md transition-shadow group ${
+      className={`bg-white rounded-2xl overflow-hidden border shadow-sm flex hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group ${
         highlighted ? "border-[#C5A572] ring-2 ring-[#C5A572]/40" : "border-[#EDEBE6]"
       }`}
     >
-      <div className="relative w-40 sm:w-40 shrink-0 overflow-hidden" style={{ minHeight: 180 }}>
+      <div className="relative w-[38%] min-w-[132px] shrink-0 overflow-hidden" style={{ minHeight: 208 }}>
         {image ? (
-          <img
-            src={image}
-            alt={booking.propertyName}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
+          <>
+            <img
+              src={image}
+              alt={booking.propertyName}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+          </>
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
@@ -363,34 +361,40 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
         )}
       </div>
 
-      <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
-        <div className="flex justify-between gap-1.5 mb-0.5">
-          <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
+      <div className="flex flex-col p-4 sm:p-5 flex-1 min-w-0 gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-bold text-[#1A1A1A] text-[15px] leading-snug line-clamp-2 min-w-0">
             {booking.propertyName}
           </p>
-          <span className={`text-[10px] font-bold px-3 py-1.5 rounded-full shrink-0 ${statusBadgeStyle}`}>
+          <span className={`text-[9px] font-bold px-2.5 py-1 rounded-full shrink-0 tracking-wide ${statusBadgeStyle}`}>
             {statusBadge}
           </span>
         </div>
+
         {location && (
-          <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+          <p className="text-[#9CA3AF] text-xs flex items-center gap-1 -mt-1">
             <MapPin className="w-3 h-3 shrink-0" />
-            {location}
+            <span className="truncate">{location}</span>
           </p>
         )}
+
         <span className="text-[#C5A572] text-xs font-medium">
           {checkInLabel} – {checkOutLabel}
         </span>
 
-        {isBookingPayable(booking) && (
-          <div className="mt-auto pt-2.5 border-t border-gray-50">
+        <div className="mt-auto pt-3 border-t border-gray-50 flex flex-col gap-2.5">
+          <p className="text-black text-sm font-bold ">
+            {formatCurrency(booking.totalPrice, booking.currency)}
+          </p>
+
+          {isBookingPayable(booking) && (
             <PayNowButton
               bookingId={booking.id}
               onPaid={onPaid}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] py-2 text-xs font-bold text-white transition-colors hover:bg-[#243552] disabled:opacity-60 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] py-2.5 text-xs font-bold text-white transition-all duration-200 hover:bg-[#243552] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
@@ -803,8 +807,12 @@ interface BookingsPageContentProps {
   // The selection logic itself (selectBrokerHeroBooking) lives entirely in
   // client-side booking code (classifyBookings.ts) and is looked up here from
   // this serializable mode value. Defaults to the renter behavior: strictly
-  // the active (checked-in) booking, hero hidden otherwise.
-  heroMode?: "renter" | "broker";
+  // the active (checked-in) booking, hero hidden otherwise. "owner" shares
+  // broker's priority (active -> most-recent-past -> soonest-upcoming) since
+  // the owner's own "My Bookings as a guest" hero has the identical
+  // requirement: show it for any Upcoming, Active, or Past booking, not just
+  // a currently-active one.
+  heroMode?: "renter" | "broker" | "owner";
 }
 
 function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) {
@@ -895,12 +903,14 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
   // relevant booking via selectPrimaryBooking so those panels aren't empty
   // just because nothing is checked in right now. The hero card is separate:
   // renter mode is strictly `activeBooking` (checked-in only, hidden
-  // otherwise); broker mode uses selectBrokerHeroBooking's active -> most-
-  // recent-completed -> nearest-upcoming priority — both read this same
+  // otherwise); broker and owner modes use selectBrokerHeroBooking's active ->
+  // most-recent-completed -> nearest-upcoming priority — both read this same
   // already-fetched `classified` data, no extra request either way.
   const heroBooking = selectPrimaryBooking(classified);
   const heroCardBooking =
-    heroMode === "broker" ? selectBrokerHeroBooking(classified) : activeBooking;
+    heroMode === "broker" || heroMode === "owner"
+      ? selectBrokerHeroBooking(classified)
+      : activeBooking;
 
   useEffect(() => {
     if (!heroCardBooking?.propertyId) {
@@ -1007,7 +1017,7 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
                 )}
 
                 {/* Pending Requests — awaiting the owner's decision */}
-                {showPending && (
+                {/* {showPending && (
                   <section>
                     <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
                       Pending Requests
@@ -1023,7 +1033,7 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
                       ))}
                     </div>
                   </section>
-                )}
+                )} */}
 
                 {/* Awaiting Payment — owner approved, payment not yet completed */}
                 {showAwaitingPayment && (
@@ -1085,12 +1095,12 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
                     onClose={() => setShowStayInfo(false)}
                   />
                 )}
-                {(heroBooking || USE_MOCK_CHECKLIST) && (
+                {/* {(heroBooking || USE_MOCK_CHECKLIST) && (
                   <ArrivalChecklistSection
                     variant="all-bookings"
                     bookingId={heroBooking?.id}
                   />
-                )}
+                )} */}
               </div>
             </div>
           )}

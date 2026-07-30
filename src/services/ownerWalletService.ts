@@ -23,6 +23,8 @@ function mapTransaction(tx: ApiWalletTransaction): OwnerWalletTransaction {
     // Passed through exactly as returned by the backend, including null — do not
     // coerce this into a fabricated "Paid"/"Pending" label.
     status: tx.status,
+    referenceType: tx.referenceType,
+    referenceId: tx.referenceId,
   };
 }
 

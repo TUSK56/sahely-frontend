@@ -334,6 +334,11 @@ function PayDetailsPageContent() {
 
   const totalAdultChildren = adults + children;
   const capacityExceeded = property ? totalAdultChildren > property.maxGuests : false;
+  const noGuestsSelected = totalAdultChildren <= 0;
+  // Purely derived from current state — no click/dismiss state needed: it
+  // appears the instant both dates are picked with zero guests, and
+  // disappears the instant a guest is added or a date is cleared.
+  const showNoGuestsAlert = Boolean(checkIn && checkOut && noGuestsSelected);
 
   // Single source of truth for "is this property available for the
   // selected dates" — checked against the real blocked-date list once both
@@ -348,12 +353,11 @@ function PayDetailsPageContent() {
         })
       : false;
 
-  // Gated on the same check as the alert below — the confirm button is
-  // disabled whenever it's unavailable, so a doomed booking attempt never
-  // reaches the backend and a second, possibly-conflicting error can never
-  // show up alongside the availability alert.
+  // The Confirm button is already disabled (via disableConfirm below)
+  // whenever the range is unavailable or no guests are selected, so this
+  // can never actually fire in either of those states.
   function handleConfirm() {
-    if (!property || selectedRangeUnavailable) return;
+    if (!property || selectedRangeUnavailable || noGuestsSelected) return;
     void handleBook(property.id);
   }
 
@@ -425,13 +429,13 @@ function PayDetailsPageContent() {
 
           {/* ── Row 3: Guests ─ */}
           <SectionCard>
-            <GuestRow
+                <GuestRow
               label="Adults"
               subtitle="Age 16+"
               value={adults}
-              onDecrement={() => setAdults(Math.max(1, adults - 1))}
+              onDecrement={() => setAdults(Math.max(0, adults - 1))}
               onIncrement={() => setAdults(adults + 1)}
-              decrementDisabled={adults <= 1}
+              decrementDisabled={adults <= 0}
               incrementDisabled={totalAdultChildren >= property.maxGuests}
             />
             <GuestRow
@@ -451,6 +455,13 @@ function PayDetailsPageContent() {
               onIncrement={() => setInfants(infants + 1)}
               decrementDisabled={infants <= 0}
             />
+
+            {showNoGuestsAlert && (
+              <div className="flex items-center gap-2 mt-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5">
+                <FaUserFriends  className="w-3.5 h-3.5 shrink-0 text-[#C5A572]" />
+                <span className="text-xs font-semibold text-[#C5A572]">Please select at least 1 guest to continue.</span>
+              </div>
+            )}
 
             {/* Guest summary sentence */}
             {(adults + children + infants) > 0 && (
@@ -489,7 +500,7 @@ function PayDetailsPageContent() {
             onConfirm={handleConfirm}
             isSubmitting={isSubmitting}
             error={bookingError}
-            disableConfirm={selectedRangeUnavailable}
+            disableConfirm={selectedRangeUnavailable || noGuestsSelected}
           />
 
         </div>

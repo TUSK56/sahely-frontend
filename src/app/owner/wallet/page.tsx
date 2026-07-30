@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronRight,
   ChevronLeft,
@@ -14,6 +14,13 @@ import Loader from "@/src/components/ui/loader";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
 import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
+import { useBookingPriceCalculation } from "@/src/features/hooks/useBookingPriceCalculation";
+import { getOwnerRequestDetail } from "@/src/services/ownerBookingsService";
+import type { RequestDetail } from "@/src/app/owner/requests/data/types";
+import {
+  resolveBookingStatusBadge,
+  BOOKING_STATUS_BADGE_STYLES,
+} from "@/src/features/bookings/classifyBookings";
 import type {
   OwnerWalletDashboard,
   OwnerWalletTransaction as Transaction,
@@ -225,6 +232,60 @@ export default function OwnerWalletPage() {
   const [showBankModal, setShowBankModal] = useState(false);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [lastWithdrawal, setLastWithdrawal] = useState<OwnerWithdrawalResult | null>(null);
+
+  // The real booking behind the selected transaction (looked up via the
+  // transaction's own referenceId — see mapTransaction in ownerWalletService)
+  // through the same getOwnerRequestDetail already used by the Requests
+  // detail page, which already checks every owner booking bucket
+  // (pending/active/past/approved/declined) for a matching id.
+  const [txDetail, setTxDetail] = useState<RequestDetail | null>(null);
+  const [isTxDetailLoading, setIsTxDetailLoading] = useState(false);
+  const [txDetailError, setTxDetailError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (view !== "txDetail" || !selectedTxId) return;
+    const selectedTx = transactions.find((t) => t.id === selectedTxId);
+    if (!selectedTx?.referenceId) {
+      setTxDetail(null);
+      setTxDetailError("No booking is linked to this transaction.");
+      return;
+    }
+
+    let cancelled = false;
+    setIsTxDetailLoading(true);
+    setTxDetailError(null);
+    getOwnerRequestDetail(selectedTx.referenceId)
+      .then((data) => {
+        if (cancelled) return;
+        setTxDetail(data);
+        if (!data) setTxDetailError("Booking details are no longer available.");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setTxDetail(null);
+        setTxDetailError(err instanceof Error ? err.message : "Failed to load booking details.");
+      })
+      .finally(() => {
+        if (!cancelled) setIsTxDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [view, selectedTxId, transactions]);
+
+  // Same live price-breakdown source as the Requests detail page (POST
+  // /bookings/calculate) — never a client-side-derived commission/fee split,
+  // since this endpoint's own response has no such breakdown fields.
+  const {
+    priceBreakdown: txPriceBreakdown,
+    isLoading: isTxPriceLoading,
+  } = useBookingPriceCalculation({
+    propertyId: txDetail?.propertyId,
+    checkIn: txDetail?.checkInDate,
+    checkOut: txDetail?.checkOutDate,
+    guests: txDetail?.numberOfGuests,
+  });
 
   // TODO(backend): no endpoint for listing/saving payout bank accounts exists in the
   // given contract — this stays a hardcoded local list until one is available.
@@ -587,47 +648,18 @@ export default function OwnerWalletPage() {
     );
   }
 
-  const getTxDetailData = (id: string | null) => {
-    if (id === "2") {
-      return {
-        title: "Golden Dunes Villa",
-        location: "Almaza Bay • Booking SHLY-4421",
-        guestName: "Nour Mansour",
-        guestRating: "2 adults · ★ 4.8",
-        avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150",
-        checkIn: "Jun 11 · 3:00 PM",
-        checkOut: "Jun 14 · 11:00 AM",
-        nights: "3",
-        guests: "2 (2A)",
-        basePriceLabel: "EGP 5,500 x 3",
-        basePriceVal: "16,500",
-        cleaningFeeVal: "400",
-        sahelyFeeVal: "-2,535",
-        totalPayoutVal: "EGP 14,365",
-        payoutNotice: "Payout released 48h after check-in - expected Jun 13."
-      };
-    }
-    return {
-      title: "Azure Beach Villa",
-      location: "Hacienda Bay • Booking SHLY-8842",
-      guestName: "Omar Khalil",
-      guestRating: "2 adults, 2 children · ★ 4.9",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150",
-      checkIn: "Jun 21 · 3:00 PM",
-      checkOut: "Jun 25 · 11:00 AM",
-      nights: "4",
-      guests: "4 (2A · 2C)",
-      basePriceLabel: "EGP 4,500 x 4",
-      basePriceVal: "18,000",
-      cleaningFeeVal: "500",
-      sahelyFeeVal: "-2,775",
-      totalPayoutVal: "EGP 15,725",
-      payoutNotice: "Payout released 48h after check-in - expected Jun 23."
-    };
-  };
-
   if (view === "txDetail") {
-    const txData = getTxDetailData(selectedTxId);
+    const statusBadge = txDetail ? resolveBookingStatusBadge(txDetail.status) : null;
+    const statusBadgeStyle = statusBadge
+      ? (BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-gray-100 text-[#5E6470]")
+      : "";
+    const coverImage = txDetail?.images?.[0];
+    const guestSubtitle = txDetail
+      ? txDetail.rating
+        ? `${txDetail.guestsBreakdown} · ★ ${txDetail.rating.toFixed(1)}`
+        : txDetail.guestsBreakdown
+      : "";
+
     return (
       <div className="min-h-screen flex bg-[#F4EBE1] owner-wallet-page w-full">
         <style>{`
@@ -639,104 +671,160 @@ export default function OwnerWalletPage() {
           <Navbar bgColor="bg-[#F4EBE1]" />
 
           <div className="flex-1 px-4 sm:px-6 lg:px-8 pb-10 pt-5 max-w-full w-full">
-            {/* Cover Image card */}
-            <div className="relative w-full h-80 rounded-3xl overflow-hidden mb-6 shadow-sm animate-in fade-in zoom-in-95 duration-200">
-              <img 
-                src="/images/villa1.jpg" 
-                alt={txData.title} 
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = "/images/property.png";
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              
-              {/* Back button */}
-              <button 
-                onClick={() => setView("dashboard")}
-                className="absolute top-5 left-5 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 transition-colors cursor-pointer z-10 border-none outline-none"
-              >
-                <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
-              </button>
-
-              {/* Title overlay */}
-              <div className="absolute bottom-6 left-6 text-left">
-                <h1 className="text-white text-2xl font-bold">{txData.title}</h1>
-                <p className="text-white/80 text-sm mt-1">{txData.location}</p>
+            {isTxDetailLoading ? (
+              <div className="flex justify-center py-20">
+                <Loader size="lg" />
               </div>
-            </div>
-
-            {/* Guest details card */}
-            <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 flex items-center justify-between shadow-sm mb-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
-              <div className="flex items-center">
-                <img 
-                  src={txData.avatar} 
-                  alt={txData.guestName}
-                  className="w-12 h-12 rounded-full object-cover mr-4 border border-gray-100"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = "/images/profileInfo.jpg";
-                  }}
-                />
-                <div className="text-left">
-                  <p className="text-[#1B2A41] font-bold text-base">{txData.guestName}</p>
-                  <p className="text-[#9AA1AC] text-xs mt-0.5">{txData.guestRating}</p>
-                </div>
-              </div>
-              <span className="bg-[#E8F8F0] text-[#059669] text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider">
-                Confirmed
-              </span>
-            </div>
-
-            {/* Stay details card */}
-            <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-5 duration-400">
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Check-in</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.checkIn}</span>
-              </div>
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Check-out</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.checkOut}</span>
-              </div>
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Nights</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.nights}</span>
-              </div>
-              <div className="flex justify-between items-center py-3.5">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Guests</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.guests}</span>
-              </div>
-            </div>
-
-            {/* Price breakdown card */}
-            <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-6 duration-500">
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">{txData.basePriceLabel}</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.basePriceVal}</span>
-              </div>
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Cleaning fee</span>
-                <span className="text-[#1B2A41] text-sm font-bold">{txData.cleaningFeeVal}</span>
-              </div>
-              <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
-                <span className="text-[#9AA1AC] text-sm font-semibold">Sahely fee (15%)</span>
-                <span className="text-[#EA4335] text-sm font-bold">{txData.sahelyFeeVal}</span>
-              </div>
-              
-              <div className="flex justify-between items-center pt-5 pb-1">
-                <span className="text-[#1B2A41] text-base font-bold">Your payout</span>
-                <span className="text-[#059669] text-lg font-bold">{txData.totalPayoutVal}</span>
-              </div>
-
-              {/* Yellow release notice banner */}
-              <div className="flex items-start gap-3 bg-[#FDFBF7] border border-[#EDE8E0]/40 rounded-xl px-5 py-4 mt-6">
-                <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
-                <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
-                  {txData.payoutNotice}
+            ) : !txDetail ? (
+              <div className="flex flex-col items-center gap-4 py-20 text-center">
+                <button
+                  onClick={() => setView("dashboard")}
+                  className="w-10 h-10 bg-white rounded-xl flex items-center justify-center border border-[#EDE8E0] shadow-sm hover:bg-gray-50 transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
+                </button>
+                <p className="text-[#9AA1AC] text-sm">
+                  {txDetailError ?? "Booking details are not available for this transaction."}
                 </p>
               </div>
-            </div>
+            ) : (
+              <>
+                {/* Cover Image card */}
+                <div className="relative w-full h-80 rounded-3xl overflow-hidden mb-6 shadow-sm animate-in fade-in zoom-in-95 duration-200">
+                  <img
+                    src={coverImage}
+                    alt={txDetail.propertyName}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = "/images/property.png";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+
+                  {/* Back button */}
+                  <button
+                    onClick={() => setView("dashboard")}
+                    className="absolute top-5 left-5 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-md hover:bg-gray-100 transition-colors cursor-pointer z-10 border-none outline-none"
+                  >
+                    <ChevronLeft className="w-5 h-5 text-[#1B2A41]" />
+                  </button>
+
+                  {/* Title overlay */}
+                  <div className="absolute bottom-6 left-6 text-left">
+                    <h1 className="text-white text-2xl font-bold">{txDetail.propertyName}</h1>
+                    <p className="text-white/80 text-sm mt-1">
+                      {txDetail.location}
+                      {txDetail.orderNo ? ` • Booking ${txDetail.orderNo}` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Guest details card */}
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl px-6 py-4 flex items-center justify-between shadow-sm mb-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+                  <div className="flex items-center">
+                    <img
+                      src={txDetail.guestAvatar}
+                      alt={txDetail.guestName}
+                      className="w-12 h-12 rounded-full object-cover mr-4 border border-gray-100"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = "/images/profileInfo.jpg";
+                      }}
+                    />
+                    <div className="text-left">
+                      <p className="text-[#1B2A41] font-bold text-base">{txDetail.guestName}</p>
+                      <p className="text-[#9AA1AC] text-xs mt-0.5">{guestSubtitle}</p>
+                    </div>
+                  </div>
+                  {statusBadge && (
+                    <span
+                      className={`text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wider ${statusBadgeStyle}`}
+                    >
+                      {statusBadge}
+                    </span>
+                  )}
+                </div>
+
+                {/* Stay details card */}
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-5 duration-400">
+                  <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                    <span className="text-[#9AA1AC] text-sm font-semibold">Check-in</span>
+                    <span className="text-[#1B2A41] text-sm font-bold">{txDetail.checkIn}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                    <span className="text-[#9AA1AC] text-sm font-semibold">Check-out</span>
+                    <span className="text-[#1B2A41] text-sm font-bold">{txDetail.checkOut}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                    <span className="text-[#9AA1AC] text-sm font-semibold">Nights</span>
+                    <span className="text-[#1B2A41] text-sm font-bold">{txDetail.nights}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-3.5">
+                    <span className="text-[#9AA1AC] text-sm font-semibold">Guests</span>
+                    <span className="text-[#1B2A41] text-sm font-bold">{txDetail.guestsBreakdown}</span>
+                  </div>
+                </div>
+
+                {/* Price breakdown card — base/VAT/deposit come live from the
+                    same POST /bookings/calculate the Requests detail page
+                    uses; there is no cleaning-fee or platform-commission
+                    field on any endpoint, so those rows are omitted rather
+                    than shown with an invented number. */}
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl p-6 shadow-sm mb-6 text-left animate-in fade-in slide-in-from-bottom-6 duration-500">
+                  {txPriceBreakdown && (
+                    <>
+                      <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                        <span className="text-[#9AA1AC] text-sm font-semibold">
+                          {formatCurrency(txPriceBreakdown.pricePerNight)} × {txPriceBreakdown.nights} night
+                          {txPriceBreakdown.nights === 1 ? "" : "s"}
+                        </span>
+                        <span className="text-[#1B2A41] text-sm font-bold">
+                          {formatCurrency(txPriceBreakdown.baseAmount)}
+                        </span>
+                      </div>
+                      {txPriceBreakdown.vat > 0 && (
+                        <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                          <span className="text-[#9AA1AC] text-sm font-semibold">VAT</span>
+                          <span className="text-[#1B2A41] text-sm font-bold">
+                            {formatCurrency(txPriceBreakdown.vat)}
+                          </span>
+                        </div>
+                      )}
+                      {txPriceBreakdown.securityDeposit > 0 && (
+                        <div className="flex justify-between items-center py-3.5 border-b border-[#EDE8E0]/60">
+                          <span className="text-[#9AA1AC] text-sm font-semibold">Security Deposit</span>
+                          <span className="text-[#1B2A41] text-sm font-bold">
+                            {formatCurrency(txPriceBreakdown.securityDeposit)}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  <div className="flex justify-between items-center pt-5 pb-1">
+                    <span className="text-[#1B2A41] text-base font-bold">Your payout</span>
+                    <span className="text-[#059669] text-lg font-bold">
+                      {isTxPriceLoading
+                        ? "Calculating…"
+                        : txPriceBreakdown
+                          ? formatCurrency(txPriceBreakdown.ownerPayout)
+                          : "Unavailable"}
+                    </span>
+                  </div>
+
+                  {/* Yellow release notice banner */}
+                  <div className="flex items-start gap-3 bg-[#FDFBF7] border border-[#EDE8E0]/40 rounded-xl px-5 py-4 mt-6">
+                    <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
+                    <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
+                      {txDetail.payoutExpectedDate
+                        ? `Payout released 48h after check-in - expected ${txDetail.payoutExpectedDate}.`
+                        : "Payout released 48h after check-in."}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
