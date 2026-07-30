@@ -8,7 +8,6 @@ import { FaceLivenessDetectorCore } from "@aws-amplify/ui-react-liveness";
 import "@aws-amplify/ui-react/styles.css";
 
 import { colors, fonts, radius, shadows } from "@/src/lib/tokens";
-import { completeRegistration, skipCardStep6 } from "@/src/lib/api/registration";
 import { uploadIdentityVerificationImage } from "@/src/lib/api/uploads";
 import { getVerificationStatus, scanVerificationQr, startLiveness, startVerification, submitLiveness, submitVerificationDocuments } from "@/src/lib/api/identity-verification";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
@@ -130,26 +129,36 @@ function DesktopFlow() {
   useEffect(() => {
     if (!sessionId || !["waiting", "scanned"].includes(state)) return;
     let cancelled = false;
+    let timer: number | undefined;
+
+    const stopPolling = () => {
+      cancelled = true;
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+
     const poll = async () => {
+      if (cancelled) return;
       try {
         const data = await getVerificationStatus(sessionId);
+        if (cancelled) return;
         const stateVal = String(data.state ?? "").toLowerCase();
         const sessionStatusVal = String(data.session_status ?? "").toLowerCase();
 
         if (stateVal === "completed") {
+          stopPolling();
           setState("verified");
-          setMessage("Identity verified. Taking you to the next step…");
-          const registrationId = getSessionId();
-          if (registrationId) {
-            await skipCardStep6(registrationId);
-            const result = await completeRegistration(registrationId);
-            saveRegistrationDraft({ ...result, registrationComplete: true, identityVerified: true });
-          }
-          if (!cancelled) router.replace("/welcome");
+          setMessage("Verification completed successfully. Please sign in to continue.");
+          router.replace("/login");
+          return;
         } else if (stateVal === "in_review") {
+          stopPolling();
           setState("in_review");
           setMessage("Your documents are under manual review, we'll notify you once complete.");
         } else if (stateVal === "failed") {
+          stopPolling();
           if (sessionStatusVal === "expired") {
             setState("expired");
             setMessage("This QR code expired.");
@@ -173,11 +182,8 @@ function DesktopFlow() {
       }
     };
     void poll();
-    const timer = window.setInterval(poll, 3000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
+    timer = window.setInterval(poll, 3000);
+    return stopPolling;
   }, [router, sessionId, state]);
 
   const qr = token && typeof window !== "undefined" ? `${window.location.origin}/identity-verification?qr_token=${encodeURIComponent(token)}` : "";
@@ -186,6 +192,8 @@ function DesktopFlow() {
       <div className="flex flex-col items-center gap-5 p-6">
         {qr && !["expired", "in_review", "verified"].includes(state) ? (
           <QRCodeSVG value={qr} size={224} level="M" includeMargin />
+        ) : state === "verified" ? (
+          <CheckCircle2 className="m-12 h-16 w-16" style={{ color: colors.success }} />
         ) : state === "in_review" ? (
           <ShieldCheck className="m-12 h-16 w-16" style={{ color: colors.accent }} />
         ) : (
