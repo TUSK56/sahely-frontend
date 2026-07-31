@@ -14,13 +14,23 @@ import {
   Award,
   Clock,
   Waves,
+  ClipboardCheck,
+  Moon,
 } from "lucide-react";
+import { MdVerifiedUser } from "react-icons/md";
+import { BsCalendarMinus } from "react-icons/bs";
+import { FaArrowUpLong } from "react-icons/fa6";
+
+import { FaInstagram } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
 import { useReferral } from "@/src/features/hooks/useReferral";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemSeason } from "@/src/features/hooks/useMawsemSeason";
 import { useMawsemPerks } from "@/src/features/hooks/useMawsemPerks";
+import { FaUserFriends , FaRegBell } from "react-icons/fa";
+import { CiStar } from "react-icons/ci";
+import { GoSync } from "react-icons/go";
 
 type Level = {
   id: number;
@@ -72,7 +82,6 @@ const staticLevels: Level[] = [
     stars: 40,
     starColor: "text-[#C9A04A]",
     starBg: "bg-white/10",
-    isCurrent: true,
     reward: "Concierge Discount Unlocked",
   },
   {
@@ -126,6 +135,109 @@ const staticLevels: Level[] = [
   },
 ];
 
+type EarnStarsItem = {
+  id: string;
+  icon: React.ReactNode;
+  iconColor: string;
+  iconBg: string;
+  title: string;
+  subtitle: string;
+  stars: string;
+};
+
+const howToEarnStars: EarnStarsItem[] = [
+  {
+    id: "verify-identity",
+    icon: <MdVerifiedUser className="w-4.5 h-4.5" />,
+    iconColor: "text-[#16A34ADB]",
+    iconBg: "bg-[#F0FDFA]",
+    title: "Verify your identity",
+    subtitle: "One-time · ID + live selfie",
+    stars: "+5",
+  },
+  {
+    id: "first-booking",
+    icon: <BsCalendarMinus  className="w-4.5 h-4.5" />,
+    iconColor: "text-[#2563EB]",
+    iconBg: "bg-[#EFF6FF]",
+    title: "Complete first booking",
+    subtitle: "One-time · must check in",
+    stars: "+10",
+  },
+  {
+    id: "refer-friend",
+    icon: <FaUserFriends  className="w-4.5 h-4.5" />,
+    iconColor: "text-[#C5A572]",
+    iconBg: "bg-[#FFF7ED]",
+    title: "Refer a friend who stays",
+    subtitle: "Per friend, must complete a stay",
+    stars: "+15",
+  },
+  {
+    id: "arrival-checklist",
+    icon: <ClipboardCheck className="w-4.5 h-4.5" />,
+    iconColor: "text-[#059669]",
+    iconBg: "bg-[#ECFDF5]",
+    title: "Complete arrival checklist",
+    subtitle: "Per stay",
+    stars: "+5",
+  },
+  {
+    id: "review-with-photo",
+    icon: <CiStar  className="w-4.5 h-4.5 " />,
+    iconColor: "text-[#CA8A04]",
+    iconBg: "bg-[#FEFCE8]",
+    title: "Review with text + photo",
+    subtitle: "Per stay · both required",
+    stars: "+8",
+  },
+  {
+    id: "share-instagram",
+    icon: <FaInstagram className="w-4 h-4" />,
+    iconColor: "text-[#DB2777]",
+    iconBg: "bg-[#FCE7F3]",
+    title: "Share on IG Stories (@sahelyeg)",
+    subtitle: "Per stay · keep up 24h+",
+    stars: "+3",
+  },
+  {
+    id: "concierge-service",
+    icon: <FaRegBell  className="w-4.5 h-4.5" />,
+    iconColor: "text-[#4F46E5]",
+    iconBg: "bg-[#EEF2FF]",
+    title: "Book a concierge service",
+    subtitle: "Per service",
+    stars: "+3",
+  },
+  {
+    id: "off-peak-stay",
+    icon: <FaArrowUpLong  className="w-4.5 h-4.5" />,
+    iconColor: "text-[#16A34A]",
+    iconBg: "bg-[#F0FDF4'",
+    title: "Stay 3+ nights or book off-peak",
+    subtitle: "Bonus per stay (each)",
+    stars: "+15",
+  },
+   {
+    id: "come back",
+    icon: <GoSync  className="w-4.5 h-4.5" />,
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-[#FFFBEB]",
+    title: "Come back · 2nd / 3rd+ booking",
+    subtitle: "Loyalty bonus",
+    stars: "+10-15",
+  },
+  {
+    id: "refer-owner",
+    icon: <Home className="w-4.5 h-4.5" />,
+    iconColor: "text-[#C5A572]",
+    iconBg: "bg-[#C5A5723B]",
+    title: "Refer an owner who lists",
+    subtitle: "Once, life-time",
+    stars: "+50",
+  },
+];
+
 export default function AlMawsemPage() {
   const [copied, setCopied] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
@@ -176,10 +288,23 @@ export default function AlMawsemPage() {
 
   const currentStars = profile?.stars ?? 0;
   const nextLevelStars = profile?.next_threshold ?? 0;
-  const progressPct = nextLevelStars
-    ? Math.min(100, Math.round((currentStars / nextLevelStars) * 100))
+  // The threshold the current level itself unlocked at — the progress bar
+  // must measure how far the renter has moved *within this level's own
+  // span* (currentLevelThreshold -> nextLevelStars), not stars-from-zero
+  // over the next level's absolute threshold, or the fill is always far
+  // larger than it should be for anyone past level 1.
+  const currentLevelThreshold = useMemo(
+    () => levels.find((lvl) => lvl.id === profile?.level)?.stars ?? 0,
+    [levels, profile]
+  );
+  const levelSpan = nextLevelStars - currentLevelThreshold;
+  const progressPct = levelSpan > 0
+    ? Math.min(100, Math.max(0, Math.round(((currentStars - currentLevelThreshold) / levelSpan) * 100)))
     : 0;
-  const profileStatusText = isProfileLoading ? "…" : profileError;
+  // Loading is shown inline per-field ("…"), but the error is shown exactly
+  // once (see the banner below the season line) instead of repeating the
+  // same raw error string across five separate number/label slots.
+  const profileLoadingText = isProfileLoading ? "…" : null;
 
   // Only `message` is a confirmed field on the season response — display it
   // verbatim rather than inventing labels for a shape the backend hasn't sent.
@@ -218,23 +343,28 @@ export default function AlMawsemPage() {
         <div className="rounded-[24px] bg-[#1B2A41] text-white p-8 mb-10 relative overflow-hidden shadow-sm">
           <div className="flex items-start justify-between">
             <div>
-              <div className="flex items-center gap-3 text-[#C9A04A] font-serif text-2xl tracking-[0.15em] uppercase mb-1">
+              <div className="flex items-center gap-3 text-[#C9A04A]  font-serif text-2xl tracking-[0.15em] uppercase mb-1">
                 AL MAWSEM
               </div>
               <p className="text-white/60 text-[14px] font-medium tracking-wide">
                 {seasonStatusText}
               </p>
+              {profileError && (
+                <p className="text-[#F87171] text-[12px] font-medium mt-1">
+                  {profileError}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-3 text-right">
               <div className="text-[2.5rem] font-bold text-[#C9A04A] leading-none">
-                {profileStatusText ?? currentStars}
+                {profileLoadingText ?? currentStars}
               </div>
               <div className="text-left">
                 <div className="text-[14px] font-semibold text-white/90">
                   Sahel Stars
                 </div>
-                <div className="text-[10px] text-white/40 mt-0.5">
-                  Current Balance
+                <div className="text-[10px] text-[#C9A04A] mt-0.5">
+               ★ Current Balance
                 </div>
               </div>
             </div>
@@ -247,10 +377,10 @@ export default function AlMawsemPage() {
               </div>
               <div className="flex-1">
                 <div className="text-[10px] tracking-[0.1em] uppercase text-white/50 mb-1 font-semibold">
-                  {profileStatusText ?? (profile ? `LEVEL ${profile.level} OF 7` : "Not enrolled yet")}
+                  {profileLoadingText ?? (profile ? `LEVEL ${profile.level} OF 7` : "Not enrolled yet")}
                 </div>
                 <div className="text-2xl font-bold text-white mb-3">
-                  {profileStatusText ?? (profile ? currentLevelName : "Join Al Mawsem")}
+                  {profileLoadingText ?? (profile ? currentLevelName : "Join Al Mawsem")}
                 </div>
               </div>
             </div>
@@ -258,10 +388,10 @@ export default function AlMawsemPage() {
             <div className="flex-1 max-w-md">
               <div className="flex items-center justify-between text-[13px] text-white/70 mb-2 font-medium">
                 <span>
-                  {profileStatusText ??
+                  {profileLoadingText ??
                     (profile ? `${profile.stars_to_next} ★ to ${nextLevelName}` : "Book a stay to start earning stars")}
                 </span>
-                <span>{profileStatusText ?? `${nextLevelStars} ★`}</span>
+                <span>{profileLoadingText ?? `${nextLevelStars} ★`}</span>
               </div>
               <div className="w-full h-2 rounded-full bg-[#1A2A42] overflow-hidden">
                 <div
@@ -282,65 +412,104 @@ export default function AlMawsemPage() {
           </div>
         </div>
 
-        {/* The 7 Levels */}
-        <div className="max-w-2xl">
-          <div className="mb-5 space-y-2">
-            <h3 className="text-[20px] text-[#1B2A41] font-bold">The 7 Levels</h3>
-            <p className="text-[14px] text-[#5E6470]">
-              tap a level for perks
-            </p>
-          </div>
-          <div className="space-y-3">
-            {levels.map((lvl) => (
-             <div
-                key={lvl.id}
-                onClick={() => setSelectedLevel(lvl)}
-                className={`flex items-center justify-between rounded-[24px] p-5 border cursor-pointer transition-all duration-300 ${
-                  lvl.isCurrent || lvl.isTop
-                    ? "bg-[#1B2A41] text-white border-transparent shadow-md"
-                    : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
-                    lvl.isCurrent || lvl.isTop ? "bg-white/5" : lvl.iconBg
-                    }`}
-                  >
-                    <span className={lvl.iconColor}>{lvl.icon}</span>
-                  </div>
-                  <div>
-                    <div className="text-[15px] font-bold flex items-center gap-2 leading-tight">
-                      {lvl.id} - {lvl.name}
-                      {lvl.isCurrent && (
-                        <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
-                          YOU
-                        </span>
-                      )}
-                    </div>
+        {/* The 7 Levels + How to Earn Stars */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div>
+            <div className="mb-5 space-y-2">
+              <h3 className="text-[20px] text-[#1B2A41] font-bold">The 7 Levels</h3>
+              <p className="text-[14px] text-[#5E6470]">
+                tap a level for perks
+              </p>
+            </div>
+            <div className="space-y-3">
+              {levels.map((lvl) => (
+               <div
+                  key={lvl.id}
+                  onClick={() => setSelectedLevel(lvl)}
+                  className={`flex items-center justify-between rounded-[24px] p-5 border cursor-pointer transition-all duration-300 ${
+                    lvl.isCurrent || lvl.isTop
+                      ? "bg-[#1B2A41] text-white border-transparent shadow-md"
+                      : "bg-white border-[#1B2A41]/5 text-[#1B2A41] shadow-sm hover:shadow-md"
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
                     <div
-                      className={`text-[11.5px] mt-1 ${
-                        lvl.isCurrent || lvl.isTop
-                          ? "text-white/60"
-                          : "text-[#5E6470]"
+                      className={`flex items-center justify-center w-8.5 h-8.5 rounded-full shrink-0 ${
+                      lvl.isCurrent || lvl.isTop ? "bg-white/5" : lvl.iconBg
                       }`}
                     >
-                      {lvl.desc}
+                      <span className={lvl.iconColor}>{lvl.icon}</span>
+                    </div>
+                    <div>
+                      <div className="text-[15px] font-bold flex items-center gap-2 leading-tight">
+                        {lvl.id} - {lvl.name}
+                        {lvl.isCurrent && (
+                          <span className="text-[9px] bg-[#C9A04A] text-[#1B2A41] rounded-full px-2 py-0.5 font-bold tracking-wider">
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className={`text-[11.5px] mt-1 ${
+                          lvl.isCurrent || lvl.isTop
+                            ? "text-white/60"
+                            : "text-[#5E6470]"
+                        }`}
+                      >
+                        {lvl.desc}
+                      </div>
                     </div>
                   </div>
+                  <div
+                    className={`text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 ${lvl.starColor} ${lvl.starBg}`}
+                  >
+                    {lvl.stars} ★
+                  </div>
                 </div>
-                <div
-                  className={`text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 ${lvl.starColor} ${lvl.starBg}`}
-                >
-                  {lvl.stars} ★
+              ))}
+            </div>
+          </div>
+
+          {/* How to Earn Stars — static program rules; no backend endpoint
+              for this exists anywhere in the app (see howToEarnStars above),
+              so this list is not wired to any hook/API. */}
+          <div >
+            <div className="mb-5 space-y-1">
+              <h3 className="text-[20px] text-[#1B2A41] font-bold">How to Earn Stars</h3>
+              <p className="text-[12px] text-[#94A3B8]">
+Do more, climb faster. Stars reset every season.           
+   </p>
+            </div>
+            <div className="bg-white rounded-[24px] border border-[#FFFFFF80] shadow-sm p-5 backdrop-blur-xl">
+              {howToEarnStars.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`flex items-center justify-center w-9 h-9 rounded-full shrink-0 ${item.iconBg}`}
+                    >
+                      <span className={item.iconColor}>{item.icon}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-bold text-[#1E293B] leading-tight truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] text-[#64748B] mt-0.5">
+                        {item.subtitle}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-bold rounded-full px-2.5 py-1 shrink-0 text-[#C9A04A] ">
+                    {item.stars} ★
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Referral */}
-        <div className="mt-10 rounded-[24px] bg-[#1B2A41] text-white p-8 flex flex-col md:flex-row md:items-center gap-8 justify-between shadow-sm border border-white/5">
+        <div className="mt-10 rounded-[24px] bg-[#1B2A41] text-white p-8 flex flex-col md:flex-row
+         md:items-center gap-8 justify-between shadow-sm border border-white/5">
           <div className="flex-1">
             <div className="flex items-center gap-2 text-[14px] text-white/80 font-semibold mb-4">
               <div className="w-8.5 h-8.5 rounded-full bg-white/10 flex items-center justify-center border border-white/5 shrink-0">
@@ -474,12 +643,17 @@ export default function AlMawsemPage() {
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-[#B8965A] to-[#EBD5A2]"
                     style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (currentStars / selectedLevel.stars) * 100
-                        )
-                      )}%`,
+                      // Same span-relative math as the hero card's progress
+                      // bar: how far from the current level's own threshold
+                      // toward the selected level, not stars-from-zero.
+                      width: `${(() => {
+                        const span = selectedLevel.stars - currentLevelThreshold;
+                        if (span <= 0) return 0;
+                        return Math.min(
+                          100,
+                          Math.max(0, Math.round(((currentStars - currentLevelThreshold) / span) * 100))
+                        );
+                      })()}%`,
                     }}
                   />
                 </div>
