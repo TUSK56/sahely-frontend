@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   Heart, Star, MapPin, Search, Settings, ChevronDown, Plus, Minus, Home, BedDouble
 } from "lucide-react";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 const AMENITIES = ["Pool", "WiFi", "Beach", "Smart Lock", "AC", "Sea View", "Parking", "BBQ", "Garden"];
 
@@ -84,6 +85,7 @@ const previewProperties = [
 ];
 
 export default function FiltersPage() {
+  const { formatPrice } = useCurrency();
   /* Filter state */
   const [bedrooms, setBedrooms] = useState("1");
   const [adults, setAdults] = useState(2);
@@ -315,7 +317,7 @@ export default function FiltersPage() {
                     </span>
                   </div>
                   <span style={{ fontSize: 12.5, fontWeight: 700, color: "#C5A572" }}>
-                    EGP {fmt(minPrice)} - {fmt(maxPrice)}
+                    {formatPrice(minPrice)} - {formatPrice(maxPrice)}
                   </span>
                 </div>
                 
@@ -355,12 +357,12 @@ export default function FiltersPage() {
                 
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <div>
-                    <p style={{ fontSize: 9.5, color: "#9CA3AF", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 700 }}>Min EGP</p>
-                    <p style={{ fontSize: 14, fontWeight: 800, color: "#1A1A1A", margin: 0 }}>{minPrice.toLocaleString()}</p>
+                    <p style={{ fontSize: 9.5, color: "#9CA3AF", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 700 }}>Min</p>
+                    <p style={{ fontSize: 14, fontWeight: 800, color: "#1A1A1A", margin: 0 }}>{formatPrice(minPrice)}</p>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <p style={{ fontSize: 9.5, color: "#9CA3AF", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 700 }}>Max EGP</p>
-                    <p style={{ fontSize: 14, fontWeight: 800, color: "#1A1A1A", margin: 0 }}>{maxPrice.toLocaleString()}</p>
+                    <p style={{ fontSize: 9.5, color: "#9CA3AF", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 700 }}>Max</p>
+                    <p style={{ fontSize: 14, fontWeight: 800, color: "#1A1A1A", margin: 0 }}>{formatPrice(maxPrice)}</p>
                   </div>
                 </div>
               </section>
@@ -519,7 +521,7 @@ export default function FiltersPage() {
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                         <span style={{ fontWeight: 800, fontSize: 13.5, color: "#1A1A1A", flex: 1, paddingRight: 8, lineHeight: 1.3 }}>{p.title}</span>
                         <div style={{ textAlign: "right", flexShrink: 0 }}>
-                          <span style={{ fontWeight: 800, fontSize: 13.5, color: "#1A1A1A", display: "block" }}>EGP {p.price.toLocaleString()}</span>
+                          <span style={{ fontWeight: 800, fontSize: 13.5, color: "#1A1A1A", display: "block" }}>{formatPrice(p.price)}</span>
                           <span style={{ fontSize: 10, color: "#9CA3AF" }}>/night</span>
                         </div>
                       </div>

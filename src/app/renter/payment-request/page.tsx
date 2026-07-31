@@ -10,6 +10,7 @@ import { getBookingById, type BookingItemResponse } from "@/src/app/renter/booki
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 import {
   resolveBookingStatusBadge,
   BOOKING_STATUS_BADGE_STYLES,
@@ -43,6 +44,7 @@ function PaymentRequestContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
   const bookingId = searchParams.get("bookingId") ?? "";
 
   const [booking, setBooking] = useState<BookingItemResponse | null>(null);
@@ -238,34 +240,34 @@ function PaymentRequestContent() {
               <div className="space-y-2.5 text-sm">
                 <div className="flex items-center justify-between text-[#5E6470]">
                   <span>
-                    {formatCurrency(breakdown.pricePerNight, booking.currency)} × {breakdown.nights} night
+                    {formatPrice(breakdown.pricePerNight)} × {breakdown.nights} night
                     {breakdown.nights > 1 ? "s" : ""}
                   </span>
-                  <span>{formatCurrency(breakdown.subtotal, booking.currency)}</span>
+                  <span>{formatPrice(breakdown.subtotal)}</span>
                 </div>
                 <div className="flex items-center justify-between text-[#5E6470]">
                   <span>Cleaning fee</span>
-                  <span>{formatCurrency(breakdown.serviceFee, booking.currency)}</span>
+                  <span>{formatPrice(breakdown.serviceFee)}</span>
                 </div>
                 {breakdown.securityDeposit > 0 && (
                   <div className="flex items-center justify-between text-[#5E6470]">
                     <span>Security deposit</span>
-                    <span>{formatCurrency(breakdown.securityDeposit, booking.currency)}</span>
+                    <span>{formatPrice(breakdown.securityDeposit)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between text-[#5E6470]">
                   <span>VAT / other fees</span>
-                  <span>{formatCurrency(breakdown.otherFees, booking.currency)}</span>
+                  <span>{formatPrice(breakdown.otherFees)}</span>
                 </div>
                 <div className="flex items-center justify-between font-bold text-[#1A1A1A] border-t border-gray-100 pt-3">
                   <span>Total</span>
-                  <span>{formatCurrency(breakdown.total, booking.currency)}</span>
+                  <span>{formatPrice(breakdown.total)}</span>
                 </div>
               </div>
             ) : (
               <div className="flex items-center justify-between font-bold text-[#1A1A1A] border-t border-gray-100 pt-3 text-sm">
                 <span>Total</span>
-                <span>{formatCurrency(booking.totalPrice, booking.currency)}</span>
+                <span>{formatPrice(booking.totalPrice)}</span>
               </div>
             )}
 

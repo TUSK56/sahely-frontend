@@ -10,7 +10,8 @@ import { useBooking } from "@/src/features/hooks/useBooking";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { getPropertyById, getPropertyAvailability } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { formatCurrency, cn, toDateOnlyString } from "@/src/lib/utils";
+import { cn, toDateOnlyString } from "@/src/lib/utils";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 import { FaUserFriends } from "react-icons/fa";
 /* Calendar helpers  */
 
@@ -225,6 +226,7 @@ function PayDetailsPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
 
   const propertyId = searchParams.get("propertyId") ?? "";
 
@@ -407,7 +409,7 @@ function PayDetailsPageContent() {
                 <p className="text-sm font-bold text-[#1A1A1A] truncate mb-1">{property.title}</p>
                 
               <p className="text-xs font-normal text-[#9CA3AF]">
-  {formatCurrency(property.pricePerNight, property.currency)} / night
+  {formatPrice(property.pricePerNight)} / night
 </p>
               </div>
             </div>

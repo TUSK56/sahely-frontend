@@ -3,6 +3,7 @@
 import React from "react";
 import { Star, X, Loader2 } from "lucide-react";
 import { WishlistItem } from "@/src/lib/wishlistStore";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 interface CompareCollectionProps {
   properties: WishlistItem[];
@@ -63,6 +64,7 @@ export default function CompareCollection({
   isLoading = false,
   error = null,
 }: CompareCollectionProps) {
+  const { formatPrice } = useCurrency();
   // Merge comments from all selected properties
   const comparedComments: CommentItem[] = [];
   properties.forEach((p) => {
@@ -256,7 +258,7 @@ export default function CompareCollection({
                           {/* Price */}
                           <div className="mb-3 px-1">
                             <span className="text-[#C5A572] font-extrabold text-[16px]">
-                              EGP {p.price.toLocaleString()}
+                              {formatPrice(p.price)}
                             </span>
                             <span className="text-[12px] font-medium text-[#5E6470]"> / night</span>
                           </div>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Wifi, Waves, Umbrella, CheckCircle2 } from "lucide-react";
 import { MdLockOutline } from "react-icons/md";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 export interface PastStay {
   id: string;
@@ -36,6 +37,7 @@ interface PastStayCardProps {
 export function PastStayCard({ stay, onBookAgain }: PastStayCardProps) {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { formatPrice } = useCurrency();
   const subtotal = stay.pricePerNight * stay.nights;
   const total = subtotal + stay.cleaningPlusVat;
 
@@ -133,21 +135,21 @@ export function PastStayCard({ stay, onBookAgain }: PastStayCardProps) {
           <div className="flex flex-col gap-2 rounded-xl border border-[#EDEBE6] px-4 py-3">
             <div className="flex items-center justify-between text-sm py-1">
               <span className="text-[#5E6470]">
-                EGP {stay.pricePerNight.toLocaleString()} x {stay.nights} nights
+                {formatPrice(stay.pricePerNight)} x {stay.nights} nights
               </span>
-              <span className="text-[#1A1A1A] font-medium">{subtotal.toLocaleString()}</span>
+              <span className="text-[#1A1A1A] font-medium">{formatPrice(subtotal)}</span>
             </div>
             <div className="border-t border-[#EDEBE6]" />
             <div className="flex items-center justify-between text-sm py-1">
               <span className="text-[#5E6470]">Cleaning + VAT</span>
               <span className="text-[#1A1A1A] font-medium">
-                {stay.cleaningPlusVat.toLocaleString()}
+                {formatPrice(stay.cleaningPlusVat)}
               </span>
             </div>
             <div className="border-t border-[#EDEBE6] flex items-start justify-between pt-3">
               <span className="text-[#1A1A1A] font-semibold text-sm">Total Paid</span>
               <div className="text-right">
-                <p className="text-[#1A1A1A] font-bold text-sm">EGP {total.toLocaleString()}</p>
+                <p className="text-[#1A1A1A] font-bold text-sm">{formatPrice(total)}</p>
                 <p className="flex items-center justify-end gap-1 text-[11px] font-medium text-[#22C55E] mt-0.5">
                   <CheckCircle2 className="w-3 h-3" />
                   Payment Successful

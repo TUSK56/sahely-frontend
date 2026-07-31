@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
-import { formatCurrency } from "@/src/lib/utils";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 import { useBooking } from "@/src/features/hooks/useBooking";
 import type { Property } from "@/src/types/property";
 
@@ -29,6 +29,7 @@ export function BookingCard({ property }: BookingCardProps) {
   });
 
   const router = useRouter();
+  const { formatPrice } = useCurrency();
   const [guestOpen, setGuestOpen] = useState(false);
   const [dateErrors, setDateErrors] = useState<{ checkIn?: string; checkOut?: string }>({});
 
@@ -83,7 +84,7 @@ export function BookingCard({ property }: BookingCardProps) {
       {/* Price */}
       <div className="flex items-baseline gap-1.5">
         <span className="text-xl font-bold text-gray-900">
-          {formatCurrency(property.pricePerNight ?? 0, property.currency ?? "EGP")}
+          {formatPrice(property.pricePerNight ?? 0)}
         </span>
         <span className="text-sm text-gray-500">/ night</span>
       </div>
@@ -218,33 +219,33 @@ export function BookingCard({ property }: BookingCardProps) {
         <div className="space-y-2 rounded-xl bg-gray-50 p-3 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>
-              {formatCurrency(priceBreakdown.pricePerNight, property.currency ?? "EGP")}{" "}
+              {formatPrice(priceBreakdown.pricePerNight)}{" "}
               × {priceBreakdown.nights} night
               {priceBreakdown.nights > 1 ? "s" : ""}
             </span>
             <span>
-              {formatCurrency(priceBreakdown.baseAmount, property.currency ?? "EGP")}
+              {formatPrice(priceBreakdown.baseAmount)}
             </span>
           </div>
 
           <div className="flex justify-between text-gray-600">
             <span>VAT</span>
             <span>
-              {formatCurrency(priceBreakdown.vat, property.currency ?? "EGP")}
+              {formatPrice(priceBreakdown.vat)}
             </span>
           </div>
           {priceBreakdown.securityDeposit > 0 && (
             <div className="flex justify-between text-gray-600">
               <span>Security Deposit</span>
               <span>
-                {formatCurrency(priceBreakdown.securityDeposit, property.currency ?? "EGP")}
+                {formatPrice(priceBreakdown.securityDeposit)}
               </span>
             </div>
           )}
           <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-gray-900">
             <span>Total</span>
             <span>
-              {formatCurrency(priceBreakdown.totalCharged, property.currency ?? "EGP")}
+              {formatPrice(priceBreakdown.totalCharged)}
             </span>
           </div>
         </div>

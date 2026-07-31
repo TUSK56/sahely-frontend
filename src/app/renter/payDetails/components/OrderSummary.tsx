@@ -1,7 +1,8 @@
 "use client";
 
 import { Loader2, AlertCircle } from "lucide-react";
-import { formatCurrency, formatShortDate } from "@/src/lib/utils";
+import { formatShortDate } from "@/src/lib/utils";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 import type { BookingCalculation } from "@/src/types/booking";
 import type { Property } from "@/src/types/property";
 
@@ -26,6 +27,7 @@ export function OrderSummary({
   error,
   disableConfirm,
 }: OrderSummaryProps) {
+  const { formatPrice } = useCurrency();
   return (
     <>
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-5">
@@ -61,27 +63,27 @@ export function OrderSummary({
 
           <div className="flex items-center justify-between text-[#374151]">
             <span>
-              {formatCurrency(property.pricePerNight, property.currency)} × {breakdown.nights} night
+              {formatPrice(property.pricePerNight)} × {breakdown.nights} night
               {breakdown.nights > 1 ? "s" : ""}
             </span>
-            <span>{formatCurrency(breakdown.baseAmount, property.currency)}</span>
+            <span>{formatPrice(breakdown.baseAmount)}</span>
           </div>
           <div className="flex items-center justify-between text-[#374151]">
             <span>VAT</span>
             <span>
-              {formatCurrency(breakdown.vat, property.currency)}
+              {formatPrice(breakdown.vat)}
             </span>
           </div>
           {breakdown.securityDeposit > 0 && (
             <div className="flex items-center justify-between text-[#374151]">
               <span>Security Deposit</span>
-              <span>{formatCurrency(breakdown.securityDeposit, property.currency)}</span>
+              <span>{formatPrice(breakdown.securityDeposit)}</span>
             </div>
           )}
           <div className="flex items-center justify-between font-bold text-[#1A1A1A] border-t border-gray-100 pt-3">
             <span>Total</span>
             <span>
-              {formatCurrency(breakdown.totalCharged, property.currency)}
+              {formatPrice(breakdown.totalCharged)}
             </span>
           </div>
         </div>
