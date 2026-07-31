@@ -2,9 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Check, Info, X } from "lucide-react";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
-
-type CurrencyCode = "EGP" | "USD" | "EUR" | "GBP" | "SAR" | "AED";
+import { useCurrency, type CurrencyCode } from "@/src/features/context/CurrencyContext";
 
 interface CurrencyMeta {
   code: CurrencyCode;
@@ -26,7 +24,7 @@ interface CurrencyModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedCurrency?: string;
-  onApply?: (code: string) => void;
+  onApply?: (code: CurrencyCode) => void;
 }
 
 export default function CurrencyModal({

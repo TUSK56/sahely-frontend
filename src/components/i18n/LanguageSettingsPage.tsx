@@ -65,22 +65,36 @@ export default function LanguageSettingsPage({ backHref }: LanguageSettingsPageP
 
         <div className="max-w-3xl overflow-hidden rounded-[24px] border border-[#1B2A41]/5 bg-white shadow-sm">
           {languages.map((language, index) => {
+            const isArabic = language.code === "ar";
             const isSelected = language.code === (pendingLocale ?? locale);
+            const isDisabled = isArabic || Boolean(pendingLocale);
             return (
               <button
                 key={language.code}
                 type="button"
-                onClick={() => void selectLocale(language.code)}
-                disabled={Boolean(pendingLocale)}
-                className={`flex w-full items-center justify-between px-6 py-5 text-start transition-colors hover:bg-[#FAF7F2] disabled:cursor-wait disabled:opacity-70 ${
+                onClick={() => { if (!isArabic) void selectLocale(language.code); }}
+                disabled={isDisabled}
+                aria-disabled={isArabic || undefined}
+                className={`flex w-full items-center justify-between px-6 py-5 text-start transition-colors ${
+                  isArabic
+                    ? "opacity-50 cursor-not-allowed"
+                    : "hover:bg-[#FAF7F2] disabled:cursor-wait disabled:opacity-70"
+                } ${
                   index !== languages.length - 1 ? "border-b border-[#1B2A41]/5" : ""
                 }`}
               >
-                <div>
-                  <p className="text-[15px] font-bold leading-tight text-[#1B2A41]">{language.name}</p>
-                  <p className="mt-0.5 text-[11.5px] text-[#5E6470]" dir={language.code === "ar" ? "rtl" : "ltr"}>
-                    {language.nativeName}
-                  </p>
+                <div className="flex items-center gap-2.5">
+                  <div>
+                    <p className="text-[15px] font-bold leading-tight text-[#1B2A41]">{language.name}</p>
+                    <p className="mt-0.5 text-[11.5px] text-[#5E6470]" dir={language.code === "ar" ? "rtl" : "ltr"}>
+                      {language.nativeName}
+                    </p>
+                  </div>
+                  {isArabic && (
+                    <span className="inline-flex items-center rounded-full bg-[#F4EBE1] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#5E6470] leading-tight">
+                      Coming soon
+                    </span>
+                  )}
                 </div>
 
                 {isSelected ? (

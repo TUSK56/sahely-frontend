@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Check, Info, X } from "lucide-react";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
+import { useCurrency, type CurrencyCode } from "@/src/features/context/CurrencyContext";
 
 interface Currency {
-  code: string;
+  code: CurrencyCode;
   symbol: string;
   name: string;
   countryCode: string; // ISO 3166-1 alpha-2 code for flag
@@ -24,7 +24,7 @@ interface CurrencyModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedCurrency?: string;
-  onApply?: (currencyCode: string) => void;
+  onApply?: (currencyCode: CurrencyCode) => void;
 }
 
 export default function CurrencyModal({
@@ -49,7 +49,7 @@ export default function CurrencyModal({
     if (onApply) {
       onApply(selected);
     } else if (context?.setCurrency) {
-      void context.setCurrency(selected as any);
+      void context.setCurrency(selected);
     }
     onClose();
   };

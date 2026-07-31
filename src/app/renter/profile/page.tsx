@@ -183,7 +183,7 @@ const { currency, setCurrency } = useCurrency();
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
         selectedCurrency={currency}
-        onApply={(code) => void setCurrency(code as any)}
+        onApply={(code) => void setCurrency(code)}
       />
     </div>
   );

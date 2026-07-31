@@ -29,6 +29,7 @@ import { ReferralCodeBar } from "@/src/app/broker/portfolio/components/ReferralC
 import BrokerProfileHeaderCard from "./components/BrokerProfileHeaderCard";
 import { BrokerTierProgressBanner } from "./components/BrokerTierProgressBanner";
 import CurrencyModal from "./components/Currency";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
@@ -37,7 +38,7 @@ function BrokerProfileContent() {
   const { profile, isLoading, error, refetch } = useProfile();
   const { summary } = useBrokerWallet();
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const [currency, setCurrency] = useState("EGP");
+  const { currency, setCurrency } = useCurrency();
 
   const {
     profile: mawsemProfile,
@@ -199,7 +200,7 @@ function BrokerProfileContent() {
         isOpen={isCurrencyModalOpen}
         onClose={() => setIsCurrencyModalOpen(false)}
         selectedCurrency={currency}
-        onApply={(code: string) => setCurrency(code)}
+        onApply={(code) => void setCurrency(code)}
       />
     </div>
   );
