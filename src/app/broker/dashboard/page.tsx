@@ -30,6 +30,7 @@ import type { WishlistItem } from "@/src/lib/wishlistStore";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 interface UpcomingCheckIn {
   id: string;
@@ -61,6 +62,7 @@ const upcomingCheckIns: UpcomingCheckIn[] = [
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
+  const { formatPrice } = useCurrency();
   const { wishlisted, toggle } = useWishlistToggle(property.id);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
@@ -127,7 +129,7 @@ function PropertyCard({ property }: { property: WishlistItem }) {
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <div>
             <span className="text-[#1A1A1A] font-bold text-sm">
-              EGP {property.price.toLocaleString()}
+              {formatPrice(property.price)}
             </span>
             <span className="text-[#5E6470] text-xs"> / night</span>
           </div>
