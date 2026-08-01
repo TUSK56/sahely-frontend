@@ -128,15 +128,17 @@ export default function LinkedCardsList({
         )}
       </div>
 
-      <motion.button
-        onClick={onAddNew}
-        whileHover={{ scale: 1.01 }}
-        whileTap={{ scale: 0.98 }}
-        className="w-full mt-3 flex items-center justify-center gap-2 border border-dashed border-[#EDEBE6] text-[#5E6470] hover:border-[#C5A572] hover:text-[#1B2A41] font-medium text-sm py-3 rounded-xl transition-colors cursor-pointer"
-      >
-        <Plus className="w-4 h-4" />
-        Add New Payment Method
-      </motion.button>
+      {onAddNew && (
+        <motion.button
+          onClick={onAddNew}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.98 }}
+          className="w-full mt-3 flex items-center justify-center gap-2 border border-dashed border-[#EDEBE6] text-[#5E6470] hover:border-[#C5A572] hover:text-[#1B2A41] font-medium text-sm py-3 rounded-xl transition-colors cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          Add New Payment Method
+        </motion.button>
+      )}
     </div>
   );
 }
