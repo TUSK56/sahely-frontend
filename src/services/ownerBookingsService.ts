@@ -1,5 +1,5 @@
 import { apiFetch } from "@/src/lib/api/client";
-import { formatDate, getPropertyImages } from "@/src/lib/utils";
+import { formatDate, getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import { getMyProperties } from "@/src/services/ownerPropertyService";
 import type { OwnerProperty } from "@/src/types/ownerProperty";
 import type {
@@ -8,6 +8,7 @@ import type {
   OwnerBooking,
   PastBookingCard,
 } from "@/src/types/ownerBookings";
+import type { DetailQuickFact, UpcomingRenterBookingDetail, UpcomingRenterCard } from "@/src/types/ownerRenters";
 import type { ActiveBookingDetail } from "@/src/app/owner/booking/active/data/types";
 import type { PastBookingDetail } from "@/src/app/owner/booking/past/data/types";
 import type {
@@ -20,12 +21,27 @@ import type {
 const FALLBACK_PROPERTY_IMAGE = "/images/property.png";
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
+// booking.totalCharged/ownerPayout are raw Booking-entity fields, returned in
+// PIASTRES — confirmed live on the sibling GET /bookings/my endpoint's
+// identical camelCase `totalCharged` field (see normalizeBookingItem in
+// src/app/renter/booking/bookingService.ts). This is the single place every
+// raw OwnerBooking[] this service fetches gets converted to EGP, so every
+// mapper below (cards, details, requests) can read totalCharged/ownerPayout
+// directly as already-normalized EGP — no mapper does its own conversion.
+function normalizeOwnerBookingMoney(booking: OwnerBooking): OwnerBooking {
+  return {
+    ...booking,
+    totalCharged: piastresToEgp(booking.totalCharged),
+    ownerPayout: piastresToEgp(booking.ownerPayout),
+  };
+}
+
 export async function getOwnerBookingsByType(type: string): Promise<OwnerBooking[]> {
   const res = await apiFetch<GetOwnerBookingsResponse>(
     `/bookings/owner/bookings?type=${encodeURIComponent(type)}`,
     { method: "GET" }
   );
-  return Array.isArray(res.data) ? res.data : [];
+  return Array.isArray(res.data) ? res.data.map(normalizeOwnerBookingMoney) : [];
 }
 
 function pluralize(count: number, noun: string): string {
@@ -109,6 +125,36 @@ export function mapOwnerBookingToActiveCard(booking: OwnerBooking, property?: Ow
   };
 }
 
+// CheckInDateTime/CheckOutDateTime — the only two timestamps the booking
+// business contract allows lifecycle decisions to use. `checkIn`/`checkOut`
+// take priority — they're this endpoint's own base fields; `checkInAt`/
+// `checkOutAt` are an unconfirmed, optional addition inferred from a
+// *different* endpoint's shape and only serve as a fallback for the rare
+// case checkIn/checkOut are themselves empty. Trusting checkInAt/checkOutAt
+// over checkIn/checkOut was the exact bug that let a booking whose real
+// checkOut had already passed keep evaluating as still-Upcoming.
+function getCheckInDateTime(booking: OwnerBooking): number {
+  return new Date(booking.checkIn || booking.checkInAt || "").getTime();
+}
+
+function getCheckOutDateTime(booking: OwnerBooking): number {
+  return new Date(booking.checkOut || booking.checkOutAt || "").getTime();
+}
+
+// GET /bookings/owner/bookings only exposes type=upcoming/active/past — there
+// is no endpoint that returns the owner's complete, unbucketed booking list.
+// A client-side lifecycle re-check (comparing now against CheckInDateTime/
+// CheckOutDateTime) can only ever REMOVE a booking from the one bucket it was
+// fetched from; it can never move it to the bucket it actually belongs in,
+// because that other bucket's data was never fetched on this page. A booking
+// the backend mis-bucketed (e.g. an already-checked-out booking still
+// returned under type=upcoming) would therefore vanish from the UI entirely
+// instead of appearing on the correct page — hiding valid backend data rather
+// than fixing its classification. So each page renders exactly what its own
+// `type=` endpoint returns, with no client-side re-filtering. If a booking is
+// missing from a page or showing on the wrong one, that is a backend
+// classification bug (see ownerBookingsService.ts module docs) and cannot be
+// corrected from the frontend without an endpoint that returns all bookings.
 export async function getActiveOwnerBookingCards(): Promise<ActiveBookingCard[]> {
   const [bookings, propertiesById] = await Promise.all([
     getOwnerBookingsByType("active"),
@@ -146,12 +192,41 @@ export function mapOwnerBookingToPastCard(booking: OwnerBooking, property?: Owne
   };
 }
 
+// Same reasoning as getActiveOwnerBookingCards above, applied to the Past
+// bucket: rendered exactly as returned by type=past, no client-side re-filter.
 export async function getPastOwnerBookingCards(): Promise<PastBookingCard[]> {
   const [bookings, propertiesById] = await Promise.all([
     getOwnerBookingsByType("past"),
     getOwnerPropertiesById(),
   ]);
   return bookings.map((booking) => mapOwnerBookingToPastCard(booking, propertiesById.get(booking.propertyId)));
+}
+
+// GET /bookings/owner/bookings?type=upcoming — not documented in the
+// backend's own OpenAPI spec (only "active"/"past" are), but confirmed via
+// Postman and the browser Network tab to return valid data. Same reasoning as
+// Active/Past above: rendered exactly as returned, no client-side re-filter.
+export function mapOwnerBookingToUpcomingCard(booking: OwnerBooking, property?: OwnerProperty): UpcomingRenterCard {
+  return {
+    id: booking.id,
+    propertyName: resolvePropertyName(property),
+    propertyInfo: resolvePropertyLocation(property),
+    image: resolvePropertyImage(property),
+    guestName: resolveGuestName(booking),
+    guestAvatar: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    meta: `${pluralize(booking.numberOfGuests, "guest")} · ${pluralize(booking.numberOfNights, "night")}`,
+    dateRange: formatDateRange(booking.checkIn, booking.checkOut),
+    guestsInfo: pluralize(booking.numberOfGuests, "guest"),
+    price: booking.totalCharged,
+  };
+}
+
+export async function getUpcomingOwnerBookingCards(): Promise<UpcomingRenterCard[]> {
+  const [bookings, propertiesById] = await Promise.all([
+    getOwnerBookingsByType("upcoming"),
+    getOwnerPropertiesById(),
+  ]);
+  return bookings.map((booking) => mapOwnerBookingToUpcomingCard(booking, propertiesById.get(booking.propertyId)));
 }
 
 async function getOwnerBookingById(
@@ -276,11 +351,59 @@ export async function getPastOwnerBookingDetail(id: string): Promise<PastBooking
   return mapOwnerBookingToPastDetail(result.booking, result.property);
 }
 
+// Same facts as resolveQuickFacts above, but UpcomingRenterBookingDetail's
+// quickFacts is typed as DetailQuickFact[] (requires an `icon` per entry) —
+// mirrors the identical helper already used by ownerRentersService.ts for
+// this exact shape.
+function resolveQuickFactsWithIcon(property?: OwnerProperty): DetailQuickFact[] {
+  if (!property) return [];
+  const facts: DetailQuickFact[] = [];
+  if (property.propertyType) facts.push({ icon: "villa", label: capitalize(property.propertyType) });
+  if (property.bedrooms !== undefined) facts.push({ icon: "beds", label: `${property.bedrooms} Beds` });
+  if (property.bathrooms !== undefined) facts.push({ icon: "baths", label: `${property.bathrooms} Baths` });
+  if (property.maxGuests !== undefined) facts.push({ icon: "guests", label: `${property.maxGuests} Guests` });
+  return facts;
+}
+
+// No email/phone exists on this endpoint's renter object (OwnerBookingRenter
+// only carries id/firstName/lastName/avatarUrl) — left blank rather than
+// invented; BookingDetailGuest already hides that line when both are empty.
+export function mapOwnerBookingToUpcomingDetail(
+  booking: OwnerBooking,
+  property?: OwnerProperty
+): UpcomingRenterBookingDetail {
+  return {
+    id: booking.id,
+    images: resolvePropertyImages(property),
+    propertyName: resolvePropertyName(property),
+    location: resolvePropertyLocation(property),
+    quickFacts: resolveQuickFactsWithIcon(property),
+    guestName: resolveGuestName(booking),
+    guestAvatarUrl: booking.renter?.avatarUrl || DEFAULT_AVATAR_URL,
+    guestEmail: "",
+    guestPhone: "",
+    orderNo: `SHLY-${booking.id.slice(0, 8).toUpperCase()}`,
+    checkIn: formatDetailDate(booking.checkIn),
+    checkOut: formatDetailDate(booking.checkOut),
+    guestsBreakdown: pluralize(booking.numberOfGuests, "guest"),
+    payout: booking.ownerPayout,
+    totalCharged: booking.totalCharged,
+  };
+}
+
+export async function getUpcomingOwnerBookingDetail(id: string): Promise<UpcomingRenterBookingDetail | null> {
+  const result = await getOwnerBookingById("upcoming", id);
+  if (!result) return null;
+  return mapOwnerBookingToUpcomingDetail(result.booking, result.property);
+}
+
 export async function getPendingApprovalBookings(): Promise<OwnerBooking[]> {
   const res = await apiFetch<GetOwnerBookingsResponse>("/bookings/pending-approval", {
     method: "GET",
   });
-  return Array.isArray(res.data) ? res.data : [];
+  // Same normalization as getOwnerBookingsByType above — this hits a
+  // different endpoint but returns the same raw OwnerBooking entity shape.
+  return Array.isArray(res.data) ? res.data.map(normalizeOwnerBookingMoney) : [];
 }
 
 export async function approveOwnerBooking(bookingId: string): Promise<void> {
@@ -393,11 +516,19 @@ export async function getOwnerRequestDetail(id: string): Promise<RequestDetail |
 // Reuses the same generic type-based endpoint already confirmed for
 // "active"/"past" — "approved" is the equivalent bucket for bookings that
 // have gone through POST /bookings/:id/approve.
-function resolveApprovedStatusBadge(booking: OwnerBooking): ApprovedRequest["statusBadge"] {
-  if (booking.completedAt) return "Done";
-  if (booking.checkedInAt) return "Active";
-  const checkOutTime = new Date(booking.checkOut).getTime();
-  if (!Number.isNaN(checkOutTime) && checkOutTime < Date.now()) return "Done";
+//
+// CheckInDateTime/CheckOutDateTime only, per the booking business contract —
+// never `checkedInAt`/`completedAt` (informational metadata only). A booking
+// whose checkout time has passed is "Done" regardless of whether the
+// backend has separately flipped a COMPLETED-style status/timestamp yet.
+function resolveApprovedStatusBadge(
+  booking: OwnerBooking,
+  now: number = Date.now()
+): ApprovedRequest["statusBadge"] {
+  const checkIn = getCheckInDateTime(booking);
+  const checkOut = getCheckOutDateTime(booking);
+  if (!Number.isNaN(checkOut) && now >= checkOut) return "Done";
+  if (!Number.isNaN(checkIn) && checkIn <= now) return "Active";
   return "Upcoming";
 }
 

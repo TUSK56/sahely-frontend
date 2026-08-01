@@ -16,6 +16,7 @@ import {
 import { FiAlertTriangle } from "react-icons/fi";
 import { ArrivalChecklistSection } from "./components/ArrivalChecklistSection";
 import { USE_MOCK_CHECKLIST } from "./data/checklist";
+import { ImageIcon } from "lucide-react";
 import {
   getBookingReview,
   type BookingReview,
@@ -29,20 +30,25 @@ import {
 } from "@/src/app/renter/booking/bookingService";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { formatCurrency } from "@/src/lib/utils";
+import { formatCurrency, formatDate, formatPropertyTime } from "@/src/lib/utils";
 import {
   classifyBookings,
   selectPrimaryBooking,
-  selectBrokerHeroBooking,
   isActiveBooking,
   isPastBooking,
   isBookingPayable,
-  resolveBookingStatusBadge,
+  resolveBookingBadge,
+  getDoorAccessWindow,
   BOOKING_STATUS_BADGE_STYLES,
 } from "@/src/features/bookings/classifyBookings";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { onBookingsChanged } from "@/src/lib/bookingsSync";
 import { PayNowButton } from "./components/PayNowButton";
+import {
+  DoorAccessAlertDialog,
+  buildDoorAccessAlertContent,
+  type DoorAccessAlertVariant,
+} from "./components/DoorAccessAlertDialog";
 
 type ActiveBookingDetail = BookingDetailResponse["data"];
 
@@ -53,21 +59,18 @@ interface ActiveBookingCardProps {
 }
 
 function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps) {
-  const statusBadge = resolveBookingStatusBadge(booking.status, booking.paymentStatus);
+  const statusBadge = resolveBookingBadge(booking);
   const statusBadgeStyle = BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-white/15 text-white";
   const router = useRouter();
   const { basePath, supportPath } = useRoleBasePath();
-  // Cover-first gallery image from the property record (getPropertyImages()'s
-  // priority order) when available; the booking's own denormalized snapshot
-  // field, then a generic placeholder, only as fallbacks for missing data.
+ 
   const image =
     property?.images?.[0] ||
-    booking.propertyImage ||
-    "https://images.unsplash.com/photo-1613977257363-707ba9348227?w=1200&q=80";
-  const title = property?.title || booking.propertyName;
+    booking.propertyImage ;
+  const title = property?.title || booking.title;
   const location = property?.location
     ? `${property.location.city}, ${property.location.country}`
-    : booking.location || "North Coast, Egypt";
+    : booking.location ;
 
   const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
@@ -82,6 +85,37 @@ function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps
   });
 
   const detailsTab = isActiveBooking(booking) ? "active" : isPastBooking(booking) ? "past" : "upcoming";
+
+  const [doorAlertVariant, setDoorAlertVariant] = useState<DoorAccessAlertVariant | null>(null);
+
+  // Door Access gating only — never a lifecycle decision. The button stays
+  // visible at all times; pressing it before check-in or after check-out
+  // just explains why, without ever reaching the backend. Between the two,
+  // the existing Smart Lock flow (GPS/PIN, entirely backend-driven) runs
+  // exactly as before.
+  const handleUnlockDoorPress = () => {
+    const window = getDoorAccessWindow(booking);
+    if (window === "before-checkin") {
+      setDoorAlertVariant("too-early");
+      return;
+    }
+    if (window === "after-checkout") {
+      setDoorAlertVariant("booking-ended");
+      return;
+    }
+    router.push(`${basePath}/booking/codeLocked?bookingId=${booking.id}`);
+  };
+
+  // Only real check-in/check-out dates are available on this card (the
+  // hourly time label only exists on the single-booking detail endpoint,
+  // not this list item) — so the alert shows dates only, never a fabricated
+  // time.
+  const doorAlertContent = doorAlertVariant
+    ? buildDoorAccessAlertContent(doorAlertVariant, {
+        checkInDateLabel: checkInLabel,
+        checkOutDateLabel: checkOutLabel,
+      })
+    : null;
 
   return (
     <div
@@ -128,18 +162,18 @@ function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps
         </div>
         {/* Action row */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* This card only ever receives the genuinely checked-in booking
-              (see showActive below), but the guard stays as a cheap
-              defensive check against door-unlock ever rendering otherwise. */}
-          {isActiveBooking(booking) && (
+       
+
             <button
-              onClick={() => router.push(`${basePath}/booking/codeLocked?bookingId=${booking.id}`)}
-              className="flex items-center gap-2 bg-white backdrop-blur-sm border border-white/30 text-black text-xs font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 active:bg-white/30 transition-colors"
+              onClick={handleUnlockDoorPress}
+              className="flex items-center gap-2 bg-white backdrop-blur-sm border
+               border-white/30 text-black text-xs
+               font-semibold px-5 py-1.5 rounded-full hover:bg-white/25 
+               active:bg-white/30 transition-colors cursor-pointer"
             >
               <LockOpen className="w-3.5 h-3.5 text-black" />
               Unlock Door
             </button>
-          )}
           <button className="flex items-center gap-2 bg-white/5 backdrop-blur-xs border border-white/30 text-white text-xs font-semibold px-4 py-1.5 rounded-xl hover:bg-white/25 active:bg-white/30 transition-colors">
             Concierge Request
           </button>
@@ -177,16 +211,28 @@ function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps
           </Link>
         </div>
       </div>
+
+      {doorAlertContent && (
+        <DoorAccessAlertDialog
+          open={!!doorAlertVariant}
+          onClose={() => setDoorAlertVariant(null)}
+          icon={doorAlertContent.icon}
+          title={doorAlertContent.title}
+          description={doorAlertContent.description}
+          info={doorAlertContent.info}
+          actions={[{ label: "Got it", onClick: () => setDoorAlertVariant(null) }]}
+        />
+      )}
     </div>
   );
 }
-
 interface UpcomingBookingCardProps {
   booking: BookingItemResponse;
   highlighted?: boolean;
 }
 
-function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps) {
+
+function UpcomingBookingCard({booking, highlighted }: UpcomingBookingCardProps) {
   const { basePath } = useRoleBasePath();
   const [property, setProperty] = useState<Property | null>(null);
 
@@ -204,102 +250,130 @@ function UpcomingBookingCard({ booking, highlighted }: UpcomingBookingCardProps)
     };
   }, [booking.propertyId]);
 
-  // Cover-first gallery image from the real property record when available
-  // (same priority as the hero card above) — the booking's own denormalized
-  // snapshot field is the fallback, never a fake stock photo.
-  const image = property?.images?.[0] || booking.propertyImage;
-  const location = property?.location
-    ? `${property.location.city}, ${property.location.country}`
-    : booking.location;
+ const image = property?.images?.[0] || booking.propertyImage;
 
-  const checkInDate = new Date(booking.checkIn);
-  const checkOutDate = new Date(booking.checkOut);
-  const checkInLabel = checkInDate.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  const checkOutLabel = checkOutDate.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+const location = property?.location
+  ? `${property.location.city}, ${property.location.country}`
+  : booking.location;
 
-  const diffTime = Math.abs(checkInDate.getTime() - Date.now());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  const badge = `In ${diffDays} Days`;
+const title = property?.title || booking.title;
 
-  return (
-    <div
-      data-booking-id={booking.id}
-      className={`bg-white rounded-2xl overflow-hidden border shadow-sm flex hover:shadow-md transition-shadow group ${
-        highlighted ? "border-[#C5A572] ring-2 ring-[#C5A572]/40" : "border-[#EDEBE6]"
+const checkInDate = new Date(booking.checkIn);
+const checkOutDate = new Date(booking.checkOut);
+
+const checkInLabel = checkInDate.toLocaleDateString("en-US", {
+  month: "short",
+  day: "numeric",
+});
+
+const checkOutLabel = checkOutDate.toLocaleDateString("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+const diffTime = Math.abs(checkInDate.getTime() - Date.now());
+const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+const badge = `In ${diffDays} Days`;
+
+return (
+  <div
+    data-booking-id={booking.id}
+    className={`bg-white rounded-2xl overflow-hidden border h-[160px] shadow-sm cursor-pointer
+      flex hover:shadow-md transition-shadow group ${
+        highlighted
+          ? "border-[#C5A572] ring-2 ring-[#C5A572]/40"
+          : "border-[#EDEBE6]"
       }`}
+  >
+    <div
+      className="relative w-40 sm:w-40 shrink-0 overflow-hidden"
+      style={{ minHeight: 150 }}
     >
-      <div
-        className="relative w-40 sm:w-40 shrink-0 overflow-hidden"
-        style={{ minHeight: 180 }}
-      >
-        {image ? (
-          <img
-            src={image}
-            alt={booking.propertyName}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </div>
-        )}
+      {image ? (
+        <img
+          src={image}
+          alt={title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <rect
+              x="3"
+              y="3"
+              width="18"
+              height="18"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <circle
+              cx="8.5"
+              cy="8.5"
+              r="1.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M21 15l-5-5L5 21"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+          </svg>
+        </div>
+      )}
+    </div>
+
+    <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
+      <div className="flex justify-between gap-1.5 mb-0.5">
+        <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
+          {title}
+        </p>
+
+        <span className="bg-blue-50 text-[10px] font-bold px-3 py-1 rounded-full shrink-0">
+          {badge}
+        </span>
       </div>
 
-      <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
-        <div className="flex justify-between gap-1.5 mb-0.5">
-          <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
-            {booking.propertyName}
-          </p>
-          <span className="bg-blue-50 text-[10px] font-bold px-3 py-1 rounded-full shrink-0">
-            {badge}
-          </span>
-        </div>
-        {location && (
-          <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
-            <MapPin className="w-3 h-3 shrink-0" />
-            {location}
-          </p>
-        )}
-        <span className="text-[#C5A572] text-xs font-medium">
-          {checkInLabel} – {checkOutLabel}
-        </span>
+      {location && (
+        <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+          <MapPin className="w-3 h-3 shrink-0" />
+          {location}
+        </p>
+      )}
 
-        <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between">
-          <div className="flex items-center -space-x-1.5">
-            <div className="w-6 h-6 rounded-full bg-[#D4C5A9] border-2 border-white" />
-            <div className="w-6 h-6 rounded-full bg-[#B8935A] border-2 border-white" />
-          </div>
-          <Link
-            href={`${basePath}/booking/upcoming`}
-            className="text-black text-xs font-semibold cursor-pointer flex items-center gap-0.5 transition-colors"
-          >
-            Manage Booking
-            <ChevronRight className="w-3 h-3" />
-          </Link>
+      <span className="text-[#C5A572] text-xs font-medium">
+        {checkInLabel} – {checkOutLabel}
+      </span>
+
+      <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between gap-2">
+        <div className="flex items-center -space-x-1.5">
+          <div className="w-6 h-6 rounded-full bg-[#D4C5A9] border-2 border-white" />
+          <div className="w-6 h-6 rounded-full bg-[#B8935A] border-2 border-white" />
         </div>
+
+        <Link
+          href={`${basePath}/booking/upcoming`}
+          className="text-black text-xs font-semibold flex items-center gap-0.5 transition-colors"
+        >
+          Manage Booking
+          <ChevronRight className="w-3 h-3" />
+        </Link>
       </div>
     </div>
-  );
+  </div>
+);
 }
 
 interface RequestBookingCardProps {
   booking: BookingItemResponse;
-  onPaid: () => void;
   highlighted?: boolean;
+  onPaid?: () => void;
+  showPayButton?: boolean;
 }
 
-function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCardProps) {
+function RequestBookingCard({ booking, onPaid, highlighted, showPayButton }: RequestBookingCardProps) {
   const [property, setProperty] = useState<Property | null>(null);
 
   useEffect(() => {
@@ -315,6 +389,7 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
       active = false;
     };
   }, [booking.propertyId]);
+    const title = property?.title ?? booking.title;
 
   const image = property?.images?.[0] || booking.propertyImage;
   const location = property?.location
@@ -330,74 +405,111 @@ function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCard
     year: "numeric",
   });
 
-  const statusBadge = resolveBookingStatusBadge(booking.status, booking.paymentStatus);
+  const statusBadge = resolveBookingBadge(booking);
   const statusBadgeStyle = BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-gray-100 text-[#5E6470]";
-
-  return (
+console.log({
+  id: booking.id,
+  title,
+  image,
+  location,
+  property,
+  payable: isBookingPayable(booking),
+});
+ return (
+  <div
+    data-booking-id={booking.id}
+    className={`bg-white rounded-2xl overflow-hidden border h-[160px] shadow-sm cursor-pointer
+      flex hover:shadow-md transition-shadow group ${
+      highlighted
+        ? "border-[#C5A572] ring-2 ring-[#C5A572]/40"
+        : "border-[#EDEBE6]"
+    }`}
+  >
     <div
-      data-booking-id={booking.id}
-      className={`bg-white rounded-2xl overflow-hidden border shadow-sm flex hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 group ${
-        highlighted ? "border-[#C5A572] ring-2 ring-[#C5A572]/40" : "border-[#EDEBE6]"
-      }`}
+      className="relative w-40 sm:w-40 shrink-0 overflow-hidden"
+      style={{ minHeight: 150 }}
     >
-      <div className="relative w-[38%] min-w-[132px] shrink-0 overflow-hidden" style={{ minHeight: 208 }}>
-        {image ? (
-          <>
-            <img
-              src={image}
-              alt={booking.propertyName}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+      {image ? (
+        <>
+          <img
+            src={image}
+            alt={title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+        </>
+      ) : (
+        <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <rect
+              x="3"
+              y="3"
+              width="18"
+              height="18"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.5"
             />
-            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
-          </>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </div>
-        )}
+            <circle
+              cx="8.5"
+              cy="8.5"
+              r="1.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+            <path
+              d="M21 15l-5-5L5 21"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            />
+          </svg>
+        </div>
+      )}
+    </div>
+
+    <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
+      <div className="flex justify-between gap-1.5 mb-0.5">
+        <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
+          {title}
+        </p>
+
+        <span
+          className={`text-[10px] font-bold px-3 py-1 rounded-full shrink-0 ${statusBadgeStyle}`}
+        >
+          {statusBadge}
+        </span>
       </div>
 
-      <div className="flex flex-col p-4 sm:p-5 flex-1 min-w-0 gap-2">
-        <div className="flex items-start justify-between gap-2">
-          <p className="font-bold text-[#1A1A1A] text-[15px] leading-snug line-clamp-2 min-w-0">
-            {booking.propertyName}
-          </p>
-          <span className={`text-[9px] font-bold px-2.5 py-1 rounded-full shrink-0 tracking-wide ${statusBadgeStyle}`}>
-            {statusBadge}
-          </span>
-        </div>
+      <p
+        className={`text-[#5E6470] text-xs flex items-center gap-1 mb-1.5 ${
+          location ? "" : "invisible"
+        }`}
+        aria-hidden={!location}
+      >
+        <MapPin className="w-3 h-3 shrink-0" />
+        <span className="truncate">{location}</span>
+      </p>
 
-        {location && (
-          <p className="text-[#9CA3AF] text-xs flex items-center gap-1 -mt-1">
-            <MapPin className="w-3 h-3 shrink-0" />
-            <span className="truncate">{location}</span>
-          </p>
-        )}
+      <span className="text-[#C5A572] text-xs font-medium">
+        {checkInLabel} – {checkOutLabel}
+      </span>
 
-        <span className="text-[#C5A572] text-xs font-medium">
-          {checkInLabel} – {checkOutLabel}
-        </span>
+      <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between gap-3">
+        <p className="text-sm font-bold text-[#1A1A1A] whitespace-nowrap">
+          {formatCurrency(booking.totalPrice, booking.currency)}
+        </p>
+{showPayButton && isBookingPayable(booking) && onPaid && (
+  <PayNowButton
+    bookingId={booking.id}
+    onPaid={onPaid}
+     className="rounded-full bg-[#1B2A41] px-4 py-2 text-xs font-semibold text-white hover:bg-[#243652]"
 
-        <div className="mt-auto pt-3 border-t border-gray-50 flex flex-col gap-2.5">
-          <p className="text-black text-sm font-bold ">
-            {formatCurrency(booking.totalPrice, booking.currency)}
-          </p>
-
-          {isBookingPayable(booking) && (
-            <PayNowButton
-              bookingId={booking.id}
-              onPaid={onPaid}
-              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] py-2.5 text-xs font-bold text-white transition-all duration-200 hover:bg-[#243552] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
-            />
-          )}
-        </div>
+  />
+)}
       </div>
     </div>
-  );
+  </div>
+);
 }
 
 interface PastStaysTableProps {
@@ -406,27 +518,72 @@ interface PastStaysTableProps {
 
 function PastStaysTable({ bookings }: PastStaysTableProps) {
   const { basePath } = useRoleBasePath();
+
   const [reviews, setReviews] = useState<
     Record<string, BookingReview | undefined>
   >({});
+
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
   const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
+  const [properties, setProperties] = useState<Record<string, Property>>({});
 
   useEffect(() => {
     const loadReviews = () => {
       const map: Record<string, BookingReview | undefined> = {};
+
       bookings.forEach((b) => {
         map[b.id] = getBookingReview(b.id);
       });
+
       setReviews(map);
     };
+
     loadReviews();
+  }, [bookings]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadProperties = async () => {
+      const entries = await Promise.all(
+        bookings.map(async (booking) => {
+          try {
+            const res = await getPropertyById(booking.propertyId);
+            return [booking.propertyId, res.data] as const;
+          } catch {
+            return [booking.propertyId, null] as const;
+          }
+        })
+      );
+
+      if (!mounted) return;
+
+      const map: Record<string, Property> = {};
+
+      entries.forEach(([id, property]) => {
+        if (property) {
+          map[id] = property;
+        }
+      });
+
+      setProperties(map);
+    };
+
+    if (bookings.length > 0) {
+      loadProperties();
+    }
+
+    return () => {
+      mounted = false;
+    };
   }, [bookings]);
 
   const handleViewReceipt = async (id: string) => {
     setLoadingReceiptId(id);
+
     try {
       const response = await getBookingReceipt(id);
+
       if (response.success) {
         setSelectedReceipt(response.data);
       }
@@ -436,48 +593,70 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
       setLoadingReceiptId(null);
     }
   };
-
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm overflow-hidden">
-      {/* Mobile: card list */}
-      <div className="md:hidden divide-y divide-gray-50">
+      {/* Mobile: cards */}
+      <div className="md:hidden divide-y divide-gray-100">
         {bookings.map((booking) => {
-          const image =
-            booking.propertyImage ||
-            "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80";
-          const location = booking.location || "North Coast, Egypt";
+          const property = properties[booking.propertyId];
+          const image = property?.images?.[0] ?? booking.propertyImage ?? null;
+
+          const location = property?.location
+            ? [property.location.city, property.location.country].filter(Boolean).join(", ")
+            : booking.location;
+
+          const title = property?.title ?? booking.title;
+
           const checkInLabel = new Date(booking.checkIn).toLocaleDateString(
             "en-US",
-            { month: "short", day: "numeric" },
+            {
+              month: "short",
+              day: "numeric",
+            }
           );
+
           const checkOutLabel = new Date(booking.checkOut).toLocaleDateString(
             "en-US",
-            { month: "short", day: "numeric" },
+            {
+              month: "short",
+              day: "numeric",
+            }
           );
 
           return (
-            <div key={booking.id} className="flex gap-3 p-4">
-              <div className="w-14 h-14 shrink-0 overflow-hidden rounded-xl border border-gray-100">
-                <img
-                  src={image}
-                  alt={booking.propertyName}
-                  className="h-full w-full object-cover"
-                />
+            <div key={booking.id} className="flex gap-3 p-4 ">
+              <div className="w-20 h-20 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#F7F7F7]">
+                {image ? (
+                  <img
+                    src={image}
+                    alt={title}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-[#B8BCC4]">
+                    <ImageIcon className="w-5 h-5" />
+                  </div>
+                )}
               </div>
+
               <div className="flex-1 min-w-0">
                 <p className="truncate text-sm font-semibold text-[#1A1A1A]">
-                  {booking.propertyName}
+                  {title}
                 </p>
+
                 <p className="truncate text-xs text-[#9CA3AF] mb-1">
-                  {location}
+                  {location || "—"}
                 </p>
+
                 <span className="text-xs text-[#5E6470]">
                   {checkInLabel} – {checkOutLabel}
                 </span>
+
                 <div className="flex items-center justify-between mt-2">
                   <span className="text-sm font-semibold text-[#1A1A1A]">
                     {booking.currency} {(booking.totalPrice ?? 0).toLocaleString()}
                   </span>
+
                   <div className="flex gap-3">
                     <Link
                       href={`${basePath}/booking/review?id=${booking.id}`}
@@ -485,6 +664,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                     >
                       {reviews[booking.id] ? "Edit Review" : "Write a Review"}
                     </Link>
+
                     <button
                       onClick={() => handleViewReceipt(booking.id)}
                       disabled={loadingReceiptId === booking.id}
@@ -504,96 +684,130 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
 
       {/* Desktop: table */}
       <div className="hidden md:block overflow-x-auto">
-        <table className="w-full table-fixed">
-          <thead>
-            <tr className="border-b border-gray-100">
-              <th className="w-2/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                Property
-              </th>
-              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                Stay Dates
-              </th>
-              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                Total Paid
-              </th>
-              <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.map((booking, i) => {
-              const image =
-                booking.propertyImage ||
-                "https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=400&q=80";
-              const location = booking.location || "North Coast, Egypt";
-              const checkInLabel = new Date(
-                booking.checkIn,
-              ).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-              const checkOutLabel = new Date(
-                booking.checkOut,
-              ).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  <table className="w-full table-fixed">
+    <thead>
+      <tr className="border-b border-gray-100">
+        <th className="w-2/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
+          Property
+        </th>
+        <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
+          Stay Dates
+        </th>
+        <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
+          Total Paid
+        </th>
+        <th className="w-1/5 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
+          Actions
+        </th>
+      </tr>
+    </thead>
 
-              return (
-                <tr
-                  key={booking.id}
-                  className={`border-b border-gray-100 transition-colors hover:bg-[#FAFAF8] ${i % 2 === 1 ? "bg-gray-50/40" : ""}`}
+    <tbody>
+      {bookings.map((booking, i) => {
+        const property = properties[booking.propertyId];
+
+        // property.images is already cover-first-ordered (see the Property
+        // type) — no separate coverImageUrl/is_cover field exists on it.
+        const image = property?.images?.[0] ?? booking.propertyImage ?? null;
+
+        const location = property?.location
+          ? [property.location.city, property.location.country].filter(Boolean).join(", ")
+          : booking.location;
+
+        const title = property?.title ?? booking.title;
+
+        const checkInLabel = new Date(booking.checkIn).toLocaleDateString(
+          "en-US",
+          {
+            month: "short",
+            day: "numeric",
+          }
+        );
+
+        const checkOutLabel = new Date(booking.checkOut).toLocaleDateString(
+          "en-US",
+          {
+            month: "short",
+            day: "numeric",
+          }
+        );
+
+        return (
+          <tr
+            key={booking.id}
+            className={`border-b border-gray-100 transition-colors hover:bg-gray-100 ${
+              i % 2 === 1 ? "bg-gray-50/40" : ""
+            }`}
+          >
+            <td className="w-2/5 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#F7F7F7]">
+                  {image ? (
+                    <img
+                      src={image}
+                      alt={title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[#B8BCC4]">
+                      <ImageIcon className="w-4 h-4" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#1A1A1A]">
+                    {title}
+                  </p>
+
+                  <p className="truncate text-xs text-[#9CA3AF]">
+                    {location || "—"}
+                  </p>
+                </div>
+              </div>
+            </td>
+
+            <td className="w-1/5 px-5 py-4">
+              <span className="text-sm text-[#5E6470]">
+                {checkInLabel} – {checkOutLabel}
+              </span>
+            </td>
+
+            <td className="w-1/5 px-5 py-4">
+              <span className="text-sm font-semibold text-[#1A1A1A]">
+                {booking.currency}{" "}
+                {(booking.totalPrice ?? 0).toLocaleString()}
+              </span>
+            </td>
+
+            <td className="w-1/5 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  href={`${basePath}/booking/review?id=${booking.id}`}
+                  className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors"
                 >
-                  <td className="w-2/5 px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-gray-100">
-                        <img
-                          src={image}
-                          alt={booking.propertyName}
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#1A1A1A]">
-                          {booking.propertyName}
-                        </p>
-                        <p className="truncate text-xs text-[#9CA3AF]">
-                          {location}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="w-1/5 px-5 py-4">
-                    <span className="text-sm text-[#5E6470]">
-                      {checkInLabel} – {checkOutLabel}
-                    </span>
-                  </td>
-                  <td className="w-1/5 px-5 py-4">
-                    <span className="text-sm font-semibold text-[#1A1A1A]">
-                      {booking.currency} {(booking.totalPrice ?? 0).toLocaleString()}
-                    </span>
-                  </td>
-                  <td className="w-2/5 px-5 py-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Link
-                        href={`${basePath}/booking/review?id=${booking.id}`}
-                        className="whitespace-nowrap text-xs font-semibold text-[#C5A572] hover:underline transition-colors"
-                      >
-                        {reviews[booking.id] ? "Edit Review" : "Write a Review"}
-                      </Link>
-                      <button
-                        onClick={() => handleViewReceipt(booking.id)}
-                        disabled={loadingReceiptId === booking.id}
-                        className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline cursor-pointer"
-                      >
-                        {loadingReceiptId === booking.id
-                          ? "Loading..."
-                          : "View Receipt"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                  {reviews[booking.id]
+                    ? "Edit Review"
+                    : "Write a Review"}
+                </Link>
 
+                <button
+                  onClick={() => handleViewReceipt(booking.id)}
+                  disabled={loadingReceiptId === booking.id}
+                  className="whitespace-nowrap text-xs font-semibold text-[#1A1A1A] hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {loadingReceiptId === booking.id
+                    ? "Loading..."
+                    : "View Receipt"}
+                </button>
+              </div>
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</div>
       {/* Receipt Modal */}
       {selectedReceipt && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -602,6 +816,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
               <h3 className="text-lg font-bold text-[#1B2A41]">
                 Booking Receipt
               </h3>
+
               <button
                 onClick={() => setSelectedReceipt(null)}
                 className="text-gray-400 hover:text-gray-600"
@@ -609,6 +824,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
             <div className="space-y-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Property</span>
@@ -616,37 +832,44 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                   {selectedReceipt.property_name}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Guest</span>
                 <span className="font-semibold">
                   {selectedReceipt.guest_name}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Reference</span>
                 <span className="font-semibold">
                   {selectedReceipt.booking_ref}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Check-In</span>
                 <span className="font-semibold">
                   {new Date(selectedReceipt.check_in).toLocaleDateString()}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Check-Out</span>
                 <span className="font-semibold">
                   {new Date(selectedReceipt.check_out).toLocaleDateString()}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Method</span>
                 <span className="font-semibold capitalize">
                   {selectedReceipt.payment_method}
                 </span>
               </div>
-              <div className="border-t pt-2 my-2"></div>
+
+              <div className="border-t pt-2 my-2" />
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Subtotal</span>
                 <span>
@@ -654,6 +877,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                   {(selectedReceipt.subtotal ?? 0).toLocaleString()}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Service Fee</span>
                 <span>
@@ -661,6 +885,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                   {(selectedReceipt.service_fee ?? 0).toLocaleString()}
                 </span>
               </div>
+
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">VAT (14%)</span>
                 <span>
@@ -668,6 +893,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
                   {(selectedReceipt.vat ?? 0).toLocaleString()}
                 </span>
               </div>
+
               <div className="border-t pt-2 flex justify-between font-bold text-[#1B2A41]">
                 <span>Total Paid</span>
                 <span>
@@ -685,6 +911,7 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
 
 interface StayInfoPanelProps {
   booking: BookingItemResponse;
+  property: Property | null;
   detail: ActiveBookingDetail | null;
   detailLoading: boolean;
   onClose: () => void;
@@ -692,94 +919,100 @@ interface StayInfoPanelProps {
 
 function StayInfoPanel({
   booking,
+  property,
   detail,
   detailLoading,
   onClose,
 }: StayInfoPanelProps) {
-  const checkInDate = new Date(booking.checkIn);
-  const checkOutDate = new Date(booking.checkOut);
-  const checkInLabel = checkInDate.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  const checkOutLabel = checkOutDate.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-
-  const checkInTime = detailLoading
-    ? "Loading..."
-    : detail?.checkInTime || "—";
-  const checkOutTime = detailLoading
-    ? "Loading..."
-    : detail?.checkOutTime || "—";
   const wifiCode = detailLoading
     ? "Loading..."
     : detail?.wifiCode || "Not available";
 
+  // Real property check-in/out times ("HH:MM:SS") via the shared formatter —
+  // never a hardcoded time. property is the same heroProperty already fetched
+  // for the Hero card, reused here instead of a second fetch.
+  const checkInFormatted = booking.checkIn ? formatDate(new Date(booking.checkIn)) : "—";
+  const checkOutFormatted = booking.checkOut ? formatDate(new Date(booking.checkOut)) : "—";
+  const checkInTime = formatPropertyTime(property?.checkInTime);
+  const checkOutTime = formatPropertyTime(property?.checkOutTime);
   return (
-    <div className="bg-[#1B2A41] rounded-2xl p-5">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-[#C9A04A] font-bold text-xl tracking-wide">
-          Stay Information
-        </h2>
-        <button
-          onClick={onClose}
-          className="text-white/40 hover:text-white/70 transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+  <div className="bg-[#1B2A41] rounded-2xl p-5">
+  {/* Header */}
+  <div className="flex items-center justify-between mb-5">
+    <h2 className="text-[#C5A572] font-bold text-xl">
+      Stay Information
+    </h2>
 
-      {/* Check-in / Check-out */}
-      <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
-        <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Check In
-          </p>
-          <p className="text-white font-semibold text-lg leading-none">
-            {checkInTime}
-          </p>
-        </div>
-        <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Check-Out
-          </p>
-          <p className="text-white font-semibold text-lg leading-none">
-            {checkOutTime}
-          </p>
-        </div>
-      </div>
+    <button
+      onClick={onClose}
+      className="text-white/50 hover:text-white transition-colors"
+    >
+      <X className="w-4 h-4" />
+    </button>
+  </div>
 
-      {/* Guests + Wifi */}
-      <div className="grid grid-cols-2 gap-4 mb-4 pb-4 border-b border-white/10">
-        <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Guests
-          </p>
-          <p className="text-white font-semibold text-md leading-none">
-            {booking.numberOfGuests} Guests
-          </p>
-        </div>
-        <div>
-          <p className="text-white/50 text-[10px] uppercase tracking-widest mb-1">
-            Wifi Code
-          </p>
-          <p className="text-[#C5A572] font-bold text-sm tracking-wider">
-            {wifiCode}
-          </p>
-        </div>
-      </div>
+  {/* Check-in / Check-out */}
+  <div className="grid grid-cols-2 gap-6 pb-5 mb-5 border-b border-white/10">
+    <div className="flex flex-col gap-1">
+      <span className="text-xs uppercase tracking-wide text-white/50">
+        Check-in
+      </span>
 
-      {/* Early checkout */}
-      <div className="flex items-center justify-between">
-        <span className="text-white/60 text-xs">Need an early checkout?</span>
-        <button className="text-[#C5A572] text-xs font-semibold underline transition-colors cursor-pointer">
-          Request
-        </button>
-      </div>
+      <span className="text-sm font-semibold text-white">
+        {checkInFormatted} - {checkInTime}
+
+      </span>
+
     </div>
+
+    <div className="flex flex-col gap-1">
+      <span className="text-xs uppercase tracking-wide text-white/50">
+        Check-out
+      </span>
+
+      <span className="text-sm font-semibold text-white">
+        {checkOutFormatted} - {checkOutTime}
+
+      </span>
+
+    
+    </div>
+  </div>
+
+  {/* Guests + Wifi */}
+  <div className="grid grid-cols-2 gap-6 pb-5 mb-5 border-b border-white/10">
+    <div>
+      <p className="text-xs uppercase tracking-wide text-white/50 mb-1">
+        Guests
+      </p>
+
+      <p className="text-white font-semibold">
+        {booking.numberOfGuests} Guest
+      </p>
+    </div>
+
+    <div>
+      <p className="text-xs uppercase tracking-wide text-white/50 mb-1">
+        Wi-Fi Code
+      </p>
+
+      <p className="text-[#C5A572] font-bold tracking-wide">
+        {wifiCode}
+      </p>
+    </div>
+  </div>
+
+  {/* Early checkout */}
+  <div className="flex items-center justify-between">
+    <span className="text-sm text-white/60">
+      Need an early checkout?
+    </span>
+
+    <button className="text-[#C5A572] text-sm font-semibold hover:underline transition-colors">
+      Request
+    </button>
+  </div>
+</div>
   );
 }
 
@@ -797,25 +1030,7 @@ function EmptyState() {
   );
 }
 
-interface BookingsPageContentProps {
-  // Lets a role-specific wrapper (e.g. the broker "All Bookings" page) pick a
-  // different hero-selection strategy, reusing the exact same `classified`
-  // data this page already fetches — no extra request. A plain string, not a
-  // function: `page.tsx`'s Server Component wrappers (broker/owner) can't
-  // pass a function prop across the server/client boundary to this Client
-  // Component ("Functions cannot be passed directly to Client Components").
-  // The selection logic itself (selectBrokerHeroBooking) lives entirely in
-  // client-side booking code (classifyBookings.ts) and is looked up here from
-  // this serializable mode value. Defaults to the renter behavior: strictly
-  // the active (checked-in) booking, hero hidden otherwise. "owner" shares
-  // broker's priority (active -> most-recent-past -> soonest-upcoming) since
-  // the owner's own "My Bookings as a guest" hero has the identical
-  // requirement: show it for any Upcoming, Active, or Past booking, not just
-  // a currently-active one.
-  heroMode?: "renter" | "broker" | "owner";
-}
-
-function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) {
+function BookingsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { basePath } = useRoleBasePath();
@@ -880,45 +1095,35 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
 
   useEffect(() => {
     fetchBookings();
-    // Owner approve/reject actions dispatch this so an already-mounted
-    // booking view picks up the change without a manual refresh.
+    // Per the backend contract, booking state only ever changes as the
+    // result of a user action (payment, check-in/unlock, cancellation,
+    // owner approval/rejection) — each already calls notifyBookingsChanged()
+    // itself, so this is the only refresh trigger besides the initial fetch.
+    // No polling, no refetch-on-focus: the frontend never re-derives state
+    // on a timer, it only reacts to a signal that something real happened.
     return onBookingsChanged(fetchBookings);
   }, []);
 
-  // Single source of truth for every category on this page (and the
-  // Upcoming/Active/Past tab pages, which read the exact same function) —
-  // status/paymentStatus only, see classifyBookings.ts. A booking only
-  // reaches "upcoming" once it's CONFIRMED and PAID; approval alone
-  // (awaitingPayment) never moves it there.
   const classified = classifyBookings(bookings);
   const {
     pending: pendingBookings,
     awaitingPayment: awaitingPaymentBookings,
     upcoming: upcomingBookings,
-    active: activeBooking,
     past: pastBookings,
   } = classified;
 
-  // Stay Information and Arrival Checklist below fall back to the next most
-  // relevant booking via selectPrimaryBooking so those panels aren't empty
-  // just because nothing is checked in right now. The hero card is separate:
-  // renter mode is strictly `activeBooking` (checked-in only, hidden
-  // otherwise); broker and owner modes use selectBrokerHeroBooking's active ->
-  // most-recent-completed -> nearest-upcoming priority — both read this same
-  // already-fetched `classified` data, no extra request either way.
+  // Single source of truth for "the current booking" everywhere on this page —
+  // Header, Hero, Stay Information, and Booking Details all key off this same
+  // value so they can never disagree about which booking is being shown.
   const heroBooking = selectPrimaryBooking(classified);
-  const heroCardBooking =
-    heroMode === "broker" || heroMode === "owner"
-      ? selectBrokerHeroBooking(classified)
-      : activeBooking;
 
   useEffect(() => {
-    if (!heroCardBooking?.propertyId) {
+    if (!heroBooking?.propertyId) {
       setHeroProperty(null);
       return;
     }
     let cancelled = false;
-    getPropertyById(heroCardBooking.propertyId)
+    getPropertyById(heroBooking.propertyId)
       .then((res) => {
         if (!cancelled) setHeroProperty(res.data ?? null);
       })
@@ -928,7 +1133,7 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
     return () => {
       cancelled = true;
     };
-  }, [heroCardBooking?.propertyId]);
+  }, [heroBooking?.propertyId]);
 
   // Stay Information panel needs fields (wifiCode/checkInTime/checkOutTime) that
   // only the single-booking detail endpoint returns, not the /bookings/my list.
@@ -954,7 +1159,7 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
     };
   }, [heroBooking?.id]);
 
-  const showActive = !!heroCardBooking;
+  const showActive = !!heroBooking;
   const showUpcoming = upcomingBookings.length > 0;
   const showPast = pastBookings.length > 0;
   const showPending = pendingBookings.length > 0;
@@ -1003,37 +1208,35 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
           ) : (
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-6 w-full">
-                {/* Hero: `heroCardBooking` — the active stay by default, or
-                    whatever a `heroSelector` prop resolves to (e.g. the
-                    broker page's active -> most-recent-past -> soonest-
-                    upcoming priority). Hidden entirely when there's nothing
-                    to show. */}
-                {showActive && heroCardBooking && (
+                {/* Hero: `heroBooking` (selectPrimaryBooking) — the same
+                    booking driving the Stay Information panel and Booking
+                    Details below, for every role. Hidden entirely when
+                    there's nothing to show. */}
+                {showActive && heroBooking && (
                   <ActiveBookingCard
-                    booking={heroCardBooking}
+                    booking={heroBooking}
                     property={heroProperty}
                     onPaid={fetchBookings}
                   />
                 )}
 
                 {/* Pending Requests — awaiting the owner's decision */}
-                {/* {showPending && (
+                 {showPending && (
                   <section>
                     <h2 className="text-[#1A1A1A] font-bold text-[15px] mb-3">
                       Pending Requests
                     </h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {pendingBookings.map((b) => (
-                        <RequestBookingCard
-                          key={b.id}
-                          booking={b}
-                          onPaid={fetchBookings}
-                          highlighted={b.id === highlightBookingId}
-                        />
+                       <RequestBookingCard
+  booking={b}
+  highlighted={b.id === highlightBookingId}
+  showPayButton={false}
+/>
                       ))}
                     </div>
                   </section>
-                )} */}
+                )}
 
                 {/* Awaiting Payment — owner approved, payment not yet completed */}
                 {showAwaitingPayment && (
@@ -1044,11 +1247,11 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {awaitingPaymentBookings.map((b) => (
                         <RequestBookingCard
-                          key={b.id}
-                          booking={b}
-                          onPaid={fetchBookings}
-                          highlighted={b.id === highlightBookingId}
-                        />
+  booking={b}
+  onPaid={fetchBookings}
+  highlighted={b.id === highlightBookingId}
+  showPayButton={true}
+/>
                       ))}
                     </div>
                   </section>
@@ -1090,6 +1293,7 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
                 {showStayInfo && heroBooking && (
                   <StayInfoPanel
                     booking={heroBooking}
+                    property={heroProperty}
                     detail={activeBookingDetail}
                     detailLoading={activeDetailLoading}
                     onClose={() => setShowStayInfo(false)}
@@ -1110,10 +1314,10 @@ function BookingsPageContent({ heroMode = "renter" }: BookingsPageContentProps) 
   );
 }
 
-export default function BookingsPage({ heroMode }: BookingsPageContentProps) {
+export default function BookingsPage() {
   return (
     <Suspense fallback={null}>
-      <BookingsPageContent heroMode={heroMode} />
+      <BookingsPageContent />
     </Suspense>
   );
 }

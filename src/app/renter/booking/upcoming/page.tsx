@@ -30,11 +30,12 @@ import type { Property } from "@/src/types/property";
 import {
   classifyBookings,
   CONFIRMED_BOOKING_STATUS,
-  resolveBookingStatusBadge,
+  resolveBookingBadge,
   BOOKING_STATUS_BADGE_STYLES,
 } from "@/src/features/bookings/classifyBookings";
 import { onBookingsChanged } from "@/src/lib/bookingsSync";
 import { ApiError } from "@/src/lib/api/client";
+import { formatPropertyTime } from "@/src/lib/utils";
 import { Award, Sparkles, CheckCircle2 } from "lucide-react";
 
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
@@ -62,7 +63,9 @@ interface BookingDetailCardProps {
   onActionComplete: () => void;
 }
 
+
 function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps) {
+  const { basePath } = useRoleBasePath();
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [reason, setReason] = useState("");
@@ -122,13 +125,9 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
   const pricePerNight = property?.pricePerNight || Math.round(booking.totalPrice / nights);
   const subtotal = pricePerNight * nights;
   const cleaningPlusVat = booking.totalPrice - subtotal;
-  
-  const image = booking.propertyImage || property?.images?.[0] || "https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1200&q=80";
-  const extraImages = property?.images || [
-    "https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=600&q=80",
-    "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600&q=80"
-  ];
+    const title = property?.title || booking.title;
 
+  const image = booking.propertyImage || property?.images?.[0];
   const handleCancelSubmit = async () => {
     if (!reason.trim()) {
       setActionError("Please provide a reason for cancellation.");
@@ -175,14 +174,12 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
     }
   };
 
-   const statusBadge = resolveBookingStatusBadge(booking.status, booking.paymentStatus);
+   const statusBadge = resolveBookingBadge(booking);
   const statusBadgeStyle = BOOKING_STATUS_BADGE_STYLES[statusBadge] ?? "bg-gray-100 text-[#5E6470]";
  const location = property?.location
     ? `${property.location.city}, ${property.location.country}`
-    : booking.location || "North Coast, Egypt";
-  // Real coordinates only — getPropertyById() (propertyService.ts) already
-  // normalizes the backend's flat latitude/longitude fields into
-  // property.location.{lat,lng}; nothing here invents a fallback position.
+    : booking.location ;
+
   const mapCoords =
     property?.location && Number.isFinite(property.location.lat) && Number.isFinite(property.location.lng)
       ? { lat: property.location.lat, lng: property.location.lng }
@@ -194,27 +191,30 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
       {/* Image gallery */}
       <div className="grid grid-cols-2 gap-1" style={{ height: 260 }}>
         <div className="col-span-1 row-span-2 relative overflow-hidden" style={{ height: 260 }}>
-          <img src={image} alt={booking.propertyName} className="w-full h-full object-cover" />
+          <img src={image} alt={booking.title} className="w-full h-full object-cover" />
           <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-[#1B2A41] text-[10px] font-bold px-3 py-1.5 rounded-full shadow-sm">
             Ref: {booking.bookingRef}
           </span>
         </div>
         <div className="overflow-hidden" style={{ height: 129 }}>
-          <img src={extraImages[0] || image} alt="" className="w-full h-full object-cover" />
+          <img src={ image} alt="" className="w-full h-full object-cover" />
         </div>
         <div className="overflow-hidden" style={{ height: 129 }}>
-          <img src={extraImages[1] || image} alt="" className="w-full h-full object-cover" />
+          <img src={ image} alt="" className="w-full h-full object-cover" />
         </div>
       </div>
 
       <div className="p-5 flex flex-col gap-5">
         {/* Title & Location */}
         <div>
-          <h2 className="font-bold text-xl text-[#1A1A1A] mb-1">{booking.propertyName}</h2>
-          <p className="text-[#5E6470] text-sm flex items-center gap-1">
-            <MapPin className="w-4 h-4 shrink-0 text-[#C5A572]" />
-            {booking.location || property?.location?.address || "North Coast, Egypt"}
-          </p>
+          <h2 className="font-bold text-xl text-[#1A1A1A] mb-1">{title}</h2>
+        
+         {location && (
+        <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+          <MapPin className="w-3 h-3 shrink-0" />
+          {location}
+        </p>
+      )}
         </div>
 
         <div className="border-t border-[#EDEBE6]" />
@@ -227,11 +227,11 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <BedDouble className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{property?.bedrooms || 3} Beds</span>
+              <span>{property?.bedrooms} Beds</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Bath className="w-3.5 h-3.5 text-[#9CA3AF]" />
-              <span>{property?.bathrooms || 2} Baths</span>
+              <span>{property?.bathrooms} Baths</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#5E6470] border border-gray-300 shadow-sm rounded-full px-3 py-1.5">
               <Users className="w-3.5 h-3.5 text-[#9CA3AF]" />
@@ -281,13 +281,13 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-[#5E6470]">Check-in</span>
               <span className="text-sm font-semibold text-[#1A1A1A]">
-                {checkInFormatted} - 3:00 PM
+                {checkInFormatted} - {formatPropertyTime(property?.checkInTime)}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-[#5E6470]">Check-out</span>
               <span className="text-sm font-semibold text-[#1A1A1A]">
-                {checkOutFormatted} - 11:00 AM
+                {checkOutFormatted} - {formatPropertyTime(property?.checkOutTime)}
               </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
@@ -421,6 +421,18 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
             <div className="border-t border-[#EDEBE6]" />
           </>
         )}
+
+        {/* Check-in / Smart Lock — the Smart Lock screen itself is safe to
+            open any time (it only ever reveals a PIN once the backend's
+            window+distance checks pass), so this link isn't gated on
+            status the way Cancel below is. */}
+        <Link
+          href={`${basePath}/booking/codeLocked?bookingId=${booking.id}`}
+          className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-[#1B2A41] text-[#1B2A41] text-sm font-semibold bg-white cursor-pointer hover:bg-[#F5F0E8] transition-colors"
+        >
+          <MdLockOutline className="w-4 h-4" />
+          Check In / Unlock Door
+        </Link>
 
         {/* Action Row */}
         {booking.status === CONFIRMED_BOOKING_STATUS && (
@@ -572,8 +584,9 @@ export default function UpcomingBookingsPage() {
 
   useEffect(() => {
     fetchBookings();
-    // Owner approve/reject actions dispatch this so an already-mounted
-    // booking view picks up the change without a manual refresh.
+    // A successful check-in/unlock, payment, cancellation, etc. dispatches
+    // this. No polling — the backend is the only thing that ever moves a
+    // booking out of Upcoming, this just reacts once it already has.
     return onBookingsChanged(fetchBookings);
   }, []);
 

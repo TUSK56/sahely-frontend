@@ -190,6 +190,22 @@ export function formatShortDate(date: Date): string {
   }).format(date);
 }
 
+// Single shared formatter for a property's real checkInTime/checkOutTime
+// ("HH:MM:SS", 24h) — every booking screen that displays a check-in/out time
+// must go through this instead of formatting its own or hardcoding one.
+export function formatPropertyTime(time?: string): string {
+  if (!time) return "—";
+  const [hoursStr, minutesStr] = time.split(":");
+  const hours = Number(hoursStr);
+  const minutes = Number(minutesStr);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return "—";
+  return new Date(0, 0, 0, hours, minutes).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 // `date.toISOString().split("T")[0]` converts through UTC first, which shifts
 // a local-midnight `Date` (as produced by every calendar picker in this app)
 // onto the previous calendar day for any positive-UTC-offset timezone (e.g.

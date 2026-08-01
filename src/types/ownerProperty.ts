@@ -52,6 +52,11 @@ export interface OwnerProperty {
   // API returns `{ id, url, is_cover, sort_order }[]`; never assume a raw
   // array is already this shape.
   images?: string[];
+  // Real property policy times, "HH:MM:SS" (24h) — same field the renter-facing
+  // Property type carries (confirmed live). Required to build a genuine
+  // check-in/check-out DateTime; booking.checkIn/checkOut alone are date-only.
+  checkInTime?: string;
+  checkOutTime?: string;
 }
 
 export interface GetMyPropertiesResponse {

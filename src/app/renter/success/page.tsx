@@ -8,12 +8,9 @@ import Navbar from "@/src/components/shared/Navbar";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { formatCurrency, formatShortDate } from "@/src/lib/utils";
+import { formatCurrency, formatShortDate, formatPropertyTime } from "@/src/lib/utils";
 import { useMawsemToken } from "@/src/app/renter/booking/bookingService";
 import { ApiError } from "@/src/lib/api/client";
-
-const CHECK_IN_TIME = "3:00 PM";
-const CHECK_OUT_TIME = "11:00 AM";
 
 function formatDateWithTime(isoString: string, time: string): string {
   if (!isoString) return "—";
@@ -129,8 +126,8 @@ function SuccessPageContent() {
       : "—";
 
   const rows = [
-    { label: "Check-In", value: formatDateWithTime(checkInStr, CHECK_IN_TIME) },
-    { label: "Check-out", value: formatDateWithTime(checkOutStr, CHECK_OUT_TIME) },
+    { label: "Check-In", value: formatDateWithTime(checkInStr, formatPropertyTime(property?.checkInTime)) },
+    { label: "Check-out", value: formatDateWithTime(checkOutStr, formatPropertyTime(property?.checkOutTime)) },
     { label: "Guests", value: guestsLabel || "1 adult" },
     { label: "Unit · Floor", value: unitFloor },
     { label: "Booking ref", value: bookingRef },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { getBrokerCommissions, getBrokerEarningWindows, getBrokerPerks, getBrokerProfile, getBrokerProperties, getBrokerTier, type BrokerCommission, type BrokerPerk, type BrokerProfile, type BrokerProperty, type BrokerTier, updateBrokerProfile } from "@/src/lib/api/broker";
+import { getBrokerCommissions, getBrokerDashboard, getBrokerEarningWindows, getBrokerPerks, getBrokerProfile, getBrokerProperties, getBrokerTier, type BrokerCommission, type BrokerDashboard, type BrokerPerk, type BrokerProfile, type BrokerProperty, type BrokerTier, updateBrokerProfile } from "@/src/lib/api/broker";
 
 function useResource<T>(load: () => Promise<T>) {
   const [value, setValue] = useState<T | null>(null); const [isLoading, setIsLoading] = useState(true); const [error, setError] = useState<string | null>(null); const [version, setVersion] = useState(0);
@@ -12,5 +12,6 @@ export const useBrokerProfile = () => { const resource = useResource<BrokerProfi
 export const useBrokerProperties = () => { const resource = useResource<BrokerProperty[]>(getBrokerProperties); return { ...resource, properties: resource.value ?? [] }; };
 export const useBrokerCommissions = () => { const resource = useResource<BrokerCommission[]>(getBrokerCommissions); return { ...resource, commissions: resource.value ?? [] }; };
 export const useBrokerTier = () => { const resource = useResource<BrokerTier>(getBrokerTier); return { ...resource, tier: resource.value }; };
+export const useBrokerDashboard = () => { const resource = useResource<BrokerDashboard>(getBrokerDashboard); return { ...resource, dashboard: resource.value }; };
 export const useBrokerPerks = () => { const resource = useResource<BrokerPerk[]>(getBrokerPerks); return { ...resource, perks: resource.value ?? [] }; };
 export const useBrokerEarningWindows = () => useResource<unknown>(getBrokerEarningWindows);

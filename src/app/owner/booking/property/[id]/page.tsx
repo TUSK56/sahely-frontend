@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
-import { getUpcomingRenterBookingDetail } from "@/src/services/ownerRentersService";
+import { getUpcomingOwnerBookingDetail } from "@/src/services/ownerBookingsService";
 import type { UpcomingRenterBookingDetail } from "@/src/types/ownerRenters";
 import { BookingDetailGallery } from "../components/BookingDetailGallery";
 import { BookingDetailHeader } from "../components/BookingDetailHeader";
@@ -22,7 +22,7 @@ export default function BookingDetailPage() {
     setIsLoading(true);
     setError(null);
 
-    getUpcomingRenterBookingDetail(id)
+    getUpcomingOwnerBookingDetail(id)
       .then((data) => {
         if (!cancelled) setBooking(data);
       })

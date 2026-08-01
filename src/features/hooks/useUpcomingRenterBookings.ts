@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getUpcomingRenterCards } from "@/src/services/ownerRentersService";
+import { getUpcomingOwnerBookingCards } from "@/src/services/ownerBookingsService";
 import type { UpcomingRenterCard } from "@/src/types/ownerRenters";
 
 export function useUpcomingRenterBookings() {
@@ -11,7 +11,7 @@ export function useUpcomingRenterBookings() {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await getUpcomingRenterCards();
+      const data = await getUpcomingOwnerBookingCards();
       setBookings(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load upcoming renters");
