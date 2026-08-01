@@ -56,11 +56,23 @@ export interface BookingItemResponse {
   id: string;
   bookingRef: string;
   propertyId: string;
-  propertyName: string;
+  // Mirrors the backend's own field name — the API returns this as `title`,
+  // not `propertyName`, so the frontend model doesn't invent an alias for it.
+  title: string;
   propertyImage?: string;
   location?: string;
   checkIn: string;
   checkOut: string;
+  // Full check-in/check-out datetime, distinct from the date-only checkIn/
+  // checkOut above — confirmed live on the sibling /properties/mine/renters
+  // endpoint's RenterBooking type (checkInAt/checkOutAt alongside checkIn/
+  // checkOut), not independently confirmed on this endpoint. Optional: falls
+  // back to checkIn/checkOut themselves (already treated as full timestamps
+  // elsewhere in this app) wherever CheckInDateTime/CheckOutDateTime is
+  // computed, instead of assuming a property-level check-in-time field that
+  // doesn't exist anywhere in this codebase's Property type.
+  checkInAt?: string;
+  checkOutAt?: string;
   numberOfGuests: number;
   totalPrice: number;
   currency: string;
@@ -178,11 +190,17 @@ function normalizeBookingItem(raw: unknown): BookingItemResponse {
     id: String(r.id ?? ""),
     bookingRef: String(r.bookingRef ?? r.booking_ref ?? ""),
     propertyId: String(r.propertyId ?? r.property_id ?? ""),
-    propertyName: String(r.propertyName ?? r.property_name ?? ""),
+    // Confirmed live: this endpoint's embedded property info comes back as
+    // `title` — read as the backend names it, not renamed to `propertyName`.
+    // `property_name`/`propertyName` kept only as defensive fallbacks in
+    // case another booking endpoint ever uses a different name.
+    title: String(r.title ?? r.propertyName ?? r.property_name ?? ""),
     propertyImage: (r.propertyImage ?? r.property_image) as string | undefined,
     location: r.location as string | undefined,
     checkIn: String(r.checkIn ?? r.check_in ?? ""),
     checkOut: String(r.checkOut ?? r.check_out ?? ""),
+    checkInAt: (r.checkInAt ?? r.check_in_at) as string | undefined,
+    checkOutAt: (r.checkOutAt ?? r.check_out_at) as string | undefined,
     numberOfGuests: Number(r.numberOfGuests ?? r.number_of_guests ?? 0),
     totalPrice: Number.isFinite(totalPrice) ? totalPrice : 0,
     currency: String(r.currency ?? "EGP"),
@@ -226,15 +244,26 @@ export interface ReceiptResponse {
   };
 }
 
+// NOT confirmed live (unlike this file's other endpoints) — the field names
+// below match what useDoorAccess.ts actually reads off the response
+// (`data.pin`, `data.valid_from`/`valid_until`, `data.distance_meters`,
+// `data.booking_id`, `data.instructions`), not what this interface used to
+// declare (`code`, `check_in_at`/`check_out_at`, `distance_km`, no
+// `booking_id`/`instructions`) — that mismatch was silently bridged by an
+// `as unknown as SmartLockPinResponse` cast in the hook, so the compiler
+// never caught it. If GET /bookings/:id/lock/pin's real shape turns out to
+// still be the old field names, the PIN reveal in useDoorAccess is broken
+// (`typeof data.pin !== "string"` would always throw) — verify against a
+// live call before trusting either shape.
 export interface SmartLockPinResponse {
   status: string;
   data: {
-    property_id: string;
-    code: string;
-    unlock_radius_km: number;
-    check_in_at: string;
-    check_out_at: string;
-    distance_km?: number;
+    booking_id?: string;
+    pin: string;
+    valid_from?: string;
+    valid_until?: string;
+    distance_meters?: number;
+    instructions?: string;
   };
 }
 

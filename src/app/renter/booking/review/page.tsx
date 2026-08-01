@@ -9,14 +9,19 @@ import {
   getBookingById,
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
+import { getPropertyById } from "@/src/app/renter/propertyService";
+import type { Property } from "@/src/types/property";
 import { getBookingReview, saveBookingReview } from "@/src/lib/api/bookingReviewsStore";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 
+// Shown only while the booking hasn't loaded yet (or failed to load) — never
+// overrides real booking/property data once it's available. No stock-photo
+// URL: a null image renders a placeholder instead of implying a specific
+// property that isn't actually this booking's.
 const FALLBACK_PROPERTY = {
   name: "Your Stay",
   location: "North Coast, Egypt",
-  image:
-    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&q=80",
+  image: null as string | null,
 };
 
 function WriteReviewContent() {
@@ -26,8 +31,11 @@ function WriteReviewContent() {
   const bookingId = searchParams.get("id");
 
   const [booking, setBooking] = useState<BookingItemResponse | null>(null);
+  const [propertyData, setPropertyData] = useState<Property | null>(null);
 
   useEffect(() => {
+    setBooking(null);
+    setPropertyData(null);
     if (!bookingId) return;
     let active = true;
     getBookingById(bookingId)
@@ -42,11 +50,32 @@ function WriteReviewContent() {
     };
   }, [bookingId]);
 
+  useEffect(() => {
+    if (!booking?.propertyId) return;
+    let active = true;
+    getPropertyById(booking.propertyId)
+      .then((res) => {
+        if (active) setPropertyData(res.data ?? null);
+      })
+      .catch(() => {
+        if (active) setPropertyData(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [booking?.propertyId]);
+
+  // Property fetch (cover-first images, structured location) takes priority
+  // over the booking's own flat fields, which take priority over the
+  // loading/error fallback — same precedence used everywhere else in this
+  // feature (ActiveBookingCard, UpcomingBookingCard, Stay Info panel).
   const property = booking
     ? {
-        name: booking.propertyName,
-        location: booking.location || "North Coast, Egypt",
-        image: booking.propertyImage || FALLBACK_PROPERTY.image,
+        name: propertyData?.title || booking.title,
+        location: propertyData?.location
+          ? `${propertyData.location.city}, ${propertyData.location.country}`
+          : booking.location || "North Coast, Egypt",
+        image: propertyData?.images?.[0] || booking.propertyImage || null,
       }
     : FALLBACK_PROPERTY;
 
@@ -93,11 +122,21 @@ function WriteReviewContent() {
 
           {/* Hero image */}
           <div className="relative w-full rounded-2xl overflow-hidden" style={{ height: 190 }}>
-            <img
-              src={property.image}
-              alt={property.name}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            {property.image ? (
+              <img
+                src={property.image}
+                alt={property.name}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                  <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/85 via-[#1B2A41]/10 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 px-5 py-4">
               <h2 className="text-white font-bold text-xl leading-tight drop-shadow">

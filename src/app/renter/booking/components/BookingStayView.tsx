@@ -16,8 +16,13 @@ import { AskAIBox } from "./AskAIBox";
 import { BookingHeaderTabs } from "./BookingHeaderTabs";
 import { useRouter } from "next/navigation";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
-import { CONFIRMED_BOOKING_STATUS, PAID_PAYMENT_STATUS } from "@/src/features/bookings/classifyBookings";
+import { isBookingPayable, getDoorAccessWindow } from "@/src/features/bookings/classifyBookings";
 import { PayNowButton } from "./PayNowButton";
+import {
+  DoorAccessAlertDialog,
+  buildDoorAccessAlertContent,
+  type DoorAccessAlertVariant,
+} from "./DoorAccessAlertDialog";
 export interface StayDetails {
   propertyId: string;
   bookingId?: string;
@@ -26,6 +31,10 @@ export interface StayDetails {
   guestCount: number;
   checkIn?: string;
   checkOut?: string;
+  // Full check-in/check-out datetime, distinct from the date-only checkIn/
+  // checkOut above — needed for Door Access gating (getDoorAccessWindow).
+  checkInAt?: string;
+  checkOutAt?: string;
   status?: string;
   paymentStatus?: string;
 }
@@ -42,6 +51,7 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
 
   const [property, setProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
+  const [doorAlertVariant, setDoorAlertVariant] = useState<DoorAccessAlertVariant | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +106,42 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
       })
     : undefined;
 
+  // Door Access gating only — never a lifecycle decision. The button stays
+  // visible at all times; pressing it before check-in or after check-out
+  // just explains why, without ever reaching the backend. Between the two,
+  // the existing Smart Lock flow (GPS/PIN, entirely backend-driven) runs
+  // exactly as before. Missing checkIn/checkOut (e.g. an older bookmark)
+  // falls back to the prior unconditional behavior rather than blocking on
+  // data this view doesn't have.
+  const handleDoorPasscodePress = () => {
+    if (stay.checkIn && stay.checkOut) {
+      const window = getDoorAccessWindow({
+        checkIn: stay.checkIn,
+        checkOut: stay.checkOut,
+        checkInAt: stay.checkInAt,
+        checkOutAt: stay.checkOutAt,
+      });
+      if (window === "before-checkin") {
+        setDoorAlertVariant("too-early");
+        return;
+      }
+      if (window === "after-checkout") {
+        setDoorAlertVariant("booking-ended");
+        return;
+      }
+    }
+    router.push(`${basePath}/booking/codeLocked?bookingId=${stay.bookingId}`);
+  };
+
+  // Only real check-in/check-out dates are available on this view — omit
+  // the time rows rather than inventing a specific time.
+  const doorAlertContent = doorAlertVariant
+    ? buildDoorAccessAlertContent(doorAlertVariant, {
+        checkInDateLabel: checkInLabel,
+        checkOutDateLabel: checkOutLabel,
+      })
+    : null;
+
   return (
     <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
       <Navbar />
@@ -111,7 +157,7 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
               location={
                 property.location
                   ? `${property.location.city}, ${property.location.country}`
-                  : "North Coast, Egypt"
+                  : " "
               }
               images={property.images}
               checkInLabel={checkInLabel}
@@ -123,7 +169,9 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
             <div className="flex justify-center items-center gap-2">
               <button className="flex  items-center justify-center gap-2 rounded-xl border border-[#E4DCC9]
               bg-[#C5A572] px-6 py-2.5 text-sm font-semibold text-[#1A1A1A]
-               transition-colors hover:bg-[#EDE4D3] cursor-pointer"  onClick={() => router.push(`${basePath}/booking/codeLocked`)}>
+               transition-colors hover:bg-[#EDE4D3] cursor-pointer"
+             onClick={handleDoorPasscodePress}
+>
                 <CiLock className="w-4 h-4" />
                 Door Pascode
               </button>
@@ -139,14 +187,12 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
                 <FiAlertTriangle className="w-4 h-4" />
                 SOS
               </button>
-              {stay.bookingId &&
-                stay.status === CONFIRMED_BOOKING_STATUS &&
-                stay.paymentStatus !== PAID_PAYMENT_STATUS && (
-                  <PayNowButton
-                    bookingId={stay.bookingId}
-                    className="flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#243552] cursor-pointer disabled:opacity-60"
-                  />
-                )}
+              {stay.bookingId && isBookingPayable(stay) && (
+                <PayNowButton
+                  bookingId={stay.bookingId}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#243552] cursor-pointer disabled:opacity-60"
+                />
+              )}
             </div>
 
             <PropertyDetailsGrid
@@ -181,6 +227,18 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
           </div>
         </div>
       </div>
+
+      {doorAlertContent && (
+        <DoorAccessAlertDialog
+          open={!!doorAlertVariant}
+          onClose={() => setDoorAlertVariant(null)}
+          icon={doorAlertContent.icon}
+          title={doorAlertContent.title}
+          description={doorAlertContent.description}
+          info={doorAlertContent.info}
+          actions={[{ label: "Got it", onClick: () => setDoorAlertVariant(null) }]}
+        />
+      )}
     </main>
   );
 }

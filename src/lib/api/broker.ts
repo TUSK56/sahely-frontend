@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { piastresToEgp } from "@/src/lib/utils";
 
 type ApiEnvelope<T> = { data?: T; success?: boolean } | T;
 type RecordValue = Record<string, unknown>;
@@ -16,6 +17,21 @@ function record(value: unknown): RecordValue {
 function numberOf(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+// Single source of truth for a money field that may come back under either
+// name: a "..._piastres" integer sibling (needs conversion) or the plain,
+// already-EGP field. Reading the piastres candidate through numberOf() alone
+// (as this file previously did) silently displayed a value 100x too large
+// whenever the backend only populated the piastres field.
+function moneyOf(piastresValue: unknown, ...egpFallbacks: unknown[]): number {
+  if (piastresValue !== undefined && piastresValue !== null) {
+    return piastresToEgp(numberOf(piastresValue));
+  }
+  for (const fallback of egpFallbacks) {
+    if (fallback !== undefined && fallback !== null) return numberOf(fallback);
+  }
+  return 0;
 }
 
 function textOf(value: unknown, fallback = ""): string {
@@ -72,6 +88,9 @@ export interface BrokerCheckIn {
   image: string;
   guestName: string;
   date: string;
+  // Optional: only set when the raw booking carries a check-out date
+  // alongside check-in — never fabricated when absent.
+  checkOutDate?: string;
   profit: number;
   currency: string;
   status: string;
@@ -127,7 +146,7 @@ export function mapBrokerProperty(value: unknown): BrokerProperty {
     image: textOf(item.image ?? item.image_url ?? item.cover_image ?? property.image ?? property.image_url),
     status: mapStatus(item.status ?? item.listing_status ?? property.status),
     bookings: numberOf(item.bookings ?? item.booking_count ?? item.total_bookings),
-    commission: numberOf(item.commission ?? item.commission_piastres ?? item.total_commission ?? item.earnings),
+    commission: moneyOf(item.commission_piastres, item.commission, item.total_commission, item.earnings),
     currency: textOf(item.currency, "EGP"),
     statusNote: textOf(item.status_note ?? item.statusNote ?? item.reason),
     location: [textOf(property.city ?? item.city), textOf(property.governorate ?? item.governorate)].filter(Boolean).join(", "),
@@ -148,6 +167,7 @@ function mapBrokerCheckIn(value: unknown): BrokerCheckIn {
     image: textOf(item.image ?? item.image_url ?? property.image ?? property.image_url),
     guestName: textOf(item.guest_name ?? item.guestName ?? guest.full_name ?? guest.name),
     date: textOf(item.check_in ?? item.checkIn ?? item.date),
+    checkOutDate: textOf(item.check_out ?? item.checkOut) || undefined,
     profit: numberOf(item.profit ?? item.commission ?? item.amount),
     currency: textOf(item.currency, "EGP"),
     status: textOf(item.status, "Soon"),
@@ -172,7 +192,7 @@ export function mapBrokerCommission(value: unknown): BrokerCommission {
   return {
     id: textOf(item.id ?? item.commission_id),
     propertyName: textOf(item.property_name ?? item.propertyName ?? property.name ?? property.title, "Commission"),
-    amount: numberOf(item.amount ?? item.amount_piastres ?? item.commission ?? item.value),
+    amount: moneyOf(item.amount_piastres, item.amount, item.commission, item.value),
     currency: textOf(item.currency, "EGP"),
     status: typeof item.status === "string" ? item.status : null,
     date: textOf(item.created_at ?? item.createdAt ?? item.date, new Date().toISOString()),

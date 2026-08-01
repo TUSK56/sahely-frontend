@@ -63,4 +63,8 @@ export interface Property {
   serviceFee: number;
   bedrooms?: number;
   bathrooms?: number;
+  // Real property policy times, "HH:MM:SS" (24h) — format for display via
+  // formatPropertyTime() (src/lib/utils.ts), never hardcode a time string.
+  checkInTime?: string;
+  checkOutTime?: string;
 }

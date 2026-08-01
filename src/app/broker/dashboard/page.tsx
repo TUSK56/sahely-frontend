@@ -13,56 +13,35 @@ import {
   ChevronRight,
   Bed,
   Gift,
-  Building2,
   Share2,
   Copy,
-  CheckCircle2,
-  XCircle,
-  BarChart3,
-  TrendingUp,
+
   Heart,
 } from "lucide-react";
-import Link from "next/link";
 
 import { searchProperties } from "@/src/app/renter/propertyService";
 import { mapApiPropertyToWishlistItem } from "@/src/lib/mapApiPropertyToWishlistItem";
 import type { WishlistItem } from "@/src/lib/wishlistStore";
+import { formatShortDate } from "@/src/lib/utils";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
+import { useBrokerDashboard } from "@/src/features/hooks/useBrokerData";
 
-interface UpcomingCheckIn {
-  id: string;
-  propertyName: string;
-  propertyImage: string;
-  guestName: string;
-  dates: string;
-  profit: number;
+// checkOutDate is only present when the backend actually returned one — the
+// range is never fabricated, it just collapses to the single check-in date.
+function formatCheckInDates(checkInStr: string, checkOutStr?: string): string {
+  const start = new Date(checkInStr);
+  if (Number.isNaN(start.getTime())) return checkInStr;
+  const startLabel = formatShortDate(start);
+  if (!checkOutStr) return startLabel;
+  const end = new Date(checkOutStr);
+  if (Number.isNaN(end.getTime())) return startLabel;
+  return `${startLabel} – ${formatShortDate(end)}`;
 }
-
-const upcomingCheckIns: UpcomingCheckIn[] = [
-  {
-    id: "checkin-1",
-    propertyName: "Palm Chalet",
-    propertyImage: "",
-    guestName: "Yousr A.",
-    dates: "Jun 19",
-    profit: 500,
-  },
-  {
-    id: "checkin-2",
-    propertyName: "Dune House",
-    propertyImage: "",
-    guestName: "Sarah M.",
-    dates: "Jun 22",
-    profit: 860,
-  },
-];
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
-  const { formatPrice } = useCurrency();
   const { wishlisted, toggle } = useWishlistToggle(property.id);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
@@ -129,7 +108,7 @@ function PropertyCard({ property }: { property: WishlistItem }) {
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <div>
             <span className="text-[#1A1A1A] font-bold text-sm">
-              {formatPrice(property.price)}
+              EGP {property.price.toLocaleString()}
             </span>
             <span className="text-[#5E6470] text-xs"> / night</span>
           </div>
@@ -159,6 +138,14 @@ export default function BrokerDashboardPage() {
     refetch: refetchMawsemProfile,
   } = useMawsemProfile();
   const { levels: mawsemLevels } = useMawsemLevels();
+
+  const {
+    dashboard: brokerDashboard,
+    isLoading: isCheckInsLoading,
+    error: checkInsError,
+    refetch: refetchCheckIns,
+  } = useBrokerDashboard();
+  const upcomingCheckIns = brokerDashboard?.upcomingCheckIns ?? [];
 
   const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
   const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
@@ -478,9 +465,7 @@ export default function BrokerDashboardPage() {
                 </button>
               </div>
             </div>
-            <div className="w-full lg:flex-1 flex flex-col">
-              {cyanRetreat && <PropertyCard property={cyanRetreat} />}
-            </div>
+       
           </div>
 
           {/* Your Dashboard Section */}
@@ -538,43 +523,81 @@ export default function BrokerDashboardPage() {
             <h2 className="text-[#1A1A1A] font-bold text-lg mb-4">
               Upcoming Check-ins
             </h2>
-            <div className="flex flex-col gap-3">
-              {upcomingCheckIns.map((checkin) => (
-                <div
-                  key={checkin.id}
-                  className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between hover:shadow-md transition-shadow"
-                >
-                  <div className="flex items-center gap-3">
-                    {checkin.propertyImage ? (
-                      <img
-                        src={checkin.propertyImage}
-                        alt={checkin.propertyName}
-                        className="w-11 h-11 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
-                      />
-                    ) : (
-                      <div className="w-11 h-11 rounded-xl bg-[#EAEAEA] border border-gray-100 flex items-center justify-center text-[#B8BCC4] shrink-0">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                          <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
-                          <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
-                          <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
-                        </svg>
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-sm font-semibold text-[#1A1A1A] mb-0.5">
-                        {checkin.propertyName}
-                      </p>
-                      <p className="text-xs text-[#5E6470]">
-                        {checkin.guestName} • {checkin.dates} • <span className="text-[#1B7A43] font-semibold">+{checkin.profit} profit</span>
-                      </p>
+            {isCheckInsLoading ? (
+              <div className="flex flex-col gap-3">
+                {[...Array(2)].map((_, i) => (
+                  <div
+                    key={i}
+                    className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center gap-3 animate-pulse"
+                  >
+                    <div className="w-11 h-11 rounded-xl bg-gray-200 shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 bg-gray-200 rounded w-1/3" />
+                      <div className="h-3 bg-gray-200 rounded w-1/2" />
                     </div>
                   </div>
-                  <button className="bg-[#1B2A41] text-white text-xs font-semibold px-4 py-2 rounded-full hover:bg-[#243652] transition-colors shrink-0">
-                    Soon
-                  </button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : checkInsError ? (
+              <div className="flex flex-col items-center justify-center py-8 gap-2">
+                <p className="text-sm text-red-500">{checkInsError}</p>
+                <button
+                  onClick={refetchCheckIns}
+                  className="text-xs text-[#C5A572] font-semibold hover:underline cursor-pointer"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : upcomingCheckIns.length === 0 ? (
+              <div className="flex items-center justify-center py-8 text-sm text-[#5E6470]">
+                No upcoming check-ins.
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {upcomingCheckIns.map((checkin) => {
+                  const metaParts = [
+                    checkin.guestName,
+                    formatCheckInDates(checkin.date, checkin.checkOutDate),
+                  ].filter(Boolean);
+                  return (
+                    <div
+                      key={checkin.id}
+                      className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between hover:shadow-md transition-shadow"
+                    >
+                      <div className="flex items-center gap-3">
+                        {checkin.image ? (
+                          <img
+                            src={checkin.image}
+                            alt={checkin.propertyName}
+                            className="w-11 h-11 rounded-xl object-cover border border-gray-100 shadow-sm shrink-0"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-xl bg-[#EAEAEA] border border-gray-100 flex items-center justify-center text-[#B8BCC4] shrink-0">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+                            </svg>
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-sm font-semibold text-[#1A1A1A] mb-0.5">
+                            {checkin.propertyName}
+                          </p>
+                          <p className="text-xs text-[#5E6470]">
+                            {metaParts.length > 0 && `${metaParts.join(" • ")} • `}
+                            <span className="text-[#1B7A43] font-semibold">+{checkin.profit} profit</span>
+                          </p>
+                        </div>
+                      </div>
+                      <button className="bg-[#1B2A41] text-white text-xs font-semibold px-4 py-2 rounded-full hover:bg-[#243652] transition-colors shrink-0">
+                        Soon
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Sticky footer refer banner */}

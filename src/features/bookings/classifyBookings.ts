@@ -5,13 +5,14 @@ import type { BookingItemResponse } from "@/src/app/renter/booking/bookingServic
  * categories, reused by the My Bookings hub and its dedicated tab pages so
  * they can't drift out of sync with each other.
  *
- * Status-only, by explicit requirement: nothing here reads check_in,
- * check_out, or today's date. A booking's category is derived exclusively
- * from the backend's own `status` and `paymentStatus` fields — real,
- * confirmed values only (PENDING_OWNER_APPROVAL / CONFIRMED / CHECKED_IN /
- * COMPLETED / CANCELLED, and PENDING / PAID / EXPIRED for payment) — no
- * additional statuses are invented, and no date comparison ever promotes or
- * demotes a booking between categories.
+ * Per the current booking business contract: Pending/Cancelled are still
+ * pure status gates (a booking never gets promoted into the lifecycle by
+ * time alone until it's actually approved+paid, and never appears there once
+ * cancelled) — but Upcoming/Active/Past are now determined by comparing the
+ * current time against the booking's own CheckInDateTime/CheckOutDateTime,
+ * never by `checkedInAt`, `completedAt`, or the `CHECKED_IN`/`COMPLETED`
+ * status strings. Those two fields/status values are informational metadata
+ * only now (e.g. "Checked in today" copy), not classification inputs.
  */
 
 export const PENDING_OWNER_APPROVAL_STATUS = "PENDING_OWNER_APPROVAL";
@@ -40,33 +41,105 @@ export function isPendingBooking(booking: BookingItemResponse): boolean {
 // through yet (paymentStatus not PAID). This is also exactly the "awaiting
 // payment" category: approved, but not yet paid — it deliberately does NOT
 // appear in Upcoming until payment succeeds.
-export function isBookingPayable(booking: BookingItemResponse): boolean {
+// Status/paymentStatus only (no other BookingItemResponse fields), so any
+// narrower view of a booking — e.g. BookingStayView's StayDetails — can call
+// this directly instead of re-deriving the same CONFIRMED-or-APPROVED-and-
+// unpaid check locally and risking it drifting out of sync (it previously
+// checked CONFIRMED only, silently missing APPROVED-but-unpaid bookings).
+export function isBookingPayable(booking: { status?: string; paymentStatus?: string }): boolean {
   return (
     (booking.status === CONFIRMED_BOOKING_STATUS || booking.status === APPROVED_BOOKING_STATUS) &&
     booking.paymentStatus !== PAID_PAYMENT_STATUS
   );
 }
 
-// A CONFIRMED-or-APPROVED *and paid* booking counts as Upcoming — approval
-// alone does not move a booking here, matching the required lifecycle
-// exactly. Mirrors isBookingPayable's own CONFIRMED-or-APPROVED check above:
+// A CONFIRMED-or-APPROVED *and paid* booking counts as Upcoming only until
+// its own CheckInDateTime arrives — approval+payment alone does not keep it
+// here forever (that was the bug: a paid booking whose check-in time has
+// already passed used to stay "Upcoming" indefinitely instead of becoming
+// Active/Past). Mirrors isBookingPayable's own CONFIRMED-or-APPROVED check:
 // approval can leave a booking at either status, and paying it off never
-// promotes `status` to CONFIRMED on its own — checking CONFIRMED only left a
-// paid APPROVED booking with no category at all (not awaitingPayment since
-// it's paid, not upcoming since status isn't literally CONFIRMED).
-export function isUpcomingBooking(booking: BookingItemResponse): boolean {
+// promotes `status` to CONFIRMED on its own.
+export function isUpcomingBooking(booking: BookingItemResponse, now: number = Date.now()): boolean {
+  if (!isApprovedAndPaid(booking)) return false;
+  const checkIn = getCheckInDateTime(booking);
+  if (Number.isNaN(checkIn)) return false;
+  return now < checkIn;
+}
+
+// The minimal shape CheckInDateTime/CheckOutDateTime need — narrower than
+// BookingItemResponse so narrower views of a booking (e.g. BookingStayView's
+// StayDetails) can reuse the same time-window logic without carrying every
+// booking field.
+export interface LifecycleTimes {
+  checkIn: string;
+  checkOut: string;
+  checkInAt?: string;
+  checkOutAt?: string;
+}
+
+// CheckInDateTime/CheckOutDateTime — the only two timestamps the business
+// contract allows lifecycle decisions to use. `checkIn`/`checkOut` are this
+// endpoint's confirmed-live fields (see BookingItemResponse) and take
+// priority; `checkInAt`/`checkOutAt` are an unconfirmed, optional field this
+// codebase speculatively added based on a *different* endpoint's shape and
+// are only a fallback for the rare case checkIn/checkOut are themselves
+// empty. Trusting checkInAt/checkOutAt *over* checkIn/checkOut was the exact
+// bug that let a booking whose real checkOut had already passed keep
+// evaluating as "still upcoming" — an unconfirmed field silently overriding
+// the one this codebase actually verified.
+function getCheckInDateTime(booking: LifecycleTimes): number {
+  return new Date(booking.checkIn || booking.checkInAt || "").getTime();
+}
+
+function getCheckOutDateTime(booking: LifecycleTimes): number {
+  return new Date(booking.checkOut || booking.checkOutAt || "").getTime();
+}
+
+// Door Access gating only — NOT a lifecycle classification. The backend
+// remains the sole authority on GPS validation, PIN generation, and Smart
+// Lock security; this only decides whether it's even worth asking, so the
+// user gets an explanation instead of a silent/confusing backend call.
+// Deliberately status-independent (unlike isActiveBooking): if a booking
+// reached a screen with an Unlock button at all, it's already past the
+// approval/payment gate, so only the time window matters here. Unparseable
+// dates fall through to "active" (never invent a new restriction on bad
+// data — let the existing backend-driven flow run exactly as before).
+export type DoorAccessWindow = "before-checkin" | "active" | "after-checkout";
+
+export function getDoorAccessWindow(booking: LifecycleTimes, now: number = Date.now()): DoorAccessWindow {
+  const checkOut = getCheckOutDateTime(booking);
+  if (!Number.isNaN(checkOut) && now >= checkOut) return "after-checkout";
+  const checkIn = getCheckInDateTime(booking);
+  if (!Number.isNaN(checkIn) && now < checkIn) return "before-checkin";
+  return "active";
+}
+
+// "Confirmed" here means the booking has cleared both gates the contract
+// requires before time can ever move it into Upcoming/Active/Past: owner
+// approval (CONFIRMED or APPROVED) and payment (PAID). A booking stuck
+// pending or awaiting payment never becomes Active/Past just because its
+// original dates have elapsed.
+function isApprovedAndPaid(booking: BookingItemResponse): boolean {
   return (
     (booking.status === CONFIRMED_BOOKING_STATUS || booking.status === APPROVED_BOOKING_STATUS) &&
     booking.paymentStatus === PAID_PAYMENT_STATUS
   );
 }
 
-export function isActiveBooking(booking: BookingItemResponse): boolean {
-  return booking.status === CHECKED_IN_STATUS;
+export function isActiveBooking(booking: BookingItemResponse, now: number = Date.now()): boolean {
+  if (!isApprovedAndPaid(booking)) return false;
+  const checkIn = getCheckInDateTime(booking);
+  const checkOut = getCheckOutDateTime(booking);
+  if (Number.isNaN(checkIn) || Number.isNaN(checkOut)) return false;
+  return checkIn <= now && now < checkOut;
 }
 
-export function isPastBooking(booking: BookingItemResponse): boolean {
-  return booking.status === COMPLETED_STATUS;
+export function isPastBooking(booking: BookingItemResponse, now: number = Date.now()): boolean {
+  if (!isApprovedAndPaid(booking)) return false;
+  const checkOut = getCheckOutDateTime(booking);
+  if (Number.isNaN(checkOut)) return false;
+  return now >= checkOut;
 }
 
 export interface ClassifiedBookings {
@@ -83,13 +156,17 @@ export interface ClassifiedBookings {
 }
 
 export function classifyBookings(bookings: BookingItemResponse[]): ClassifiedBookings {
+  // Wrapped in arrows, not passed bare: Array.prototype.filter/find call
+  // their predicate with (element, index, array) — isUpcomingBooking/
+  // isActiveBooking/isPastBooking's optional second `now` parameter would
+  // otherwise silently receive the array index instead of Date.now().
   return {
-    pending: bookings.filter(isPendingBooking),
-    awaitingPayment: bookings.filter(isBookingPayable),
-    upcoming: bookings.filter(isUpcomingBooking),
-    active: bookings.find(isActiveBooking),
-    past: bookings.filter(isPastBooking),
-    cancelled: bookings.filter(isCancelled),
+    pending: bookings.filter((b) => isPendingBooking(b)),
+    awaitingPayment: bookings.filter((b) => isBookingPayable(b)),
+    upcoming: bookings.filter((b) => isUpcomingBooking(b)),
+    active: bookings.find((b) => isActiveBooking(b)),
+    past: bookings.filter((b) => isPastBooking(b)),
+    cancelled: bookings.filter((b) => isCancelled(b)),
   };
 }
 
@@ -106,6 +183,17 @@ function mostRecentCheckOut(bookings: BookingItemResponse[]): BookingItemRespons
     (latest, b) =>
       !latest || new Date(b.checkOut).getTime() > new Date(latest.checkOut).getTime() ? b : latest,
     undefined
+  );
+}
+
+// Same "most recent checkout first" ordering as mostRecentCheckOut above,
+// exposed as a full sort for any UI that browses every past stay (e.g. the
+// Past tab's carousel) instead of picking just one — so the stay shown by
+// default there is the same one mostRecentCheckOut would pick as the hub's
+// fallback, not whatever order the backend happened to return.
+export function sortPastByMostRecentCheckOut(bookings: BookingItemResponse[]): BookingItemResponse[] {
+  return [...bookings].sort(
+    (a, b) => new Date(b.checkOut).getTime() - new Date(a.checkOut).getTime()
   );
 }
 
@@ -126,27 +214,14 @@ export function selectPrimaryBooking(classified: ClassifiedBookings): BookingIte
   );
 }
 
-// Broker "All Bookings" hero priority — deliberately different order from
-// selectPrimaryBooking above: active (checked-in) first, otherwise the most
-// recently completed stay, otherwise the soonest upcoming one, so the hero
-// is never empty as long as the broker has any booking history at all (past
-// or upcoming), not just an active or upcoming one.
-export function selectBrokerHeroBooking(classified: ClassifiedBookings): BookingItemResponse | undefined {
-  return (
-    classified.active ??
-    mostRecentCheckOut(classified.past) ??
-    earliestCheckIn(classified.upcoming)
-  );
-}
-
-// Shared status → display-label mapping, reused by every booking card/page
-// (My Bookings hub, payment-request page, ...) so the same status always
-// reads as the same label everywhere. "ACTIVE NOW" and "AWAITING PAYMENT"
-// are the only UI-only labels (there is no friendlier real value for either
-// combination); every other label is a direct mapping of a real `status`
-// value — never inferred from dates — so an unrecognized status still shows
-// through rather than being hidden. `paymentStatus` is optional so callers
-// that only have a bare status (no payment info) still get a sensible label.
+// Status-literal badge mapping for contexts that only have a bare status
+// string and never reach the Upcoming/Active/Past lifecycle at all — owner
+// Requests (Pending/Approved/Declined) and wallet transaction records.
+// Booking-lifecycle UI (Hub, Upcoming tab, payment-request page) must use
+// resolveBookingBadge below instead, which is time-aware and can't disagree
+// with classifyBookings()'s own bucketing. `paymentStatus` is optional so
+// callers that only have a bare status (no payment info) still get a
+// sensible label.
 export function resolveBookingStatusBadge(status: string, paymentStatus?: string): string {
   if (status === CHECKED_IN_STATUS) return "ACTIVE NOW";
   // APPROVED and CONFIRMED are the same "owner approved" state (see
@@ -161,6 +236,24 @@ export function resolveBookingStatusBadge(status: string, paymentStatus?: string
   if (status === CANCELLED_STATUS) return "CANCELLED";
   if (status === COMPLETED_STATUS) return "COMPLETED";
   return status;
+}
+
+// Time-aware counterpart to resolveBookingStatusBadge above, for every place
+// that renders a badge on an actual BookingItemResponse (the Hub, the
+// Upcoming tab, the payment-request page) rather than a bare status string.
+// Delegates to the exact same predicates classifyBookings() uses to bucket
+// the booking, instead of re-deriving CHECKED_IN/COMPLETED from raw status
+// independently — the two could otherwise disagree (e.g. a booking whose
+// CheckOutDateTime has passed would bucket as Past here but still show
+// "ACTIVE NOW" if the backend hadn't flipped `status` to COMPLETED yet).
+export function resolveBookingBadge(booking: BookingItemResponse): string {
+  if (isCancelled(booking)) return "CANCELLED";
+  if (isPendingBooking(booking)) return "PENDING";
+  if (isActiveBooking(booking)) return "ACTIVE NOW";
+  if (isBookingPayable(booking)) return "AWAITING PAYMENT";
+  if (isUpcomingBooking(booking)) return "UPCOMING";
+  if (isPastBooking(booking)) return "COMPLETED";
+  return booking.status;
 }
 
 // Reuses colors already established elsewhere in this app's design system
