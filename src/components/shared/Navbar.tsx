@@ -213,6 +213,8 @@ w-5
 </div>
 
 <button
+  onClick={() => router.push(`/${currentRole}/profile`)}
+  aria-label="Settings"
   className="
     w-8 h-8
     flex items-center justify-center

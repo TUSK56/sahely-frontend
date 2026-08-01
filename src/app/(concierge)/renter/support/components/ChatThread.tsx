@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Search } from "lucide-react";
 import MessageBubble, { Message } from "./MessageBubble";
 import QuickReplyChips from "./QuickReplyChips";
 import Loader from "@/src/components/ui/loader";
@@ -41,15 +42,23 @@ export default function ChatThread({
       ref={containerRef}
       className="flex-1 overflow-y-auto px-6 py-6 flex flex-col gap-5 w-full bg-[#F4EBE1]/30 select-text"
     >
-      {messages.map((message) => (
-        <MessageBubble
-          key={message.id}
-          message={message}
-          userAvatar={userAvatar}
-          onCheckDates={onCheckDates}
-          onDetails={onDetails}
-        />
-      ))}
+      {messages.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-[#9AA1AC]">
+          <Search className="w-8 h-8 mb-2 opacity-40 text-[#C5A572]" />
+          <p className="text-sm font-bold text-[#1B2A41]">No messages found</p>
+          <p className="text-xs mt-1">Try searching with a different term.</p>
+        </div>
+      ) : (
+        messages.map((message) => (
+          <MessageBubble
+            key={message.id}
+            message={message}
+            userAvatar={userAvatar}
+            onCheckDates={onCheckDates}
+            onDetails={onDetails}
+          />
+        ))
+      )}
 
       {/* Typing Indicator */}
       {isTyping && (

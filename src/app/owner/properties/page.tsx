@@ -356,9 +356,13 @@ export default function OwnerPropertiesPage() {
 
                 <Link href={`/owner/requests/${pendingRequests[0]!.id}`} className="flex items-center gap-3">
                   <img
-                    src={pendingRequests[0]!.guestAvatar}
+                    src={pendingRequests[0]!.guestAvatar || "/images/profileInfo.jpg"}
                     alt={pendingRequests[0]!.guestName}
                     className="w-12 h-12 rounded-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = "/images/profileInfo.jpg";
+                    }}
                   />
                   <div>
                     <div className="flex items-center gap-1.5">

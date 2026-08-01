@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, MoreVertical, AlertCircle, RefreshCw } from "lucide-react";
+import { Search, MoreVertical, AlertCircle, RefreshCw, X } from "lucide-react";
 import ConciergeSidebar from "./components/ConciergeSidebar";
 import ChatThread from "./components/ChatThread";
 import ChatInput from "./components/ChatInput";
@@ -26,6 +26,9 @@ export default function RenterConciergePage() {
     handleNewInquiry,
     retryInit,
   } = useChatbotConversation("renter");
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [quickReplies, setQuickReplies] = useState<string[]>([
     "Search Almaza Bay",
@@ -52,6 +55,10 @@ export default function RenterConciergePage() {
     router.push(`/renter/property/${propertyId}`);
   };
 
+  const filteredMessages = searchQuery.trim()
+    ? messages.filter((m) => m.text.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : messages;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F4EBE1] premium-dashboard overflow-hidden h-screen">
       <style>{`
@@ -66,8 +73,16 @@ export default function RenterConciergePage() {
         <ConciergeSidebar
           recentInquiries={conversations}
           activeInquiryId={activeConversationId}
-          onInquirySelect={handleSelectInquiry}
-          onNewInquiry={handleNewInquiry}
+          onInquirySelect={(id) => {
+            setIsSearchOpen(false);
+            setSearchQuery("");
+            handleSelectInquiry(id);
+          }}
+          onNewInquiry={() => {
+            setIsSearchOpen(false);
+            setSearchQuery("");
+            handleNewInquiry();
+          }}
           onBookTour={handleBookTour}
           userRole="renter"
         />
@@ -99,7 +114,18 @@ export default function RenterConciergePage() {
 
             {/* Quick Actions (Search, Menu) */}
             <div className="flex items-center gap-1">
-              <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-50 text-[#5E6470] hover:text-[#1B2A41] transition-colors cursor-pointer">
+              <button
+                onClick={() => {
+                  setIsSearchOpen((prev) => !prev);
+                  if (isSearchOpen) setSearchQuery("");
+                }}
+                title="Search messages in conversation"
+                className={`w-9 h-9 flex items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  isSearchOpen
+                    ? "bg-[#C5A572]/20 text-[#C5A572]"
+                    : "hover:bg-gray-50 text-[#5E6470] hover:text-[#1B2A41]"
+                }`}
+              >
                 <Search className="w-4.5 h-4.5" />
               </button>
               <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-50 text-[#5E6470] hover:text-[#1B2A41] transition-colors cursor-pointer">
@@ -107,6 +133,39 @@ export default function RenterConciergePage() {
               </button>
             </div>
           </div>
+
+          {/* In-Conversation Message Search Bar */}
+          {isSearchOpen && (
+            <div className="px-6 py-2.5 bg-[#F9F7F4] border-b border-[#1B2A41]/10 flex items-center gap-3 animate-fadeIn">
+              <Search className="w-4 h-4 text-[#9AA1AC] shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search messages in this conversation..."
+                autoFocus
+                className="flex-1 bg-transparent text-xs text-[#1B2A41] outline-none placeholder-gray-400 font-medium"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="text-xs text-[#9AA1AC] hover:text-[#1B2A41] font-semibold cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setIsSearchOpen(false);
+                  setSearchQuery("");
+                }}
+                className="p-1 hover:bg-gray-200/60 rounded-full text-[#5E6470] hover:text-[#1B2A41] transition-colors cursor-pointer"
+                title="Close search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {/* Loading state banner/spinner */}
           {loading ? (
@@ -136,7 +195,7 @@ export default function RenterConciergePage() {
 
               {/* Chat Messages Log */}
               <ChatThread
-                messages={messages}
+                messages={filteredMessages}
                 userAvatar={profile?.avatarUrl || undefined}
                 isTyping={isTyping}
                 quickReplies={quickReplies}

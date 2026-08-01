@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, History, Bookmark, User, Sparkles, Settings, HelpCircle, MessageSquare } from "lucide-react";
+import { Plus, History, Bookmark, User, Sparkles, Settings, MessageSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export interface InquiryThread {
@@ -140,13 +140,6 @@ export default function ConciergeSidebar({
         >
           <Settings className="w-3.5 h-3.5 text-[#9AA1AC]" />
           Settings
-        </button>
-        <button
-          onClick={() => router.push(`/${userRole}/support/sos`)}
-          className="flex items-center gap-2.5 text-xs text-[#5E6470] hover:text-[#1A1A1A] transition-colors cursor-pointer text-left py-1"
-        >
-          <HelpCircle className="w-3.5 h-3.5 text-[#9AA1AC]" />
-          Support (SOS Line)
         </button>
       </div>
     </div>

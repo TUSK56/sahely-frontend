@@ -560,9 +560,13 @@ export default function OwnerDashboardPage() {
                       className="flex items-center gap-3 min-w-0"
                     >
                       <img
-                        src={req.guestAvatar}
+                        src={req.guestAvatar || "/images/profileInfo.jpg"}
                         alt={req.guestName}
                         className="w-11 h-11 rounded-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = "/images/profileInfo.jpg";
+                        }}
                       />
                       <div>
                         <div className="flex items-center gap-1.5">

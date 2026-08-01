@@ -21,9 +21,13 @@ export function RequesterInfo({
   return (
     <div className="flex items-center gap-3 min-w-0">
       <img
-        src={avatarUrl}
+        src={avatarUrl || "/images/profileInfo.jpg"}
         alt={name}
         className="w-11 h-11 sm:w-13 sm:h-13 rounded-full object-cover shrink-0"
+        onError={(e) => {
+          e.currentTarget.onerror = null;
+          e.currentTarget.src = "/images/profileInfo.jpg";
+        }}
       />
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
