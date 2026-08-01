@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Wallet,
@@ -9,6 +10,7 @@ import {
   Bell,
   Lock,
   Globe,
+  DollarSign,
   LogOut,
   LayoutDashboard,
   Zap,
@@ -20,8 +22,10 @@ import MembershipBanner from "@/src/app/renter/profile/components/MembershipBann
 import SettingsListCard from "@/src/app/renter/profile/components/SettingsListCard";
 import OwnerProfileHeaderCard from "./components/OwnerProfileHeaderCard";
 import HostBioCard from "./components/HostBioCard";
+import CurrencyModal from "./components/Currency";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
+import { useCurrency } from "@/src/features/context/CurrencyContext";
 import { formatCurrency } from "@/src/lib/utils";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
@@ -35,6 +39,8 @@ export default function OwnerProfilePage() {
   const router = useRouter();
   const { profile, isLoading, error, refetch } = useProfile();
   const { summary: walletSummary } = useOwnerWallet();
+  const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
+  const { currency, setCurrency } = useCurrency();
 
   const settingsItems = [
     {
@@ -81,6 +87,12 @@ export default function OwnerProfilePage() {
       label: "Language",
       value: "English",
       onClick: () => router.push("/owner/profile/language"),
+    },
+    {
+      Icon: DollarSign,
+      label: "Currency",
+      value: currency,
+      onClick: () => setIsCurrencyModalOpen(true),
     },
   ];
 
@@ -138,6 +150,13 @@ export default function OwnerProfilePage() {
               />
 
               <SettingsListCard items={settingsItems} />
+
+              <CurrencyModal
+                isOpen={isCurrencyModalOpen}
+                onClose={() => setIsCurrencyModalOpen(false)}
+                selectedCurrency={currency}
+                onApply={(code) => void setCurrency(code)}
+              />
 
              <div className="w-full flex justify-center pt-2">
   <button
