@@ -23,6 +23,7 @@ import {
   cancelBooking,
   disputeBooking,
   useMawsemToken,
+  previewCancellationRefund,
   type BookingItemResponse,
 } from "@/src/app/renter/booking/bookingService";
 import { getPropertyById } from "@/src/app/renter/propertyService";
@@ -116,8 +117,18 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
   }, [booking.propertyId]);
 
   // Standard fields mapped or fell back
-  const checkInDate = new Date(booking.checkIn);
+const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
+
+  // Estimated only — the backend (POST /bookings/:id/cancel) computes and
+  // returns the real refund percentage; there is no preview endpoint, so
+  // this mirrors the same rule set client-side purely to inform the user
+  // before they confirm.
+  const cancellationPreview = previewCancellationRefund(booking, tokenApplied);
+  const bookingPaymentAmount = booking.priceBreakdown
+    ? booking.priceBreakdown.subtotal + (booking.priceBreakdown.total - booking.priceBreakdown.subtotal - booking.priceBreakdown.serviceFee - booking.priceBreakdown.securityDeposit)
+    : booking.totalPrice;
+  const estimatedRefundAmount = Math.round(bookingPaymentAmount * (cancellationPreview.refundPercent / 100));
   const checkInFormatted = checkInDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const checkOutFormatted = checkOutDate.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const nights = Math.max(1, Math.ceil((checkOutDate.getTime() - checkInDate.getTime()) / (1000 * 60 * 60 * 24)));
@@ -474,6 +485,25 @@ function BookingDetailCard({ booking, onActionComplete }: BookingDetailCardProps
                 {actionSuccess}
               </div>
             )}
+           {/* Refund preview — estimated client-side; the backend computes
+                and returns the final, authoritative refund percentage. */}
+            <div className="mb-4 bg-[#FDFBF7] border border-[#EDE8E0] rounded-xl p-4 text-left">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-[#5E6470]">Estimated refund</span>
+                <span className="text-sm font-bold text-[#1B2A41]">
+                  {cancellationPreview.refundPercent}% · {booking.currency} {estimatedRefundAmount.toLocaleString()}
+                </span>
+              </div>
+              {booking.priceBreakdown && booking.priceBreakdown.securityDeposit > 0 && (
+                <p className="text-[11px] text-[#5E6470]">
+                  Your {booking.currency} {booking.priceBreakdown.securityDeposit.toLocaleString()} security deposit is always refunded in full, regardless of this percentage.
+                </p>
+              )}
+              <p className="text-[10px] text-[#9AA1AC] mt-1.5">
+                Estimated — the final amount is confirmed when you submit this cancellation.
+              </p>
+            </div>
+
             <p className="text-xs text-[#5E6470] mb-3">
               Please let us know the reason you need to cancel this booking.
             </p>
