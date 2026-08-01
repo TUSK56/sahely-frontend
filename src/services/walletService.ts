@@ -1,4 +1,5 @@
 import {
+  createTopUp,
   getMyWallet,
   getMyWalletTransactions,
 } from "@/src/lib/api/wallet";
@@ -6,15 +7,12 @@ import { piastresToEgp } from "@/src/lib/utils";
 import type { ApiWalletTransaction } from "@/src/types/walletApi";
 import type {
   AddCreditPayload,
-  AddCreditResult,
   TransactionCategory,
   TransactionType,
   WalletHistoryFilter,
   WalletSummary,
   WalletTransaction,
 } from "@/src/types/wallet";
-
-const MAX_CREDIT_AMOUNT = 100_000;
 
 // TODO(backend): GET /wallets/me does not return `addedThisSeason` or `openViolations`.
 // These two stats have no field in the wallet contract yet, so they stay as the
@@ -92,41 +90,21 @@ export async function getWalletTransactionHistory(
   return filter === "all" ? all : all.filter((t) => t.category === filter);
 }
 
-// TODO(backend): no POST endpoint for adding wallet credit exists in the given contract
-// (only GET /wallets/me, GET /wallets/me/transactions and POST /wallets/me/withdrawals
-// were provided). This remains a client-only, non-persisted optimistic update — it is
-// based on the real fetched summary so it no longer overwrites the live balance with a
-// disconnected mock number, but a page refresh will NOT reflect the added credit since
-// nothing is actually sent to the backend.
-export async function addCredit(
-  payload: AddCreditPayload,
-  currentSummary: WalletSummary
-): Promise<AddCreditResult> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-
+// Confirmed live: POST /payments/top-up creates a Paymob-hosted funding intent —
+// it does NOT credit the wallet directly. The wallet balance is only ever updated
+// server-side via Paymob's webhook after the user completes payment on
+// checkout_url. There is no frontend confirmation/polling step required.
+// Backend enforces all real limits (min/max/24h cap/rate limit) — client-side
+// checks here (see AddCreditModal) are UX hints only, never the source of truth.
+export async function initiateTopUp(payload: AddCreditPayload): Promise<{ checkoutUrl: string }> {
   if (!Number.isFinite(payload.amount) || payload.amount <= 0) {
     throw new Error("Enter a valid amount greater than zero.");
   }
-  if (payload.amount > MAX_CREDIT_AMOUNT) {
-    throw new Error(
-      `Amount cannot exceed ${currentSummary.currency} ${MAX_CREDIT_AMOUNT.toLocaleString()} per transaction.`
-    );
-  }
 
-  const summary: WalletSummary = {
-    ...currentSummary,
-    balance: currentSummary.balance + payload.amount,
-    addedThisSeason: currentSummary.addedThisSeason + payload.amount,
-  };
+  // EGP → piastres: amount_piastres must be an integer, so round rather than
+  // risk a fractional piastre from a decimal EGP input.
+  const amount_piastres = Math.round(payload.amount * 100);
 
-  const transaction: WalletTransaction = {
-    id: `local-credit-${Date.now()}`,
-    type: "credit",
-    category: "credit",
-    title: "Credit added",
-    date: new Date().toISOString(),
-    amount: payload.amount,
-  };
-
-  return { summary, transaction };
+  const intent = await createTopUp({ amount_piastres });
+  return { checkoutUrl: intent.checkout_url };
 }

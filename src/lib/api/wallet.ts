@@ -3,6 +3,8 @@ import type {
   ApiWallet,
   ApiWalletDashboard,
   ApiWithdrawal,
+  CreateTopUpPayload,
+  CreateTopUpResponse,
   CreateWithdrawalPayload,
   CreateWithdrawalResponse,
   GetMyWalletResponse,
@@ -49,4 +51,13 @@ export async function createWithdrawal(payload: CreateWithdrawalPayload): Promis
     body: JSON.stringify(payload),
   });
   return res.data;
+}
+// The response is NOT wrapped in { success, data } — the funding intent
+// fields (checkout_url, client_secret, etc.) are returned directly at the
+// top level per the confirmed backend contract.
+export async function createTopUp(payload: CreateTopUpPayload): Promise<CreateTopUpResponse> {
+  return apiFetch<CreateTopUpResponse>("/payments/top-up", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

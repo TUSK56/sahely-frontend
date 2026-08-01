@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  addCredit as addCreditRequest,
   getRecentTransactions,
   getWalletSummary,
+  initiateTopUp,
 } from "@/src/services/walletService";
 import type { WalletSummary, WalletTransaction } from "@/src/types/wallet";
 
@@ -17,6 +17,9 @@ interface UseWalletReturn {
   error: string | null;
   isAddingCredit: boolean;
   addCreditError: string | null;
+  // Initiates a real Paymob top-up and redirects the browser to checkout —
+  // it does NOT update the wallet balance locally. Returns false only if the
+  // request itself failed before redirect (e.g. validation, network, rate limit).
   addCredit: (amount: number) => Promise<boolean>;
   refetch: () => void;
 }
@@ -46,8 +49,6 @@ export function useWallet(): UseWalletReturn {
         setTransactions(transactionsResult.value);
       }
 
-      // Only surface a blocking error if the summary itself failed — a transactions
-      // failure alone shouldn't hide balance data that did load successfully.
       if (summaryResult.status === "rejected") {
         const reason = summaryResult.reason;
         setError(reason instanceof Error ? reason.message : "Failed to load wallet data.");
@@ -61,25 +62,23 @@ export function useWallet(): UseWalletReturn {
     };
   }, [reloadToken]);
 
-  const addCredit = useCallback(
-    async (amount: number) => {
-      if (!summary) return false;
-      setIsAddingCredit(true);
-      setAddCreditError(null);
-      try {
-        const result = await addCreditRequest({ amount }, summary);
-        setSummary(result.summary);
-        setTransactions((prev) => [result.transaction, ...prev].slice(0, RECENT_TRANSACTIONS_LIMIT));
-        return true;
-      } catch (err) {
-        setAddCreditError(err instanceof Error ? err.message : "Failed to add credit.");
-        return false;
-      } finally {
-        setIsAddingCredit(false);
-      }
-    },
-    [summary]
-  );
+  const addCredit = useCallback(async (amount: number) => {
+    setIsAddingCredit(true);
+    setAddCreditError(null);
+    try {
+      const { checkoutUrl } = await initiateTopUp({ amount });
+      // Full-page redirect to Paymob's hosted checkout — the wallet balance
+      // updates later via webhook, not on this page, so there is nothing to
+      // set in local state here.
+      window.location.href = checkoutUrl;
+      return true;
+    } catch (err) {
+      setAddCreditError(err instanceof Error ? err.message : "Failed to start top-up.");
+      return false;
+    } finally {
+      setIsAddingCredit(false);
+    }
+  }, []);
 
   const refetch = useCallback(() => {
     setIsLoading(true);

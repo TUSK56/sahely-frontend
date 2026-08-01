@@ -118,3 +118,26 @@ export interface CreateWithdrawalResponse {
   success: boolean;
   data: ApiWithdrawal;
 }
+// Confirmed live: POST /payments/top-up — creates a Paymob-hosted funding
+// intent for wallet top-up. The response is NOT wrapped in { success, data }
+// like the other wallet endpoints; the intent fields are returned directly.
+export interface CreateTopUpPayload {
+  amount_piastres: number;
+  save_card?: boolean;
+  idempotency_key?: string;
+  linked_booking_id?: string;
+}
+
+export type FundingIntentStatus = "PENDING_PAYMENT" | "SUCCEEDED" | "FAILED" | string;
+
+export interface CreateTopUpResponse {
+  funding_intent_id: string;
+  status: FundingIntentStatus;
+  amount_piastres: number;
+  amount_egp: string;
+  currency: string;
+  linked_booking_id: string | null;
+  client_secret: string;
+  checkout_url: string;
+  expires_at: string;
+}
