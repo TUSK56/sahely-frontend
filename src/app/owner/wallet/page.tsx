@@ -12,6 +12,8 @@ import {
 import Navbar from "@/src/components/shared/Navbar";
 import Loader from "@/src/components/ui/loader";
 import ErrorState from "@/src/components/shared/ErrorState/ErrorState";
+import { useRouter } from "next/navigation";
+import { useProfile } from "@/src/features/hooks/useProfile";
 import { formatCurrency, formatShortDate } from "@/src/lib/utils";
 import { useOwnerWallet } from "@/src/features/hooks/useOwnerWallet";
 import { useBookingPriceCalculation } from "@/src/features/hooks/useBookingPriceCalculation";
@@ -26,6 +28,8 @@ import type {
   OwnerWalletTransaction as Transaction,
   OwnerWithdrawalResult,
 } from "@/src/types/ownerWallet";
+
+const MIN_WITHDRAWAL_AMOUNT = 100;
 
 /* ───────── types ───────── */
 type Period = "This Month" | "Last 6 Months" | "This Year";
@@ -206,6 +210,11 @@ function ViolationsCard() {
 /* ───────── main page ───────── */
 
 export default function OwnerWalletPage() {
+  const router = useRouter();
+  const { profile } = useProfile();
+  const isKycApproved = profile?.kycStatus === "APPROVED" || profile?.kycStatus === "VERIFIED";
+  const [kycError, setKycError] = useState<string | null>(null);
+
   const {
     summary,
     dashboard,
@@ -350,7 +359,12 @@ export default function OwnerWalletPage() {
   // "EG**4821") is passed through until a real encryption mechanism / bank-account
   // capture flow exists.
   const handleWithdrawSubmit = async () => {
-    if (withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal) return;
+    if (
+      !isKycApproved ||
+      withdrawAmount < MIN_WITHDRAWAL_AMOUNT ||
+      withdrawAmount > availableBalance ||
+      isSubmittingWithdrawal
+    ) return;
 
     const result = await submitWithdrawal(withdrawAmount, selectedBank.name, selectedBank.accNum);
     if (result) {
@@ -439,6 +453,12 @@ export default function OwnerWalletPage() {
                   );
                 })}
               </div>
+
+              {withdrawAmount > 0 && withdrawAmount < MIN_WITHDRAWAL_AMOUNT && (
+                <p className="text-xs font-semibold text-red-500 mt-3 text-center">
+                  Minimum withdrawal amount is {formatCurrency(MIN_WITHDRAWAL_AMOUNT)}.
+                </p>
+              )}
             </div>
 
             {/* To account section */}
@@ -471,7 +491,7 @@ export default function OwnerWalletPage() {
             <div className="flex items-start gap-3 bg-[#F6F1E9] border border-[#EDE8E0]/60 rounded-xl px-5 py-4 mb-8 text-left">
               <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
               <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
-                Funds arrive in 2 working days. No fee for transfers over EGP 5,000.
+                Withdrawal requests are processed manually by our team. No fee for transfers over EGP 5,000.
               </p>
             </div>
 
@@ -482,9 +502,9 @@ export default function OwnerWalletPage() {
             {/* Final action button */}
             <button
               onClick={handleWithdrawSubmit}
-              disabled={withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal}
+              disabled={withdrawAmount < MIN_WITHDRAWAL_AMOUNT || withdrawAmount > availableBalance || isSubmittingWithdrawal || !isKycApproved}
               className={`w-full text-sm font-bold px-6 py-4 rounded-xl transition-all ${
-                withdrawAmount <= 0 || withdrawAmount > availableBalance || isSubmittingWithdrawal
+                withdrawAmount < MIN_WITHDRAWAL_AMOUNT || withdrawAmount > availableBalance || isSubmittingWithdrawal || !isKycApproved
                   ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                   : "bg-[#1B2A41] text-white hover:bg-[#243652] active:scale-[0.99] shadow-md cursor-pointer"
               }`}
@@ -578,7 +598,7 @@ export default function OwnerWalletPage() {
               </div>
               <h2 className="text-[#1B2A41] text-2xl font-bold">Withdrawal requested</h2>
               <p className="text-[#5E6470] text-sm mt-2 max-w-md">
-                {formatCurrency(lastWithdrawal?.amount ?? withdrawAmount)} is on its way. Expect it in your account within <span className="font-bold text-[#1B2A41]">2 working days.</span>
+                Your withdrawal request for <span className="font-bold text-[#1B2A41]">{formatCurrency(lastWithdrawal?.amount ?? withdrawAmount)}</span> has been received and is being processed. We'll notify you once it's completed.
               </p>
             </div>
 
@@ -614,7 +634,7 @@ export default function OwnerWalletPage() {
                 <span className="text-[#059669] text-sm font-bold">
                   {lastWithdrawal?.processedAt
                     ? formatRequestedAt(lastWithdrawal.processedAt)
-                    : lastWithdrawal?.status ?? "—"}
+                    : lastWithdrawal?.status ?? "Processing"}
                 </span>
               </div>
 
@@ -622,7 +642,7 @@ export default function OwnerWalletPage() {
               <div className="flex items-start gap-3 bg-[#FDFBF7] border border-[#EDE8E0]/40 rounded-xl px-5 py-4 mt-6">
                 <Clock className="w-5 h-5 text-[#C5A572] mt-0.5 shrink-0" />
                 <p className="text-[#A88B58] text-xs font-semibold leading-relaxed">
-                  We'll notify you when the transfer is sent to your bank.
+                  We'll notify you once your withdrawal request has been processed and completed.
                 </p>
               </div>
             </div>
@@ -917,15 +937,39 @@ export default function OwnerWalletPage() {
               </div>
 
               {/* Withdraw button */}
+              {kycError && (
+                <div className="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-left">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-xs font-bold text-amber-900">{kycError}</p>
+                    <button
+                      onClick={() => router.push("/owner/profile")}
+                      className="mt-2 text-xs font-bold text-[#1B2A41] underline hover:text-[#C5A572] cursor-pointer"
+                    >
+                      Complete Identity Verification →
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={() => {
+                  if (!isKycApproved) {
+                    setKycError("Identity verification (KYC) is required before requesting withdrawals. Please complete verification in your profile.");
+                    return;
+                  }
+                  setKycError(null);
                   setWithdrawAmount(Math.round(availableBalance * 0.5));
                   setSelectedPercent("50%");
                   setView("withdraw");
                 }}
-                className="w-full bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 py-4 rounded-xl hover:bg-[#B49667] transition-colors"
+                className={`w-full text-sm font-bold px-6 py-4 rounded-xl transition-colors cursor-pointer ${
+                  !isKycApproved
+                    ? "bg-gray-300 text-gray-600 hover:bg-gray-400"
+                    : "bg-[#C5A572] text-[#1B2A41] hover:bg-[#B49667]"
+                }`}
               >
-                Withdraw to Bank
+                {!isKycApproved ? "Withdraw to Bank (KYC Required)" : "Withdraw to Bank"}
               </button>
             </>
           ) : null}

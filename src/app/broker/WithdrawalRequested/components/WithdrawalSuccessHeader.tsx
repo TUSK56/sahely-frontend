@@ -13,9 +13,8 @@ export function WithdrawalSuccessHeader({ amount, currency }: WithdrawalSuccessH
         </svg>
       </div>
       <h1 className="text-[#1B2A4E] text-3xl font-bold">Withdrawal requested</h1>
-      <p className="text-[#717171] text-sm mt-2 max-w-[300px]">
-        {currency} {amount.toLocaleString()} is on its way. Expect it in your account within{" "}
-        <span className=" text-[#1B2A41]">2 working days.</span>
+      <p className="text-[#717171] text-sm mt-2 max-w-[350px]">
+        Your withdrawal request for <span className="font-bold text-[#1B2A41]">{currency} {amount.toLocaleString()}</span> has been received and is being processed. We'll notify you once it's completed.
       </p>
     </div>
   );
