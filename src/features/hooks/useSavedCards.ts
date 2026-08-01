@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { deleteSavedCard, getSavedCards, saveCardToken } from "@/src/lib/api/payment";
+import { deleteSavedCard, getSavedCards, saveCardToken, setDefaultCard } from "@/src/lib/api/payment";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
 import type { SavedCard, SaveCardTokenPayload } from "@/src/types/payment";
 
@@ -17,6 +17,9 @@ interface UseSavedCardsReturn {
   removeCard: (cardId: string) => Promise<boolean>;
   isRemoving: boolean;
   removeError: string | null;
+  setDefault: (cardId: string) => Promise<boolean>;
+  isSettingDefault: boolean;
+  setDefaultError: string | null;
 }
 
 export function useSavedCards(): UseSavedCardsReturn {
@@ -29,6 +32,8 @@ export function useSavedCards(): UseSavedCardsReturn {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [isSettingDefault, setIsSettingDefault] = useState(false);
+  const [setDefaultError, setSetDefaultError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +97,27 @@ export function useSavedCards(): UseSavedCardsReturn {
     }
   }, []);
 
+  // The backend response only confirms { id, is_default } — not the full card
+  // or list — so the local card list is updated optimistically here (flip the
+  // new default on, flip every other card off) rather than waiting on a
+  // second round-trip.
+  const setDefault = useCallback(async (cardId: string) => {
+    setIsSettingDefault(true);
+    setSetDefaultError(null);
+    try {
+      await setDefaultCard(cardId);
+      setCards((prev) =>
+        prev.map((card) => ({ ...card, isDefault: card.id === cardId }))
+      );
+      return true;
+    } catch (err) {
+      setSetDefaultError(err instanceof Error ? err.message : "Failed to set default card.");
+      return false;
+    } finally {
+      setIsSettingDefault(false);
+    }
+  }, []);
+
   return {
     cards,
     isLoading,
@@ -103,5 +129,8 @@ export function useSavedCards(): UseSavedCardsReturn {
     removeCard,
     isRemoving,
     removeError,
+    setDefault,
+    isSettingDefault,
+    setDefaultError,
   };
 }

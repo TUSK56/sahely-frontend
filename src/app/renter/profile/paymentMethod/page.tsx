@@ -19,7 +19,10 @@ function PaymentMethodPageContent() {
     isLoading: isLoadingCards,
     error: cardsError,
     refetch: refetchCards,
+    setDefault,
+    isSettingDefault,
   } = useSavedCards();
+
   const [removedCardIds, setRemovedCardIds] = useState<Set<string>>(new Set());
   const linkedCards = savedCards.filter((card) => !removedCardIds.has(card.id));
 
@@ -125,6 +128,8 @@ function PaymentMethodPageContent() {
               onRetry={refetchCards}
               onRemove={handleRemoveCard}
               onAddNew={bookingId ? handleStartAddCard : undefined}
+              onSetDefault={setDefault}
+              isSettingDefault={isSettingDefault}
             />
           </div>
         </div>

@@ -1,12 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { CreditCard, Plus, Trash2 } from "lucide-react";
+import { CreditCard, Plus, Trash2, Star } from "lucide-react";
 
 export interface LinkedCard {
   id: string;
   brand: string;
   last4: string;
+  isDefault?: boolean;
 }
 
 interface LinkedCardsListProps {
@@ -16,6 +17,8 @@ interface LinkedCardsListProps {
   onRetry?: () => void;
   onRemove?: (id: string) => void;
   onAddNew?: () => void;
+  onSetDefault?: (id: string) => void;
+  isSettingDefault?: boolean;
 }
 
 function getBrandAccentClass(brand: string): string {
@@ -28,9 +31,13 @@ function getBrandAccentClass(brand: string): string {
 function LinkedCardRow({
   card,
   onRemove,
+  onSetDefault,
+  isSettingDefault,
 }: {
   card: LinkedCard;
   onRemove?: (id: string) => void;
+  onSetDefault?: (id: string) => void;
+  isSettingDefault?: boolean;
 }) {
   return (
     <motion.div
@@ -49,18 +56,37 @@ function LinkedCardRow({
             <CreditCard className="w-4.5 h-4.5 text-white" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#1A1A1A]">{card.brand}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-[#1A1A1A]">{card.brand}</p>
+              {card.isDefault && (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-[#C5A572] bg-[#FDFBF7] border border-[#EDE8E0] px-2 py-0.5 rounded-full">
+                  <Star className="w-2.5 h-2.5 fill-current" />
+                  Default
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[#9CA3AF] mt-0.5">•••• {card.last4}</p>
           </div>
         </div>
 
-        <button
-          onClick={() => onRemove?.(card.id)}
-          aria-label={`Remove ${card.brand}`}
-          className="text-[#DC2626]/70 hover:text-[#DC2626] transition-colors cursor-pointer"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-4">
+          {!card.isDefault && onSetDefault && (
+            <button
+              onClick={() => onSetDefault(card.id)}
+              disabled={isSettingDefault}
+              className="text-xs font-semibold text-[#C5A572] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Set as default
+            </button>
+          )}
+          <button
+            onClick={() => onRemove?.(card.id)}
+            aria-label={`Remove ${card.brand}`}
+            className="text-[#DC2626]/70 hover:text-[#DC2626] transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     </motion.div>
   );
@@ -87,6 +113,8 @@ export default function LinkedCardsList({
   onRetry,
   onRemove,
   onAddNew,
+  onSetDefault,
+  isSettingDefault,
 }: LinkedCardsListProps) {
   return (
     <div>
@@ -122,7 +150,13 @@ export default function LinkedCardsList({
         ) : (
           <AnimatePresence initial={false}>
             {cards.map((card) => (
-              <LinkedCardRow key={card.id} card={card} onRemove={onRemove} />
+              <LinkedCardRow
+                key={card.id}
+                card={card}
+                onRemove={onRemove}
+                onSetDefault={onSetDefault}
+                isSettingDefault={isSettingDefault}
+              />
             ))}
           </AnimatePresence>
         )}

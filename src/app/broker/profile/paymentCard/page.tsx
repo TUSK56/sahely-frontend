@@ -8,7 +8,7 @@ import LinkedCardsList from "@/src/app/renter/profile/paymentMethod/components/L
 import { useSavedCards } from "@/src/features/hooks/useSavedCards";
 
 export default function BrokerPaymentCardPage() {
-  const { cards: savedCards, isLoading, error, refetch } = useSavedCards();
+const { cards: savedCards, isLoading, error, refetch, setDefault, isSettingDefault } = useSavedCards();
   const [removedCardIds, setRemovedCardIds] = useState<Set<string>>(new Set());
   const cards = savedCards.filter((card) => !removedCardIds.has(card.id));
 
@@ -43,6 +43,8 @@ export default function BrokerPaymentCardPage() {
               error={error}
               onRetry={refetch}
               onRemove={handleRemoveCard}
+              onSetDefault={setDefault}
+              isSettingDefault={isSettingDefault}
             />
           </div>
         </div>

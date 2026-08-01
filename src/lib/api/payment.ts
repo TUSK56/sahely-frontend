@@ -67,3 +67,11 @@ export async function payWithWallet(bookingId: string): Promise<PayWithWalletRes
     body: JSON.stringify({ booking_id: bookingId }),
   });
 }
+// Confirmed live: PATCH /payments/cards/:cardId/default — no request body.
+// Backend atomically unsets the previous default and sets this one; response
+// is a minimal confirmation, not the full card/list, so callers must refetch.
+export async function setDefaultCard(cardId: string): Promise<void> {
+  await apiFetch<{ id: string; is_default: boolean }>(`/payments/cards/${cardId}/default`, {
+    method: "PATCH",
+  });
+}
