@@ -17,8 +17,13 @@ export interface ApiWallet {
   currency: string;
   isActive: boolean;
   version: number;
+  // Confirmed live: computed server-side (wallets.service.ts) — held = active
+  // holds (e.g. security deposits); spendable = balance - held; withdrawable =
+  // MIN(matured non-promo lots, spendable). All in piastres like `balance`.
+  held_piastres: number;
+  spendable_piastres: number;
+  withdrawable_piastres: number;
 }
-
 export interface GetMyWalletResponse {
   success: boolean;
   data: ApiWallet;

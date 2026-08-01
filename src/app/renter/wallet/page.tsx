@@ -43,9 +43,12 @@ export default function WalletPage() {
             <ErrorState message={error} onRetry={refetch} />
           ) : summary ? (
             <div className="flex flex-col gap-5">
-              <WalletBalanceCard
+             <WalletBalanceCard
                 balance={summary.balance}
                 pendingBalance={summary.pendingBalance}
+                held={summary.held}
+                spendable={summary.spendable}
+                withdrawable={summary.withdrawable}
                 currency={summary.currency}
                 onAddCredit={() => setIsModalOpen(true)}
               />

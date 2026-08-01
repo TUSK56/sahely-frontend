@@ -34,8 +34,10 @@ export async function getOwnerWalletSummary(): Promise<OwnerWalletSummary> {
     balance: piastresToEgp(wallet.balance),
     currency: wallet.currency,
     pendingBalance: piastresToEgp(wallet.pendingBalance),
+    held: piastresToEgp(wallet.held_piastres),
+    spendable: piastresToEgp(wallet.spendable_piastres),
+    withdrawable: piastresToEgp(wallet.withdrawable_piastres),
   };
-  console.log("[wallet-debug][ownerWalletService] getOwnerWalletSummary ->", summary);
   return summary;
 }
 

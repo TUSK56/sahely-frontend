@@ -69,6 +69,9 @@ export async function getWalletSummary(): Promise<WalletSummary> {
     currency: wallet.currency,
     addedThisSeason: UNSUPPORTED_ADDED_THIS_SEASON,
     openViolations: UNSUPPORTED_OPEN_VIOLATIONS,
+    held: piastresToEgp(wallet.held_piastres),
+    spendable: piastresToEgp(wallet.spendable_piastres),
+    withdrawable: piastresToEgp(wallet.withdrawable_piastres),
   };
   return summary;
 }

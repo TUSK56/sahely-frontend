@@ -20,6 +20,9 @@ export interface OwnerWalletSummary {
   balance: number;
   currency: string;
   pendingBalance: number;
+  held: number;
+  spendable: number;
+  withdrawable: number;
 }
 
 // Straight passthrough of GET /wallets/me/dashboard's `*Egp` fields — these are

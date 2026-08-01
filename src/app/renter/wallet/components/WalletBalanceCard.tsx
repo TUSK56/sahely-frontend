@@ -7,6 +7,9 @@ import { formatCurrency } from "@/src/lib/utils";
 interface WalletBalanceCardProps {
   balance: number;
   pendingBalance: number;
+  held: number;
+  spendable: number;
+  withdrawable: number;
   currency: string;
   onAddCredit: () => void;
 }
@@ -14,6 +17,9 @@ interface WalletBalanceCardProps {
 export default function WalletBalanceCard({
   balance,
   pendingBalance,
+  held,
+  spendable,
+  withdrawable,
   currency,
   onAddCredit,
 }: WalletBalanceCardProps) {
@@ -34,6 +40,36 @@ export default function WalletBalanceCard({
             {formatCurrency(pendingBalance, currency)} still pending
           </p>
         )}
+
+        {/* Breakdown: total balance can include amounts on hold (e.g. security
+            deposits) that aren't actually free to spend — these three numbers
+            clarify what's really available, per the confirmed backend contract. */}
+        <div className="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-white/10">
+          <div>
+            <p className="text-white/40 text-[9px] font-bold uppercase tracking-wider mb-1">
+              On Hold
+            </p>
+            <p className="text-white text-sm font-semibold">
+              {formatCurrency(held, currency)}
+            </p>
+          </div>
+          <div>
+            <p className="text-white/40 text-[9px] font-bold uppercase tracking-wider mb-1">
+              Spendable
+            </p>
+            <p className="text-white text-sm font-semibold">
+              {formatCurrency(spendable, currency)}
+            </p>
+          </div>
+          <div>
+            <p className="text-white/40 text-[9px] font-bold uppercase tracking-wider mb-1">
+              Withdrawable
+            </p>
+            <p className="text-white text-sm font-semibold">
+              {formatCurrency(withdrawable, currency)}
+            </p>
+          </div>
+        </div>
       </div>
 
       <Button

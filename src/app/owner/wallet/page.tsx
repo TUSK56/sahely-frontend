@@ -227,10 +227,12 @@ export default function OwnerWalletPage() {
     refetch,
   } = useOwnerWallet();
 
-  // "Available to withdraw" (withdraw flow) maps to GET /wallets/me's real balance —
-  // a separate concern from the dashboard summary cards below, which come entirely
-  // from GET /wallets/me/dashboard.
-  const availableBalance = summary?.balance ?? 0;
+ // "Available to withdraw" (withdraw flow) uses the backend's computed
+  // `withdrawable` figure — NOT the raw `balance`, which can include held
+  // amounts (e.g. active security deposits) that aren't actually withdrawable
+  // yet. A separate concern from the dashboard summary cards below, which
+  // come entirely from GET /wallets/me/dashboard.
+  const availableBalance = summary?.withdrawable ?? 0;
   const pendingAmount = summary?.pendingBalance ?? 0;
 
   const [period, setPeriod] = useState<Period>("This Month");
@@ -406,7 +408,7 @@ export default function OwnerWalletPage() {
               <h1 className="text-[#1B2A41] font-bold text-2xl">Withdraw to Bank</h1>
             </div>
 
-            {/* Available to withdraw card */}
+{/* Available to withdraw card */}
             <div className="bg-[#1B2A4E] rounded-2xl px-8 py-6 mb-6 text-left relative overflow-hidden">
               <p className="text-white/60 text-xs font-semibold tracking-wider mb-2">Available to withdraw</p>
               <p className="text-[#C5A35D] text-3xl font-extrabold mb-2">
@@ -415,6 +417,11 @@ export default function OwnerWalletPage() {
               <p className="text-white/40 text-xs">
                 {formatCurrency(pendingAmount)} still pending (clears 48h after check-in)
               </p>
+              {summary && summary.held > 0 && (
+                <p className="text-white/40 text-xs mt-1">
+                  {formatCurrency(summary.held)} on hold (e.g. active security deposits)
+                </p>
+              )}
             </div>
 
             {/* Amount to withdraw section */}
@@ -889,13 +896,43 @@ export default function OwnerWalletPage() {
                 <BalanceCard label={period} revenueEgp={dashboard[PERIOD_EGP_KEY[period]]} />
               </div>
 
-              {/* Stats */}
+{/* Stats */}
               <div className="mb-5">
                 <StatsRow
                   upcomingEgp={dashboard.upcomingEgp}
                   paidEgp={dashboard.paidEgp}
                   pendingEgp={dashboard.pendingEgp}
                 />
+              </div>
+
+              {/* Balance breakdown: the wallet's total balance can include amounts
+                  on hold (e.g. active security deposits) that aren't actually free
+                  to spend or withdraw — these clarify what's really available. */}
+              <div className="grid grid-cols-3 gap-4 mb-5">
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl p-4 text-left">
+                  <p className="text-[10px] font-bold tracking-wider text-[#9AA1AC] uppercase mb-1">
+                    On Hold
+                  </p>
+                  <p className="text-lg font-bold text-[#1B2A41]">
+                    {formatCurrency(summary.held)}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl p-4 text-left">
+                  <p className="text-[10px] font-bold tracking-wider text-[#9AA1AC] uppercase mb-1">
+                    Spendable
+                  </p>
+                  <p className="text-lg font-bold text-[#1B2A41]">
+                    {formatCurrency(summary.spendable)}
+                  </p>
+                </div>
+                <div className="bg-white border border-[#EDE8E0] rounded-2xl p-4 text-left">
+                  <p className="text-[10px] font-bold tracking-wider text-[#9AA1AC] uppercase mb-1">
+                    Withdrawable
+                  </p>
+                  <p className="text-lg font-bold text-[#1B2A41]">
+                    {formatCurrency(summary.withdrawable)}
+                  </p>
+                </div>
               </div>
 
               {/* Recent transactions container card */}
