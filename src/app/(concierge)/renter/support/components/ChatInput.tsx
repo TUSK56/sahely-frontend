@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Mic, Image as ImageIcon, Send } from "lucide-react";
+import { Mic, Image as ImageIcon, Send } from "lucide-react";
 import { useState, useEffect, useRef, KeyboardEvent } from "react";
 
 interface ChatInputProps {
@@ -130,15 +130,6 @@ export default function ChatInput({
       <div className={`flex-1 bg-white rounded-full border py-1.5 px-4 flex items-center gap-3 shadow-sm transition-all ${
         isListening ? "border-[#D6392E] ring-2 ring-[#D6392E]/20" : "border-[#EDEBE6] focus-within:border-[#C5A572]"
       }`}>
-        {/* Attach Button */}
-        <button
-          type="button"
-          onClick={onAttachClick}
-          className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#5E6470] cursor-pointer transition-colors"
-        >
-          <Plus className="w-4.5 h-4.5" />
-        </button>
-
         {/* Text Input */}
         <input
           type="text"

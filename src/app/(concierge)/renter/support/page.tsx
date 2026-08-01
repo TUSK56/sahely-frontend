@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, MoreVertical, AlertCircle, RefreshCw, X } from "lucide-react";
+import { Search, AlertCircle, RefreshCw, X } from "lucide-react";
 import ConciergeSidebar from "./components/ConciergeSidebar";
 import ChatThread from "./components/ChatThread";
 import ChatInput from "./components/ChatInput";
@@ -112,7 +112,7 @@ export default function RenterConciergePage() {
               </div>
             </div>
 
-            {/* Quick Actions (Search, Menu) */}
+            {/* Quick Actions (Search) */}
             <div className="flex items-center gap-1">
               <button
                 onClick={() => {
@@ -127,9 +127,6 @@ export default function RenterConciergePage() {
                 }`}
               >
                 <Search className="w-4.5 h-4.5" />
-              </button>
-              <button className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-gray-50 text-[#5E6470] hover:text-[#1B2A41] transition-colors cursor-pointer">
-                <MoreVertical className="w-4.5 h-4.5" />
               </button>
             </div>
           </div>
