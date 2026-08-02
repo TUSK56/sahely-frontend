@@ -249,7 +249,7 @@ export default function Page() {
                 <input
                   type="text"
                   name="fullName"
-                  placeholder="Toka Yasser"
+                  placeholder="Your full name"
                   value={formData.fullName}
                   onChange={handleChange}
                   className={inputClass(!!errors.fullName)}
@@ -271,7 +271,7 @@ export default function Page() {
                 <input
                   type="email"
                   name="emailAddress"
-                  placeholder="tokayasser345@gmail.com"
+                  placeholder="testTest345@gmail.com"
                   value={formData.emailAddress}
                   onChange={handleChange}
                   className={inputClass(!!errors.emailAddress)}
