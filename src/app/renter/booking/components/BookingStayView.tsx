@@ -163,6 +163,7 @@ export function BookingStayView({ stay, activeTabLabel, notFoundMessage }: Booki
               checkInLabel={checkInLabel}
               checkOutLabel={checkOutLabel}
               status={stay.status}
+              propertyId={property.id}
             />
 
             {/* Action buttons */}

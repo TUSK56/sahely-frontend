@@ -2,16 +2,24 @@
 
 import Image from "next/image";
 import { Heart } from "lucide-react";
-import { useState } from "react";
 import { cn } from "@/src/lib/utils";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 
 interface PropertyGalleryProps {
   title: string;
   imageUrl: string;
+  propertyId?: string | number;
 }
 
-export function PropertyGallery({ title, imageUrl }: PropertyGalleryProps) {
-  const [saved, setSaved] = useState(false);
+export function PropertyGallery({ title, imageUrl, propertyId }: PropertyGalleryProps) {
+  const { wishlisted: saved, showPicker, openPicker, closePicker } = useWishlistToggle(propertyId ?? "");
+
+  const handleHeartClick = () => {
+    if (propertyId) {
+      openPicker();
+    }
+  };
 
   return (
     <div className="relative w-full overflow-hidden rounded-2xl bg-gray-100 bg-[#F5F0E8]">
@@ -37,8 +45,8 @@ export function PropertyGallery({ title, imageUrl }: PropertyGalleryProps) {
       <div className="absolute right-3 top-3 flex items-center gap-2">
         <button
           aria-label={saved ? "Remove from saved" : "Save property"}
-          onClick={() => setSaved((s) => !s)}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow backdrop-blur-sm transition hover:bg-white"
+          onClick={handleHeartClick}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow backdrop-blur-sm transition hover:bg-white cursor-pointer"
         >
           <Heart
             size={15}
@@ -49,6 +57,14 @@ export function PropertyGallery({ title, imageUrl }: PropertyGalleryProps) {
           />
         </button>
       </div>
+
+      {showPicker && propertyId && (
+        <WishlistPickerPopup
+          propertyId={propertyId}
+          propertyTitle={title}
+          onClose={closePicker}
+        />
+      )}
     </div>
   );
 }

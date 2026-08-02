@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Heart, ImageOff, X } from "lucide-react";
 import { cn, filterValidImageUrls } from "@/src/lib/utils";
+import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 
 interface BookingGalleryProps {
   title: string;
@@ -11,6 +13,7 @@ interface BookingGalleryProps {
   checkInLabel?: string;
   checkOutLabel?: string;
   status?: string;
+  propertyId?: string | number;
 }
 
 export function BookingGallery({
@@ -20,9 +23,17 @@ export function BookingGallery({
   checkInLabel,
   checkOutLabel,
   status,
+  propertyId,
 }: BookingGalleryProps) {
-  const [saved, setSaved] = useState(false);
+  const { wishlisted: saved, showPicker, openPicker, closePicker } = useWishlistToggle(propertyId ?? "");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const handleHeartClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (propertyId) {
+      openPicker();
+    }
+  };
 
   // Backends have been observed returning null/empty-string entries inside
   // an otherwise-valid images array — filtering once here means every <img>
@@ -106,11 +117,8 @@ export function BookingGallery({
           <span
             role="button"
             aria-label={saved ? "Remove from saved" : "Save property"}
-            onClick={(e) => {
-              e.stopPropagation();
-              setSaved((s) => !s);
-            }}
-            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow backdrop-blur-sm transition hover:bg-white"
+            onClick={handleHeartClick}
+            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow backdrop-blur-sm transition hover:bg-white cursor-pointer"
           >
             <Heart
               size={15}
@@ -121,6 +129,14 @@ export function BookingGallery({
             />
           </span>
         </button>
+
+        {showPicker && propertyId && (
+          <WishlistPickerPopup
+            propertyId={propertyId}
+            propertyTitle={title}
+            onClose={closePicker}
+          />
+        )}
 
         {/* Thumbnails */}
         <div className="mt-2.5 grid grid-cols-4 gap-2.5">

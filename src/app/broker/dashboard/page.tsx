@@ -26,6 +26,7 @@ import { formatShortDate } from "@/src/lib/utils";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 import { useBrokerDashboard } from "@/src/features/hooks/useBrokerData";
 
 // checkOutDate is only present when the backend actually returned one — the
@@ -42,11 +43,11 @@ function formatCheckInDates(checkInStr: string, checkOutStr?: string): string {
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
-  const { wishlisted, toggle } = useWishlistToggle(property.id);
+  const { wishlisted, showPicker, openPicker, closePicker } = useWishlistToggle(property.id);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    void toggle();
+    openPicker();
   };
 
   return (
@@ -89,6 +90,13 @@ function PropertyCard({ property }: { property: WishlistItem }) {
           />
         </button>
       </div>
+      {showPicker && (
+        <WishlistPickerPopup
+          propertyId={property.id}
+          propertyTitle={property.title}
+          onClose={closePicker}
+        />
+      )}
       <div className="p-3.5">
         <div className="flex items-start justify-between mb-1">
           <h3 className="font-semibold text-[#1A1A1A] text-sm">

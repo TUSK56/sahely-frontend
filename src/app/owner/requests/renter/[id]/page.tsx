@@ -90,6 +90,7 @@ export default function RenterProfilePage() {
       images={request.images}
       checkInLabel={request.checkIn}
       checkOutLabel={request.checkOut}
+      propertyId={request.propertyId}
     />
   </div>
 

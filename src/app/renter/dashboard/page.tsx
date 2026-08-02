@@ -17,6 +17,7 @@
   import Link from "next/link";
 
   import type { WishlistItem } from "@/src/lib/wishlistStore";
+  import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
   import { useHomeProperties } from "@/src/features/hooks/useHomeProperties";
   import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
   import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
@@ -26,11 +27,11 @@
   function PropertyCard({ property }: { property: WishlistItem }) {
     const router = useRouter();
     const { formatPrice } = useCurrency();
-    const { wishlisted, toggling, error, toggle } = useWishlistToggle(property.id);
+    const { wishlisted, showPicker, openPicker, closePicker } = useWishlistToggle(property.id);
 
     const handleWishlistClick = (e: React.MouseEvent) => {
       e.stopPropagation();
-      void toggle();
+      openPicker();
     };
 
     return (
@@ -61,9 +62,7 @@
           )}
           <button
             onClick={handleWishlistClick}
-            disabled={toggling}
             aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-            title={error ?? undefined}
             className="absolute top-3 right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-transform cursor-pointer disabled:opacity-60 disabled:cursor-wait"
           >
             <Heart
@@ -71,6 +70,13 @@
             />
           </button>
         </div>
+        {showPicker && (
+          <WishlistPickerPopup
+            propertyId={property.id}
+            propertyTitle={property.title}
+            onClose={closePicker}
+          />
+        )}
         <div className="p-3.5">
           <div className="flex items-start justify-between mb-1">
             <h3 className="font-semibold text-[#1A1A1A] text-sm line-clamp-1">
