@@ -552,3 +552,51 @@ export async function useMawsemToken(
     body: JSON.stringify(payload),
   });
 }
+// Mirrors the backend's calculateRefundPercent exactly (confirmed live) — a
+// client-side PREVIEW only, shown before the user confirms cancellation.
+// The backend remains the source of truth: this never determines the actual
+// refund, which is computed server-side in POST /bookings/:id/cancel and
+// returned as `refund` in that response.
+export interface CancellationPreview {
+  refundPercent: number;
+  isMawsemGrace: boolean;
+  isGracePeriod: boolean;
+}
+
+export function previewCancellationRefund(
+  booking: Pick<BookingItemResponse, "checkIn" | "createdAt">,
+  mawsemTokenApplied: boolean
+): CancellationPreview {
+  const now = new Date();
+  const checkIn = new Date(booking.checkIn);
+  const createdAt = new Date(booking.createdAt);
+
+  const hoursSinceBooking = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+  const hoursUntilCheckIn = (checkIn.getTime() - now.getTime()) / (1000 * 60 * 60);
+  const daysUntilCheckIn = hoursUntilCheckIn / 24;
+  const bookingLeadDays = (checkIn.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24);
+
+  // MAWSEM free-cancellation token: 100% if cancelling 48h+ before check-in.
+  if (mawsemTokenApplied && hoursUntilCheckIn >= 48) {
+    return { refundPercent: 100, isMawsemGrace: true, isGracePeriod: false };
+  }
+
+  // Grace period: within 1 hour of booking confirmation, any booking.
+  if (hoursSinceBooking <= 1) {
+    return { refundPercent: 100, isMawsemGrace: false, isGracePeriod: true };
+  }
+
+  // Last-minute booking (made under 7 days before check-in): 0% after grace hour.
+  if (bookingLeadDays < 7) {
+    return { refundPercent: 0, isMawsemGrace: false, isGracePeriod: false };
+  }
+
+  // Booked 7+ days ahead — tiered by how close to check-in the cancellation is.
+  if (daysUntilCheckIn >= 7) {
+    return { refundPercent: 80, isMawsemGrace: false, isGracePeriod: false };
+  }
+  if (daysUntilCheckIn >= 3) {
+    return { refundPercent: 50, isMawsemGrace: false, isGracePeriod: false };
+  }
+  return { refundPercent: 0, isMawsemGrace: false, isGracePeriod: false };
+}
