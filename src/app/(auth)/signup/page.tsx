@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, ChangeEvent, FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FaEyeSlash, FaEye } from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
@@ -49,6 +49,18 @@ export default function Page() {
   const [step] = useState(2);
   const totalSteps = 5;
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [referralCode, setReferralCode] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      const refFromUrl = new URLSearchParams(window.location.search).get("ref");
+      if (refFromUrl) {
+        localStorage.setItem("sahely_referral_code", refFromUrl);
+        return refFromUrl;
+      }
+      return localStorage.getItem("sahely_referral_code");
+    }
+    return null;
+  });
 
   const validate = (): FormErrors => {
     const newErrors: FormErrors = {};
@@ -149,6 +161,7 @@ export default function Page() {
         password: formData.password,
         confirm_password: formData.confirmPassword,
         terms_accepted: formData.agreeToTerms,
+        ...(referralCode ? { referral_code: referralCode } : {}),
       });
 
       saveRegistrationDraft({
@@ -243,6 +256,31 @@ export default function Page() {
                 />
               </div>
             </div>
+
+            {/* Referral badge banner */}
+            {referralCode && (
+              <div className="mb-4 flex items-center justify-between gap-2.5 p-3 bg-[#C5A572]/10 border border-[#C5A572]/30 rounded-xl text-xs text-[#1A1A1A]">
+                <div className="flex items-center gap-2 font-medium">
+                  <span className="text-[14px]">🎁</span>
+                  <span>
+                    Referred by <strong className="font-bold text-[#C49A3C]">{referralCode}</strong> — 15★ bonus will apply after check-in!
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReferralCode(null);
+                    if (typeof window !== "undefined") {
+                      localStorage.removeItem("sahely_referral_code");
+                    }
+                  }}
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-0.5 text-xs font-bold shrink-0 cursor-pointer"
+                  aria-label="Dismiss referral"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} noValidate className="space-y-3">
               <Field label="Full Name" error={errors.fullName}>

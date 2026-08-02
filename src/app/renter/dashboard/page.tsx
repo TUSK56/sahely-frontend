@@ -520,7 +520,10 @@
             </div>
 
             {/* Invite Friends */}
-            <div className="mb-8 bg-[#1B2A41] rounded-2xl px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-[#243652] transition-colors">
+            <div
+              onClick={() => router.push("/renter/mawsem")}
+              className="mb-8 bg-[#1B2A41] rounded-2xl px-5 py-4 flex items-center justify-between cursor-pointer hover:bg-[#243652] transition-colors"
+            >
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-[#C5A572]/20 flex items-center justify-center shrink-0">
                   <Gift className="w-5 h-5 text-[#C5A572]" />
