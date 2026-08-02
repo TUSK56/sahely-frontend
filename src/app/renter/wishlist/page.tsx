@@ -17,7 +17,6 @@ import {
   Sparkles,
   ChevronLeft,
   X,
-  Users,
   Link2,
   Check,
   Upload,
@@ -26,6 +25,7 @@ import {
 import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 import type { WishlistItem } from "@/src/lib/wishlistStore";
 import { mapWishlistDetailPropertyToItem } from "@/src/lib/mapApiPropertyToWishlistItem";
+import { getPropertyById } from "@/src/app/renter/propertyService";
 import CompareCollection from "./CompareCollection";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import {
@@ -37,7 +37,6 @@ import {
   WishlistSummary,
 } from "@/src/lib/api/wishlists";
 import { setPropertyMembership } from "@/src/lib/api/wishlistMembership";
-import { ApiError } from "@/src/lib/api/client";
 import { Loader2, Plus, AlertCircle, RefreshCw } from "lucide-react";
 
 const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572" }: { className?: string; color?: string; accentColor?: string }) => (
@@ -68,6 +67,17 @@ const SahelyLogo = ({ className = "", color = "#FFFFFF", accentColor = "#C5A572"
 );
 
 
+
+const ImagePlaceholder = () => (
+  <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+      <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  </div>
+);
+
 function getShortLabel(title?: string): string {
   if (!title) return "";
   return title.split(" ")[0];
@@ -83,12 +93,24 @@ function slugify(str: string): string {
     .replace(/-+/g, "-");
 }
 
-import { useCurrency } from "@/src/features/context/CurrencyContext";
+async function fillMissingWishlistImages(items: WishlistItem[]): Promise<WishlistItem[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.image) return item;
+      try {
+        const res = await getPropertyById(String(item.id));
+        const image = res.data?.images?.[0];
+        return image ? { ...item, image } : item;
+      } catch {
+        return item;
+      }
+    })
+  );
+}
 
 export default function WishlistPage() {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
-  const { formatPrice } = useCurrency();
   const [removingId, setRemovingId] = useState<string | number | null>(null);
 
   const [wishlists, setWishlists] = useState<WishlistSummary[]>([]);
@@ -182,7 +204,7 @@ export default function WishlistPage() {
         const mapped = response.data.properties.map((p: any) =>
           mapWishlistDetailPropertyToItem(p, activeWishlistName)
         );
-        setComparedProperties(mapped);
+        setComparedProperties(await fillMissingWishlistImages(mapped));
       } else {
         throw new Error("Failed to fetch comparison data.");
       }
@@ -249,22 +271,6 @@ export default function WishlistPage() {
     }
   };
 
-  const [newCommentText, setNewCommentText] = useState("");
-  const [compareComments, setCompareComments] = useState([
-    {
-      sender: "Omar",
-      initials: "OM",
-      color: "bg-amber-500",
-      text: "Free beach access seals it for me."
-    },
-    {
-      sender: "Nour",
-      initials: "NR",
-      color: "bg-emerald-500",
-      text: "True, but the other one is cheaper per night"
-    }
-  ]);
-
   const fetchWishlists = async (selectFirst = true) => {
     setLoadingWishlists(true);
     setWishlistsError(null);
@@ -297,7 +303,7 @@ export default function WishlistPage() {
       const mapped = (detail.properties || []).map((p: any) =>
         mapWishlistDetailPropertyToItem(p, detail.name)
       );
-      setWishlistProperties(mapped);
+      setWishlistProperties(await fillMissingWishlistImages(mapped));
     } catch (err) {
       setPropertiesError(err instanceof Error ? err.message : "Failed to load properties.");
     } finally {
@@ -316,11 +322,6 @@ export default function WishlistPage() {
     }
   }, [activeWishlistId]);
 
-  // This page previously never told the shared membership cache (the same
-  // one every heart-icon toggle button reads from) about anything it did,
-  // and never listened for that cache changing either — removing a property
-  // here left its heart looking "still saved" everywhere else, and toggling
-  // a heart elsewhere never refreshed this list without a manual reload.
   useEffect(() => {
     const handleMembershipChanged = () => {
       fetchWishlists(false);
@@ -354,9 +355,6 @@ export default function WishlistPage() {
     setRemovingId(id);
     try {
       await removePropertyFromWishlist(activeWishlistId, String(id));
-      // Keep the shared membership cache (read by every heart-icon toggle
-      // button via useWishlistToggle) in sync with this removal, the same
-      // way useWishlistToggle/WishlistPickerPopup already do on their side.
       setPropertyMembership(activeWishlistId, id, false);
       window.dispatchEvent(new Event("wishlist-membership-updated"));
       await fetchActiveWishlistProperties();
@@ -517,11 +515,17 @@ export default function WishlistPage() {
                       className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group"
                     >
                       <div className="relative h-[190px] overflow-hidden shrink-0">
-                        <img
-                          src={item.image}
-                          alt={item.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                        />
+                        {item.image ? (
+                          <Image
+                            src={item.image}
+                            alt={item.title}
+                            fill
+                            sizes="(max-width: 1024px) 100vw, 50vw"
+                            className="object-cover group-hover:scale-105 transition-transform duration-700"
+                          />
+                        ) : (
+                          <ImagePlaceholder />
+                        )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
                         <span className="absolute bottom-3 left-3 bg-[#3B82F6] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
@@ -549,7 +553,7 @@ export default function WishlistPage() {
                             <span className="truncate">{item.location}</span>
                           </div>
                           <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                            {formatPrice(item.price)} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
+                            EGP {item.price.toLocaleString()} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
                           </div>
                         </div>
 
@@ -662,11 +666,17 @@ export default function WishlistPage() {
                           }`}
                         >
                           <div className="relative h-[190px] overflow-hidden shrink-0">
-                            <img
-                              src={item.image}
-                              alt={item.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                            />
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt={item.title}
+                                fill
+                                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                className="object-cover group-hover:scale-105 transition-transform duration-700"
+                              />
+                            ) : (
+                              <ImagePlaceholder />
+                            )}
 
                             <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
@@ -742,7 +752,7 @@ export default function WishlistPage() {
 
                               <div className="flex flex-col items-end gap-0.5 shrink-0">
                                 <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
-                                  {formatPrice(item.price)}
+                                  EGP {item.price.toLocaleString()}
                                 </span>
                                 <span className="text-[#5E6470] text-[10px] font-medium">
                                   per/night
@@ -750,7 +760,9 @@ export default function WishlistPage() {
                               </div>
                             </div>
 
-                            <button className="w-full bg-[#1B2A41] text-white hover:bg-[#243652] text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mb-4 shadow-sm cursor-pointer">
+                            <button className="w-full bg-[#1B2A41] text-white hover:bg-[#243652] text-[11px] 
+                            font-bold py-2.5 rounded-full uppercase tracking-wider transition-colors mb-4 
+                            shadow-sm cursor-pointer">
                               Check Dates
                             </button>
 
@@ -777,11 +789,13 @@ export default function WishlistPage() {
 
                             {commentData && (
                               <div className="bg-[#F5ECE1]/60 rounded-[20px] p-2.5 px-3 flex items-center gap-2.5 mt-auto">
-                                <div className="w-6.5 h-6.5 rounded-full overflow-hidden bg-gray-200 shrink-0 border border-gray-100">
-                                  <img
+                                <div className="relative w-6.5 h-6.5 rounded-full overflow-hidden bg-gray-200 shrink-0 border border-gray-100">
+                                  <Image
                                     src={getCommenterAvatar(commentData.name)}
                                     alt={commentData.name}
-                                    className="w-full h-full object-cover"
+                                    fill
+                                    sizes="26px"
+                                    className="object-cover"
                                   />
                                 </div>
                                 <div className="text-[11px] text-[#5E6470] leading-snug">
@@ -830,20 +844,26 @@ export default function WishlistPage() {
               </div>
 
               <div className="flex -space-x-2 overflow-hidden shrink-0">
-                <img
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                <Image
+                  className="inline-block rounded-full ring-2 ring-white object-cover"
                   src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&q=80"
                   alt="Omar"
+                  width={26}
+                  height={26}
                 />
-                <img
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                <Image
+                  className="inline-block rounded-full ring-2 ring-white object-cover"
                   src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&q=80"
                   alt="Nour"
+                  width={26}
+                  height={26}
                 />
-                <img
-                  className="inline-block h-6.5 w-6.5 rounded-full ring-2 ring-white object-cover"
+                <Image
+                  className="inline-block rounded-full ring-2 ring-white object-cover"
                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=80&q=80"
                   alt="Sara"
+                  width={26}
+                  height={26}
                 />
               </div>
             </div>
@@ -853,12 +873,18 @@ export default function WishlistPage() {
               {hasChatPair && (
                 <div className="flex items-center justify-between gap-2 py-2 shrink-0">
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-                      <img
-                        src={chatPropA.image}
-                        alt={chatPropA.title}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                      {chatPropA.image ? (
+                        <Image
+                          src={chatPropA.image}
+                          alt={chatPropA.title}
+                          fill
+                          sizes="40px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <ImagePlaceholder />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">
@@ -866,7 +892,7 @@ export default function WishlistPage() {
                       </div>
                       <div className="text-[10px] text-[#5E6470] font-semibold">
                         <span className="text-[#C5A572] mr-0.5">*</span>
-                        {chatPropA.rating.toFixed(1)} - {formatPrice(chatPropA.price)}
+                        {chatPropA.rating.toFixed(1)} - {chatPropA.price.toLocaleString()}
                       </div>
                     </div>
                   </div>
@@ -874,12 +900,18 @@ export default function WishlistPage() {
                   <span className="text-gray-400 font-medium text-[10px] uppercase px-1 shrink-0">vs</span>
 
                   <div className="flex-1 bg-white border border-[#EBEBEB] rounded-xl p-2 flex items-center gap-2 shadow-sm">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0">
-                      <img
-                        src={chatPropB.image}
-                        alt={chatPropB.title}
-                        className="w-full h-full object-cover"
-                      />
+                    <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0">
+                      {chatPropB.image ? (
+                        <Image
+                          src={chatPropB.image}
+                          alt={chatPropB.title}
+                          fill
+                          sizes="40px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <ImagePlaceholder />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="text-[12px] font-bold text-[#1B2A41] truncate leading-none mb-0.5">
@@ -887,7 +919,7 @@ export default function WishlistPage() {
                       </div>
                       <div className="text-[10px] text-[#5E6470] font-semibold">
                         <span className="text-[#C5A572] mr-0.5">*</span>
-                        {chatPropB.rating.toFixed(1)} - {formatPrice(chatPropB.price)}
+                        {chatPropB.rating.toFixed(1)} - {chatPropB.price.toLocaleString()}
                       </div>
                     </div>
                   </div>
@@ -931,7 +963,7 @@ export default function WishlistPage() {
                       </p>
                       <p>
                         <span className="font-bold text-[#1B2A41]">{getShortLabel(chatPropA.title)}:</span>{" "}
-                        {chatPropA.rating.toFixed(1)} star, {formatPrice(chatPropA.price)}/night.
+                        {chatPropA.rating.toFixed(1)} star, EGP {chatPropA.price.toLocaleString()}/night.
                       </p>
                       <p className="font-bold text-[#1B2A41] pt-1">
                         Better value:{" "}
@@ -959,9 +991,13 @@ export default function WishlistPage() {
                     wishlistProperties.slice(0, 6).map((item) => (
                       <div
                         key={item.id}
-                        className="w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                        className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-100 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
                       >
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                        {item.image ? (
+                          <Image src={item.image} alt={item.title} fill sizes="48px" className="object-cover" />
+                        ) : (
+                          <ImagePlaceholder />
+                        )}
                       </div>
                     ))
                   )}

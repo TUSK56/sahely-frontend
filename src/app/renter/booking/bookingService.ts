@@ -89,6 +89,20 @@ export interface BookingItemResponse {
   // breakdown (e.g. an Order-Summary-style display) works from either source
   // without a second type.
   priceBreakdown?: BookingPriceBreakdown;
+  // Raw pass-through fields, kept alongside the derived fields above instead
+  // of replacing them — same raw Booking-entity fields already confirmed
+  // present elsewhere (renter/baseAmount/serviceFee/totalCharged mirror the
+  // owner-side entity in ownerBookingsService.ts; vatPiastres is the camelCase
+  // sibling of the confirmed vat_piastres field on /bookings/calculate).
+  // Optional since only used by the receipt modal, which has no dedicated
+  // API of its own and must read these straight off the booking entity.
+  renter?: { firstName?: string; lastName?: string };
+  reference?: string;
+  baseAmount?: number;
+  serviceFee?: number;
+  vatPiastres?: number;
+  totalCharged?: number;
+  securityDepositPiastres?: number;
 }
 
 export interface ListBookingsResponse {
@@ -208,6 +222,13 @@ function normalizeBookingItem(raw: unknown): BookingItemResponse {
     paymentStatus: String(r.paymentStatus ?? r.payment_status ?? "PENDING"),
     priceBreakdown,
     createdAt: String(r.createdAt ?? r.created_at ?? ""),
+    renter: r.renter as { firstName?: string; lastName?: string } | undefined,
+    reference: (r.reference ?? r.bookingRef ?? r.booking_ref) as string | undefined,
+    baseAmount: typeof r.baseAmount === "number" ? r.baseAmount : undefined,
+    serviceFee: typeof r.serviceFee === "number" ? r.serviceFee : undefined,
+    vatPiastres: typeof r.vatPiastres === "number" ? r.vatPiastres : undefined,
+    totalCharged: typeof r.totalCharged === "number" ? r.totalCharged : undefined,
+    securityDepositPiastres: typeof r.securityDepositPiastres === "number" ? r.securityDepositPiastres : undefined,
   };
 }
 
@@ -530,52 +551,4 @@ export async function useMawsemToken(
     method: "POST",
     body: JSON.stringify(payload),
   });
-}
-// Mirrors the backend's calculateRefundPercent exactly (confirmed live) — a
-// client-side PREVIEW only, shown before the user confirms cancellation.
-// The backend remains the source of truth: this never determines the actual
-// refund, which is computed server-side in POST /bookings/:id/cancel and
-// returned as `refund` in that response.
-export interface CancellationPreview {
-  refundPercent: number;
-  isMawsemGrace: boolean;
-  isGracePeriod: boolean;
-}
-
-export function previewCancellationRefund(
-  booking: Pick<BookingItemResponse, "checkIn" | "createdAt">,
-  mawsemTokenApplied: boolean
-): CancellationPreview {
-  const now = new Date();
-  const checkIn = new Date(booking.checkIn);
-  const createdAt = new Date(booking.createdAt);
-
-  const hoursSinceBooking = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
-  const hoursUntilCheckIn = (checkIn.getTime() - now.getTime()) / (1000 * 60 * 60);
-  const daysUntilCheckIn = hoursUntilCheckIn / 24;
-  const bookingLeadDays = (checkIn.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24);
-
-  // MAWSEM free-cancellation token: 100% if cancelling 48h+ before check-in.
-  if (mawsemTokenApplied && hoursUntilCheckIn >= 48) {
-    return { refundPercent: 100, isMawsemGrace: true, isGracePeriod: false };
-  }
-
-  // Grace period: within 1 hour of booking confirmation, any booking.
-  if (hoursSinceBooking <= 1) {
-    return { refundPercent: 100, isMawsemGrace: false, isGracePeriod: true };
-  }
-
-  // Last-minute booking (made under 7 days before check-in): 0% after grace hour.
-  if (bookingLeadDays < 7) {
-    return { refundPercent: 0, isMawsemGrace: false, isGracePeriod: false };
-  }
-
-  // Booked 7+ days ahead — tiered by how close to check-in the cancellation is.
-  if (daysUntilCheckIn >= 7) {
-    return { refundPercent: 80, isMawsemGrace: false, isGracePeriod: false };
-  }
-  if (daysUntilCheckIn >= 3) {
-    return { refundPercent: 50, isMawsemGrace: false, isGracePeriod: false };
-  }
-  return { refundPercent: 0, isMawsemGrace: false, isGracePeriod: false };
 }

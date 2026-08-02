@@ -44,6 +44,18 @@ export async function getOwnerBookingsByType(type: string): Promise<OwnerBooking
   return Array.isArray(res.data) ? res.data.map(normalizeOwnerBookingMoney) : [];
 }
 
+// Dedicated Requests-tab endpoint — distinct from GET /bookings/owner/bookings
+// above, which backs the Active/Past/Upcoming booking pages. Same raw
+// OwnerBooking entity shape and money normalization, just a different
+// resource for the Requests tabs (Approved/Declined) on the Owner side.
+export async function getOwnerRequestsByType(type: string): Promise<OwnerBooking[]> {
+  const res = await apiFetch<GetOwnerBookingsResponse>(
+    `/bookings/owner/requests?type=${encodeURIComponent(type)}`,
+    { method: "GET" }
+  );
+  return Array.isArray(res.data) ? res.data.map(normalizeOwnerBookingMoney) : [];
+}
+
 function pluralize(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
@@ -556,25 +568,19 @@ export function mapOwnerBookingToApprovedRequest(booking: OwnerBooking, property
   };
 }
 
-// Confirmed against the live backend: GET /bookings/owner/bookings?type=approved
-// does not actually filter server-side — it comes back with a mix of
-// statuses (CONFIRMED, CANCELLED, ...). The real filter has to be the
-// booking's own `status` field, not the `type` query param.
-const CONFIRMED_STATUS = "CONFIRMED";
-const CANCELLED_STATUS = "CANCELLED";
-
-function hasStatus(booking: OwnerBooking, status: string): boolean {
-  return String(booking.status).toUpperCase() === status;
-}
-
+// GET /bookings/owner/bookings?type=approved (the Active/Past/Upcoming
+// endpoint) was confirmed live to NOT filter server-side, which is why that
+// sibling endpoint's cards re-check booking.status client-side. This is a
+// different, dedicated Requests-tab endpoint — confirmed live to already
+// return exactly the requested type's bookings (?type=approved comes back
+// with status "APPROVED", not the old endpoint's mixed CONFIRMED/CANCELLED
+// bag) — so no extra client-side status filter is applied on top of it.
 export async function getApprovedOwnerRequestCards(): Promise<ApprovedRequest[]> {
   const [bookings, propertiesById] = await Promise.all([
-    getOwnerBookingsByType("approved"),
+    getOwnerRequestsByType("approved"),
     getOwnerPropertiesById(),
   ]);
-  return bookings
-    .filter((booking) => hasStatus(booking, CONFIRMED_STATUS))
-    .map((booking) => mapOwnerBookingToApprovedRequest(booking, propertiesById.get(booking.propertyId)));
+  return bookings.map((booking) => mapOwnerBookingToApprovedRequest(booking, propertiesById.get(booking.propertyId)));
 }
 
 // `specialRequests` is the guest's own note, not the owner's decline reason,
@@ -597,10 +603,8 @@ export function mapOwnerBookingToDeclinedRequest(booking: OwnerBooking, property
 
 export async function getDeclinedOwnerRequestCards(): Promise<DeclinedRequest[]> {
   const [bookings, propertiesById] = await Promise.all([
-    getOwnerBookingsByType("declined"),
+    getOwnerRequestsByType("declined"),
     getOwnerPropertiesById(),
   ]);
-  return bookings
-    .filter((booking) => hasStatus(booking, CANCELLED_STATUS))
-    .map((booking) => mapOwnerBookingToDeclinedRequest(booking, propertiesById.get(booking.propertyId)));
+  return bookings.map((booking) => mapOwnerBookingToDeclinedRequest(booking, propertiesById.get(booking.propertyId)));
 }

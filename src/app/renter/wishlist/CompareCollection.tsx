@@ -3,7 +3,6 @@
 import React from "react";
 import { Star, X, Loader2 } from "lucide-react";
 import { WishlistItem } from "@/src/lib/wishlistStore";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
 
 interface CompareCollectionProps {
   properties: WishlistItem[];
@@ -60,11 +59,10 @@ const getShortName = (title: string) => {
 export default function CompareCollection({
   properties,
   onClose,
-  collectionName = "BEACH TRIP 2026",
+  collectionName = "Your Collection",
   isLoading = false,
   error = null,
 }: CompareCollectionProps) {
-  const { formatPrice } = useCurrency();
   // Merge comments from all selected properties
   const comparedComments: CommentItem[] = [];
   properties.forEach((p) => {
@@ -91,18 +89,13 @@ export default function CompareCollection({
       getValue: (p: WishlistItem) => p.location,
     },
     {
+      // `badge` is already the real propertyType from the API (see
+      // mapApiPropertyToWishlistItem) — this used to re-guess the type by
+      // string-matching the title instead, which could easily disagree with
+      // the property's actual type (e.g. a villa named "Ocean Suite" would
+      // have shown "Suite").
       label: "Type",
-      getValue: (p: WishlistItem) => {
-        const titleLower = p.title.toLowerCase();
-        const catLower = (p.category || "").toLowerCase();
-        if (titleLower.includes("villa") || catLower.includes("villa")) return "Villa";
-        if (titleLower.includes("loft") || catLower.includes("loft")) return "Loft";
-        if (titleLower.includes("chalet") || catLower.includes("chalet")) return "Chalet";
-        if (titleLower.includes("penthouse") || catLower.includes("penthouse")) return "Penthouse";
-        if (titleLower.includes("suite") || catLower.includes("suite")) return "Suite";
-        if (titleLower.includes("mansion") || catLower.includes("mansion")) return "Mansion";
-        return "Apartment";
-      },
+      getValue: (p: WishlistItem) => p.badge || "—",
     },
     {
       label: "Rating",
@@ -114,35 +107,19 @@ export default function CompareCollection({
       ),
     },
     {
-      label: "Bedrooms · Beds",
-      getValue: (p: WishlistItem) => {
-        const bedsCount = p.beds || 3;
-        return `${bedsCount} bdr · ${bedsCount + 2} beds`;
-      },
+      // "Beds" (distinct from bedrooms) isn't a real field anywhere in this
+      // API — this used to fabricate one as `bedrooms + 2`. Bedrooms is the
+      // only real number here.
+      label: "Bedrooms",
+      getValue: (p: WishlistItem) => `${p.beds} Bedrooms`,
     },
     {
       label: "Bathrooms",
       getValue: (p: WishlistItem) => `${p.baths || 2} Baths`,
     },
-    {
-      label: "View",
-      getValue: (p: WishlistItem) => {
-        const titleLower = p.title.toLowerCase();
-        if (titleLower.includes("sea") || titleLower.includes("azur") || titleLower.includes("horizon") || titleLower.includes("ocean")) {
-          return "Sea view";
-        }
-        if (titleLower.includes("lagoon") || titleLower.includes("sanctuary")) {
-          return "Lagoon view";
-        }
-        if (titleLower.includes("dune") || titleLower.includes("golden")) {
-          return "Dune view";
-        }
-        if (titleLower.includes("pool") || titleLower.includes("paradise")) {
-          return "Pool view";
-        }
-        return "Sea view";
-      },
-    },
+    // "View" row removed — it guessed a sea/lagoon/dune/pool view purely by
+    // string-matching the property title, with no real field backing it at
+    // all (not even a fallback field name, unlike every other row here).
     {
       label: "Pool",
       getValue: (p: WishlistItem) => (
@@ -151,19 +128,16 @@ export default function CompareCollection({
         </span>
       ),
     },
-    {
-      label: "Amenities",
-      getValue: (p: WishlistItem) => {
-        return p.pool ? "Private Pool, WiFi, AC, Beach Access" : "WiFi, AC, Beach Access";
-      },
-    },
-    {
-      label: "Availability",
-      getValue: (p: WishlistItem) => {
-        if (p.availabilityStatus === "anytime" || !p.availability) return "Available Anytime";
-        return p.availability;
-      },
-    },
+    // "Amenities" row removed — it rendered the same fixed "WiFi, AC, Beach
+    // Access" text (plus "Private Pool" from the real Pool row above) for
+    // every property regardless of what the property actually offers; there
+    // is no real amenities field on this endpoint's response to source it
+    // from instead.
+    // "Availability" row removed — see mapApiPropertyToWishlistItem's
+    // `availability`/`availabilityStatus` fields, which are hardcoded to
+    // "Available Anytime" for every property with no real signal behind
+    // them either; flagged for a follow-up decision rather than fixed here
+    // since it also affects the main wishlist grid, not just this table.
   ];
 
   return (
@@ -242,11 +216,21 @@ export default function CompareCollection({
                         >
                           {/* Cover Image + Overlaid Name */}
                           <div className="relative h-[180px] rounded-[24px] overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-[#1B2A41]/5 mb-4 bg-white group">
-                            <img
-                              src={p.image}
-                              alt={p.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                            />
+                            {p.image ? (
+                              <img
+                                src={p.image}
+                                alt={p.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+                                  <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+                                  <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+                                  <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+                                </svg>
+                              </div>
+                            )}
                             <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/90 via-[#1B2A41]/20 to-transparent pointer-events-none" />
                             <div className="absolute bottom-4 left-5 right-5 z-10">
                               <h3 className="font-bold text-white text-[18px] leading-tight block truncate">
@@ -258,7 +242,7 @@ export default function CompareCollection({
                           {/* Price */}
                           <div className="mb-3 px-1">
                             <span className="text-[#C5A572] font-extrabold text-[16px]">
-                              {formatPrice(p.price)}
+                              EGP {p.price.toLocaleString()}
                             </span>
                             <span className="text-[12px] font-medium text-[#5E6470]"> / night</span>
                           </div>

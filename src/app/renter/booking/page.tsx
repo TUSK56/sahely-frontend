@@ -23,14 +23,13 @@ import {
 } from "@/src/lib/bookingReviewsStore";
 import {
   getMyBookings,
-  getBookingReceipt,
   getBookingById,
   type BookingItemResponse,
   type BookingDetailResponse,
 } from "@/src/app/renter/booking/bookingService";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
-import { formatCurrency, formatDate, formatPropertyTime } from "@/src/lib/utils";
+import { formatCurrency, formatDate, formatPropertyTime, piastresToEgp } from "@/src/lib/utils";
 import {
   classifyBookings,
   selectPrimaryBooking,
@@ -226,13 +225,14 @@ function ActiveBookingCard({ booking, property, onPaid }: ActiveBookingCardProps
     </div>
   );
 }
+
 interface UpcomingBookingCardProps {
   booking: BookingItemResponse;
   highlighted?: boolean;
 }
 
-
-function UpcomingBookingCard({booking, highlighted }: UpcomingBookingCardProps) {
+function UpcomingBookingCard({
+ booking, highlighted }: UpcomingBookingCardProps) {
   const { basePath } = useRoleBasePath();
   const [property, setProperty] = useState<Property | null>(null);
 
@@ -368,12 +368,11 @@ return (
 
 interface RequestBookingCardProps {
   booking: BookingItemResponse;
+  onPaid: () => void;
   highlighted?: boolean;
-  onPaid?: () => void;
-  showPayButton?: boolean;
 }
 
-function RequestBookingCard({ booking, onPaid, highlighted, showPayButton }: RequestBookingCardProps) {
+function RequestBookingCard({ booking, onPaid, highlighted }: RequestBookingCardProps) {
   const [property, setProperty] = useState<Property | null>(null);
 
   useEffect(() => {
@@ -415,101 +414,85 @@ console.log({
   property,
   payable: isBookingPayable(booking),
 });
- return (
-  <div
-    data-booking-id={booking.id}
-    className={`bg-white rounded-2xl overflow-hidden border h-[160px] shadow-sm cursor-pointer
-      flex hover:shadow-md transition-shadow group ${
-      highlighted
-        ? "border-[#C5A572] ring-2 ring-[#C5A572]/40"
-        : "border-[#EDEBE6]"
-    }`}
-  >
+  return (
     <div
-      className="relative w-40 sm:w-40 shrink-0 overflow-hidden"
-      style={{ minHeight: 150 }}
+      data-booking-id={booking.id}
+      className={`bg-white rounded-2xl overflow-hidden border shadow-sm flex 
+        hover:shadow-lg hover:-translate-y-0.5 transition-all
+         duration-300 group ${
+        highlighted ? "border-[#C5A572] ring-2 ring-[#C5A572]/40" : "border-[#EDEBE6]"
+      }`}
     >
-      {image ? (
-        <>
-          <img
-            src={image}
-            alt={title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
-        </>
-      ) : (
-        <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-            <rect
-              x="3"
-              y="3"
-              width="18"
-              height="18"
-              rx="2"
-              stroke="currentColor"
-              strokeWidth="1.5"
+      <div className="relative w-[38%] min-w-[32px] shrink-0
+       overflow-hidden cursor-pointer" style={{ minHeight: 150 }}>
+        {image ? (
+
+          <>
+            <img
+              src={image}
+              alt={booking.title}
+              className="w-full h-full object-cover group-hover:scale-105 
+              transition-transform duration-500"
             />
-            <circle
-              cx="8.5"
-              cy="8.5"
-              r="1.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M21 15l-5-5L5 21"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-          </svg>
+            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t
+             from-black/35 to-transparent pointer-events-none" />
+          </>
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-[#EAEAEA] text-[#B8BCC4]">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col p-4 sm:p-5 flex-1 min-w-0 gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <p className="font-bold text-[#1A1A1A] text-[13px] leading-snug line-clamp-2 min-h-[36px] min-w-0">
+            {title}
+          </p>
+          <span className={`text-[9px] font-bold px-2.5 py-1 rounded-full shrink-0 tracking-wide ${statusBadgeStyle}`}>
+            {statusBadge}
+          </span>
         </div>
-      )}
-    </div>
-
-    <div className="flex flex-col p-3 sm:p-4 flex-1 min-w-0">
-      <div className="flex justify-between gap-1.5 mb-0.5">
-        <p className="font-semibold text-[#1A1A1A] text-sm leading-tight truncate">
-          {title}
-        </p>
-
-        <span
-          className={`text-[10px] font-bold px-3 py-1 rounded-full shrink-0 ${statusBadgeStyle}`}
+        <p
+          className={`text-[#9CA3AF] text-xs flex items-center gap-1 -mt-1 ${
+            location ? "" : "invisible"
+          }`}
+          aria-hidden={!location}
         >
-          {statusBadge}
-        </span>
-      </div>
-
-      <p
-        className={`text-[#5E6470] text-xs flex items-center gap-1 mb-1.5 ${
-          location ? "" : "invisible"
-        }`}
-        aria-hidden={!location}
-      >
-        <MapPin className="w-3 h-3 shrink-0" />
-        <span className="truncate">{location}</span>
-      </p>
-
-      <span className="text-[#C5A572] text-xs font-medium">
-        {checkInLabel} – {checkOutLabel}
-      </span>
-
-      <div className="mt-auto pt-2.5 border-t border-gray-50 flex items-center justify-between gap-3">
-        <p className="text-sm font-bold text-[#1A1A1A] whitespace-nowrap">
-          {formatCurrency(booking.totalPrice, booking.currency)}
+          <MapPin className="w-3 h-3 shrink-0" />
+          <span className="truncate">{location}</span>
         </p>
-{showPayButton && isBookingPayable(booking) && onPaid && (
-  <PayNowButton
-    bookingId={booking.id}
-    onPaid={onPaid}
-     className="rounded-full bg-[#1B2A41] px-4 py-2 text-xs font-semibold text-white hover:bg-[#243652]"
 
-  />
-)}
+        <span className="text-[#C5A572] text-xs font-medium">
+          {checkInLabel} – {checkOutLabel}
+        </span>
+
+        <div className="mt-auto pt-3 border-t border-gray-50 flex flex-col gap-2.5">
+          <p className="text-black text-sm font-bold ">
+            {formatCurrency(booking.totalPrice, booking.currency)}
+          </p>
+          {isBookingPayable(booking) ? (
+            <PayNowButton
+              bookingId={booking.id}
+              onPaid={onPaid}
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#1B2A41] py-2.5 text-xs font-bold text-white transition-all duration-200 hover:bg-[#243552] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+            />
+          ) : (
+            <div
+              className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold invisible"
+              aria-hidden="true"
+            >
+              Pay Now
+            </div>
+          )}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
 }
 
 interface PastStaysTableProps {
@@ -578,20 +561,15 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
     };
   }, [bookings]);
 
-  const handleViewReceipt = async (id: string) => {
+  const handleViewReceipt = (id: string) => {
     setLoadingReceiptId(id);
 
-    try {
-      const response = await getBookingReceipt(id);
-
-      if (response.success) {
-        setSelectedReceipt(response.data);
-      }
-    } catch (err) {
-      alert("Failed to load receipt from backend API.");
-    } finally {
-      setLoadingReceiptId(null);
+    const booking = bookings.find((b) => b.id === id);
+    if (booking) {
+      setSelectedReceipt({ ...booking, property: properties[booking.propertyId] });
     }
+
+    setLoadingReceiptId(null);
   };
   return (
     <div className="bg-white rounded-2xl border border-[#EDEBE6] shadow-sm overflow-hidden">
@@ -829,42 +807,44 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Property</span>
                 <span className="font-semibold">
-                  {selectedReceipt.property_name}
+                  {selectedReceipt.property?.title ?? selectedReceipt.title}
                 </span>
               </div>
 
-              <div className="flex justify-between">
+              {/* <div className="flex justify-between">
                 <span className="text-[#5E6470]">Guest</span>
                 <span className="font-semibold">
-                  {selectedReceipt.guest_name}
+                  {`${selectedReceipt.renter?.firstName ?? ""} ${selectedReceipt.renter?.lastName ?? ""}`.trim()}
+                </span>
+              </div> */}
+
+              <div className="flex justify-between">
+                <span className="text-[#5E6470]">Guests</span>
+                <span className="font-semibold">
+                  {`${selectedReceipt.numberOfGuests ?? 0} ${
+                    (selectedReceipt.numberOfGuests ?? 0) === 1 ? "Guest" : "Guests"
+                  }`}
                 </span>
               </div>
 
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Reference</span>
                 <span className="font-semibold">
-                  {selectedReceipt.booking_ref}
+                  {selectedReceipt.reference}
                 </span>
               </div>
 
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Check-In</span>
                 <span className="font-semibold">
-                  {new Date(selectedReceipt.check_in).toLocaleDateString()}
+                  {new Date(selectedReceipt.checkIn).toLocaleDateString()}
                 </span>
               </div>
 
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Check-Out</span>
                 <span className="font-semibold">
-                  {new Date(selectedReceipt.check_out).toLocaleDateString()}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-[#5E6470]">Method</span>
-                <span className="font-semibold capitalize">
-                  {selectedReceipt.payment_method}
+                  {new Date(selectedReceipt.checkOut).toLocaleDateString()}
                 </span>
               </div>
 
@@ -873,32 +853,30 @@ function PastStaysTable({ bookings }: PastStaysTableProps) {
               <div className="flex justify-between">
                 <span className="text-[#5E6470]">Subtotal</span>
                 <span>
-                  {selectedReceipt.currency}{" "}
-                  {(selectedReceipt.subtotal ?? 0).toLocaleString()}
+                  {piastresToEgp(selectedReceipt.baseAmount ?? 0).toLocaleString()}
                 </span>
               </div>
 
               <div className="flex justify-between">
-                <span className="text-[#5E6470]">Service Fee</span>
+                <span className="text-[#5E6470]">VAT</span>
                 <span>
-                  {selectedReceipt.currency}{" "}
-                  {(selectedReceipt.service_fee ?? 0).toLocaleString()}
+                  {piastresToEgp(selectedReceipt.vatPiastres ?? 0).toLocaleString()}
                 </span>
               </div>
 
-              <div className="flex justify-between">
-                <span className="text-[#5E6470]">VAT (14%)</span>
-                <span>
-                  {selectedReceipt.currency}{" "}
-                  {(selectedReceipt.vat ?? 0).toLocaleString()}
-                </span>
-              </div>
+              {piastresToEgp(selectedReceipt.securityDepositPiastres ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#5E6470]">Security Deposit</span>
+                  <span>
+                    {piastresToEgp(selectedReceipt.securityDepositPiastres ?? 0).toLocaleString()}
+                  </span>
+                </div>
+              )}
 
               <div className="border-t pt-2 flex justify-between font-bold text-[#1B2A41]">
                 <span>Total Paid</span>
                 <span>
-                  {selectedReceipt.currency}{" "}
-                  {(selectedReceipt.total ?? 0).toLocaleString()}
+                  {piastresToEgp(selectedReceipt.totalCharged ?? 0).toLocaleString()}
                 </span>
               </div>
             </div>
@@ -1228,11 +1206,12 @@ function BookingsPageContent() {
                     </h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {pendingBookings.map((b) => (
-                       <RequestBookingCard
-  booking={b}
-  highlighted={b.id === highlightBookingId}
-  showPayButton={false}
-/>
+                        <RequestBookingCard
+                          key={b.id}
+                          booking={b}
+                          onPaid={fetchBookings}
+                          highlighted={b.id === highlightBookingId}
+                        />
                       ))}
                     </div>
                   </section>
@@ -1247,11 +1226,11 @@ function BookingsPageContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {awaitingPaymentBookings.map((b) => (
                         <RequestBookingCard
-  booking={b}
-  onPaid={fetchBookings}
-  highlighted={b.id === highlightBookingId}
-  showPayButton={true}
-/>
+                          key={b.id}
+                          booking={b}
+                          onPaid={fetchBookings}
+                          highlighted={b.id === highlightBookingId}
+                        />
                       ))}
                     </div>
                   </section>

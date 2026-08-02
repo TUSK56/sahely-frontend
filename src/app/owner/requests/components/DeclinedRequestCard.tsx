@@ -35,11 +35,11 @@ export function DeclinedRequestCard({ request }: DeclinedRequestCardProps) {
         </span>
       </div>
 
-      <div className="mt-3 rounded-xl bg-[#FFDAD666] px-3 py-3 border border-[#BA1A1A1A]">
+      {/* <div className="mt-3 rounded-xl bg-[#FFDAD666] px-3 py-3 border border-[#BA1A1A1A]">
         <p className="text-xs font-semibold text-[#BA1A1A]">
           Reason: {request.reason}
         </p>
-      </div>
+      </div> */}
     </div>
   );
 }

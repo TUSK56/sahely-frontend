@@ -27,7 +27,8 @@ import { getOwnerMonthlyRevenue } from "@/src/services/ownerWalletService";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
-import { useCurrency } from "@/src/features/context/CurrencyContext";
+
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
 
 function formatCompactEgp(amount: number): string {
   if (amount >= 1000) return `${(amount / 1000).toFixed(1)}k`;
@@ -36,7 +37,6 @@ function formatCompactEgp(amount: number): string {
 
 function PropertyCard({ property }: { property: WishlistItem }) {
   const router = useRouter();
-  const { formatPrice } = useCurrency();
   const { wishlisted, toggle } = useWishlistToggle(property.id);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
@@ -105,7 +105,7 @@ function PropertyCard({ property }: { property: WishlistItem }) {
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <div>
             <span className="text-[#1A1A1A] font-bold text-sm">
-              {formatPrice(property.price)}
+              EGP {property.price.toLocaleString()}
             </span>
             <span className="text-[#5E6470] text-xs"> / night</span>
           </div>
@@ -550,7 +550,10 @@ export default function OwnerDashboardPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                {previewRequests.map((req) => (
+                {previewRequests.map((req) => {
+                 console.log("Request:", req);
+  console.log("guestAvatar:", req.guestAvatar);
+                return(
                   <div
                     key={req.id}
                     className="bg-white rounded-2xl px-6 py-4 shadow-sm border border-gray-100 flex items-center justify-between"
@@ -560,12 +563,13 @@ export default function OwnerDashboardPage() {
                       className="flex items-center gap-3 min-w-0"
                     >
                       <img
-                        src={req.guestAvatar || "/images/profileInfo.jpg"}
+                        src={req.guestAvatar || DEFAULT_AVATAR_URL}
                         alt={req.guestName}
                         className="w-11 h-11 rounded-full object-cover"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
-                          e.currentTarget.src = "/images/profileInfo.jpg";
+                          e.currentTarget.src = DEFAULT_AVATAR_URL;
+
                         }}
                       />
                       <div>
@@ -602,9 +606,11 @@ export default function OwnerDashboardPage() {
                       </button>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
+                
+)})
+  }  </div>
+              
+                )}
           </div>
 
           {/* Portfolio Insights */}
