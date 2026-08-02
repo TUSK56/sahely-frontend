@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, History, Bookmark, User, Sparkles, Settings, MessageSquare } from "lucide-react";
+import { Plus, History, Bookmark, User, Sparkles, Settings, MessageSquare, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export interface InquiryThread {
@@ -17,6 +17,7 @@ interface ConciergeSidebarProps {
   onNewInquiry: () => void;
   onBookTour?: () => void;
   userRole?: "renter" | "owner" | "broker";
+  onClose?: () => void;
 }
 
 export default function ConciergeSidebar({
@@ -26,6 +27,7 @@ export default function ConciergeSidebar({
   onNewInquiry,
   onBookTour,
   userRole = "renter",
+  onClose,
 }: ConciergeSidebarProps) {
   const router = useRouter();
 
@@ -42,15 +44,26 @@ export default function ConciergeSidebar({
       ];
 
   return (
-    <div className="w-[280px] border-r border-[#1B2A41]/10 bg-white flex flex-col h-full shrink-0 select-none">
+    <div className="w-[280px] max-w-[85vw] border-r border-[#1B2A41]/10 bg-white flex flex-col h-full shrink-0 select-none">
       {/* Sidebar Header */}
-      <div className="px-6 pt-7 pb-6">
-        <h2 className="text-[21px] font-extrabold text-[#C5A572] leading-tight font-serif tracking-tight">
-          Sahely Concierge
-        </h2>
-        <p className="text-[11px] font-semibold text-[#9AA1AC] tracking-wider uppercase mt-1">
-          Premium Assistant
-        </p>
+      <div className="px-6 pt-7 pb-6 flex items-center justify-between">
+        <div>
+          <h2 className="text-[21px] font-extrabold text-[#C5A572] leading-tight font-serif tracking-tight">
+            Sahely Concierge
+          </h2>
+          <p className="text-[11px] font-semibold text-[#9AA1AC] tracking-wider uppercase mt-1">
+            Premium Assistant
+          </p>
+        </div>
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="md:hidden p-1.5 text-[#9AA1AC] hover:text-[#1B2A41] hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+            title="Close navigation"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Action: New Inquiry */}
