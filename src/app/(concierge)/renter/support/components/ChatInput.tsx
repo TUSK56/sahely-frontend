@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Image as ImageIcon, Send } from "lucide-react";
+import { Mic, Send } from "lucide-react";
 import { useState, useEffect, useRef, KeyboardEvent } from "react";
 
 interface ChatInputProps {
@@ -8,7 +8,6 @@ interface ChatInputProps {
   disabled?: boolean;
   placeholder?: string;
   onAttachClick?: () => void;
-  onImageUploadClick?: () => void;
   onMicClick?: () => void;
 }
 
@@ -17,7 +16,6 @@ export default function ChatInput({
   disabled = false,
   placeholder = "Type your request...",
   onAttachClick,
-  onImageUploadClick,
   onMicClick,
 }: ChatInputProps) {
   const [text, setText] = useState("");
@@ -156,15 +154,6 @@ export default function ChatInput({
           }`}
         >
           <Mic className="w-4 h-4" />
-        </button>
-
-        {/* Image Upload Action */}
-        <button
-          type="button"
-          onClick={onImageUploadClick}
-          className="w-8.5 h-8.5 rounded-full hover:bg-gray-100 flex items-center justify-center text-[#5E6470] cursor-pointer transition-colors"
-        >
-          <ImageIcon className="w-4 h-4" />
         </button>
 
         {/* Send Action */}
