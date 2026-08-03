@@ -39,3 +39,59 @@ html[dir="rtl"] {
 html[dir="rtl"] .rtl-flip {
   transform: rotate(180deg);
 }
+
+/* ── Identity-verification action buttons ────────────────────────── */
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+  background-color: #1b2a41;
+  border: none;
+  border-radius: 0.75rem;          /* rounded-xl */
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.primary-button:hover {
+  background-color: #243652;
+}
+
+.primary-button:active {
+  background-color: #162234;
+  transform: scale(0.98);
+}
+
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1b2a41;
+  background-color: transparent;
+  border: 1px solid #edebe6;
+  border-radius: 0.75rem;          /* rounded-xl */
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.secondary-button:hover {
+  background-color: #f9fafb;       /* gray-50 */
+}
+
+.secondary-button:active {
+  background-color: #f3f4f6;       /* gray-100 */
+  transform: scale(0.98);
+}
