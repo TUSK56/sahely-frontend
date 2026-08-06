@@ -121,7 +121,7 @@ const initialAddedAmenities: Amenity[] = [
   { id: "ac", label: "Air conditioning (all rooms)", icon: Snowflake },
   { id: "tv", label: "Smart TV", icon: Tv },
   { id: "pool", label: "Private pool", icon: Waves },
-  { id: "wifi", label: "WiFi 200 Mbps", icon: Wifi },
+  { id: "wifi", label: "WiFi 200", icon: Wifi },
   { id: "kitchen", label: "Fully equipped kitchen", icon: UtensilsCrossed },
   { id: "cleaning", label: "Cleaning before arrival", icon: Sparkles },
 ];
@@ -511,6 +511,7 @@ export default function AddNewPropertyPage() {
   const [step, setStep] = useState(1);
   const [info, setInfo] = useState<BasicInfo>(initialBasicInfo);
   const [locationInfo, setLocationInfo] = useState<LocationInfo>(initialLocationInfo);
+  const [mapSearchSubmitKey, setMapSearchSubmitKey] = useState(0);
   const [addedAmenities, setAddedAmenities] = useState<Amenity[]>(initialAddedAmenities);
   const [suggestedAmenities, setSuggestedAmenities] = useState<Amenity[]>(initialSuggestedAmenities);
   const [coverPhoto, setCoverPhoto] = useState<ImageInfo | null>(null);
@@ -957,6 +958,12 @@ const handlePublish = async () => {
                     <input
                       value={locationInfo.addressSearch}
                       onChange={(e) => updateLocation("addressSearch", e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          setMapSearchSubmitKey((k) => k + 1);
+                        }
+                      }}
                       placeholder="Search Marassi, Hacienda, Ras El Hekma..."
                       className="w-full text-sm border border-[#EDE8E0] rounded-xl pl-11 pr-4 py-3 outline-none focus:border-[#C5A572] transition-colors bg-[#FAFAF8] placeholder-[#B8B8B8] text-[#1A1A1A]"
                     />
@@ -967,7 +974,14 @@ const handlePublish = async () => {
                   value={locationInfo.coords}
                   onChange={(coords) => updateLocation("coords", coords)}
                   searchQuery={locationInfo.addressSearch}
-                  onAddressResolved={(label) => updateLocation("resolvedAddress", label)}
+                  searchSubmitKey={mapSearchSubmitKey}
+                  onAddressResolved={(label) => {
+                    setLocationInfo((prev) => ({
+                      ...prev,
+                      resolvedAddress: label,
+                      addressSearch: label,
+                    }));
+                  }}
                 />
 
                 {locationInfo.resolvedAddress && (

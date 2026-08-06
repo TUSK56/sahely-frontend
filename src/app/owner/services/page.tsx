@@ -178,6 +178,7 @@ function topRightBadgeClass(type: TopRightBadgeType) {
 export default function ServicesPage() {
   const [showBanner, setShowBanner] = useState(true);
   const [activeTab, setActiveTab] = useState("ALL SERVICES");
+  const [viewerImage, setViewerImage] = useState<{ src: string; alt: string } | null>(null);
 
   return (
     <div className="min-h-screen flex bg-[rgb(245,240,232)] owner-services w-full">
@@ -294,6 +295,14 @@ export default function ServicesPage() {
                 >
                   {/* Image */}
                   <div className="relative h-[220px] w-full overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setViewerImage({ src: card.image, alt: card.title })
+                      }
+                      className="absolute inset-0 z-[1] cursor-zoom-in"
+                      aria-label={`View ${card.title} image`}
+                    />
                     <img
                       src={card.image}
                       alt={card.title}
@@ -415,6 +424,31 @@ export default function ServicesPage() {
           </div>
         </div>
       </main>
+
+      {viewerImage && (
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setViewerImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Service image viewer"
+        >
+          <button
+            type="button"
+            aria-label="Close image viewer"
+            onClick={() => setViewerImage(null)}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+          <img
+            src={viewerImage.src}
+            alt={viewerImage.alt}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 }

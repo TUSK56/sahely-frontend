@@ -219,7 +219,10 @@
                 <button
                   onClick={() => {
                     const params = new URLSearchParams();
-                    if (searchLocation) params.set("location", searchLocation);
+                    if (searchLocation.trim()) {
+                      params.set("q", searchLocation.trim());
+                      params.set("location", searchLocation.trim());
+                    }
                     if (dates) params.set("dates", dates);
                     if (guests) params.set("guests", guests);
                     router.push(`/renter/search?${params.toString()}`);

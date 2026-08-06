@@ -160,6 +160,17 @@ export default function CompareCollection({
     },
   ];
 
+  const columnCount = properties.length;
+  const stackComments = columnCount > 2;
+  const columnWidthClass =
+    columnCount <= 2
+      ? "w-[280px] min-w-[240px] max-w-[320px]"
+      : columnCount === 3
+        ? "w-[220px] min-w-[200px] max-w-[240px]"
+        : "w-[180px] min-w-[160px] max-w-[200px]";
+  const imageHeightClass = columnCount <= 2 ? "h-[180px]" : "h-[130px]";
+  const titleSizeClass = columnCount <= 2 ? "text-[18px]" : "text-[14px]";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8 animate-fade-in"
@@ -182,6 +193,11 @@ export default function CompareCollection({
             </h2>
             <p className="text-[12px] text-[#5E6470] font-bold tracking-wider uppercase mt-0.5">
               {collectionName}
+              {columnCount > 0 && (
+                <span className="normal-case tracking-normal font-medium text-[#9AA1AC]">
+                  {" "}· {columnCount} properties
+                </span>
+              )}
             </p>
           </div>
           <button
@@ -193,47 +209,51 @@ export default function CompareCollection({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <div
+          className={`flex-1 flex overflow-hidden ${
+            stackComments ? "flex-col" : "flex-col md:flex-row"
+          }`}
+        >
           {/* Main Comparison Table Area */}
-          <div className="flex-1 overflow-x-auto overflow-y-auto p-8">
+          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 sm:p-6 md:p-8">
             <div className="min-w-max">
-              <table className="w-full border-collapse text-left">
+              <table className="w-full border-collapse text-left table-fixed">
                 <thead>
                   <tr className="border-b border-[#1B2A41]/10 bg-white">
                     {/* Empty top-left cell */}
-                    <th className="py-6 px-6 w-[200px] sticky left-0 z-30 bg-white border-r border-[#1B2A41]/5"></th>
+                    <th className="py-4 px-4 sm:py-6 sm:px-6 w-[140px] sm:w-[180px] sticky left-0 z-30 bg-white border-r border-[#1B2A41]/5"></th>
                     {properties.map((p) => {
                       const shortName = getShortName(p.title);
                       return (
                         <th
                           key={p.id}
-                          className="py-6 px-6 w-[320px] max-w-[320px] bg-white align-top"
+                          className={`py-4 px-3 sm:py-6 sm:px-4 bg-white align-top ${columnWidthClass}`}
                         >
                           {/* Cover Image + Overlaid Name */}
-                          <div className="relative h-[180px] rounded-[24px] overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-[#1B2A41]/5 mb-4 bg-white group">
+                          <div className={`relative ${imageHeightClass} rounded-[20px] overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-[#1B2A41]/5 mb-3 bg-white group`}>
                             <img
                               src={p.image ?? ""}
                               alt={p.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/90 via-[#1B2A41]/20 to-transparent pointer-events-none" />
-                            <div className="absolute bottom-4 left-5 right-5 z-10">
-                              <h3 className="font-bold text-white text-[18px] leading-tight block truncate">
+                            <div className="absolute bottom-3 left-3 right-3 z-10">
+                              <h3 className={`font-bold text-white ${titleSizeClass} leading-tight block truncate`}>
                                 {p.title}
                               </h3>
                             </div>
                           </div>
 
                           {/* Price */}
-                          <div className="mb-3 px-1">
-                            <span className="text-[#C5A572] font-extrabold text-[16px]">
+                          <div className="mb-2 px-1">
+                            <span className="text-[#C5A572] font-extrabold text-[14px] sm:text-[16px]">
                               EGP {p.price.toLocaleString()}
                             </span>
-                            <span className="text-[12px] font-medium text-[#5E6470]"> / night</span>
+                            <span className="text-[11px] font-medium text-[#5E6470]"> / night</span>
                           </div>
 
                           {/* BOOK button */}
-                          <button className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white text-[12px] font-extrabold py-3.5 px-4 rounded-xl uppercase tracking-wider transition-colors cursor-pointer border border-[#1B2A41] shadow-sm">
+                          <button className="w-full bg-[#1B2A41] hover:bg-[#243652] text-white text-[11px] sm:text-[12px] font-extrabold py-3 px-3 rounded-xl uppercase tracking-wider transition-colors cursor-pointer border border-[#1B2A41] shadow-sm truncate">
                             BOOK {shortName}
                           </button>
                         </th>
@@ -251,14 +271,14 @@ export default function CompareCollection({
                         className={`${bgClass} transition-colors border-b border-[#1B2A41]/5`}
                       >
                         {/* Label column - sticky so it remains visible while scrolling horizontally */}
-                        <td className="py-4 px-6 font-bold text-[#5E6470] text-[12px] uppercase tracking-wider sticky left-0 z-20 bg-inherit border-r border-[#1B2A41]/5">
+                        <td className="py-3 px-4 sm:py-4 sm:px-6 font-bold text-[#5E6470] text-[11px] sm:text-[12px] uppercase tracking-wider sticky left-0 z-20 bg-inherit border-r border-[#1B2A41]/5">
                           {row.label}
                         </td>
                         {/* Value cells */}
                         {properties.map((p) => (
                           <td
                             key={p.id}
-                            className="py-4 px-6 text-[13px] font-medium align-middle"
+                            className={`py-3 px-3 sm:py-4 sm:px-4 text-[12px] sm:text-[13px] font-medium align-middle ${columnWidthClass}`}
                           >
                             {row.getValue(p)}
                           </td>
@@ -271,18 +291,24 @@ export default function CompareCollection({
             </div>
           </div>
 
-          {/* Collection Comments Panel (Rightmost) */}
-          <div className="w-full md:w-[380px] shrink-0 border-t md:border-t-0 md:border-l border-[#1B2A41]/10 bg-white flex flex-col h-full overflow-hidden">
+          {/* Collection Comments Panel */}
+          <div
+            className={`w-full shrink-0 border-t md:border-t-0 bg-white flex flex-col overflow-hidden ${
+              stackComments
+                ? "max-h-[34%] border-t border-[#1B2A41]/10"
+                : "md:w-[320px] lg:w-[380px] md:border-l border-[#1B2A41]/10 h-full"
+            }`}
+          >
             {/* Header */}
-            <div className="p-6 border-b border-[#1B2A41]/10 shrink-0 bg-white">
-              <h3 className="text-[18px] font-bold text-[#1B2A41]">Collection comments</h3>
+            <div className="p-4 sm:p-6 border-b border-[#1B2A41]/10 shrink-0 bg-white">
+              <h3 className="text-[16px] sm:text-[18px] font-bold text-[#1B2A41]">Collection comments</h3>
               <p className="text-[11px] text-[#C5A572] font-bold tracking-wider uppercase mt-1">
                 {collectionName}
               </p>
             </div>
 
             {/* Comments list */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-white">
               {comparedComments.length === 0 ? (
                 <div className="text-center text-sm text-[#5E6470] py-8">
                   No comments on these properties yet.

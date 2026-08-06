@@ -10,6 +10,9 @@ import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import { registerStep2 } from "@/src/lib/api/registration";
 import { ApiError } from "@/src/lib/api/client";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
+import PhoneNumberInput, {
+  PHONE_REGEX,
+} from "@/src/components/shared/PhoneNumberInput";
 
 interface FormData {
   fullName: string;
@@ -71,10 +74,11 @@ export default function Page() {
       newErrors.fullName = "Name must be at least 3 characters";
     }
 
-    const phoneRegex = /^\+[1-9][0-9]{9,14}$/;
-    if (!formData.phoneNumber.trim()) {
+    const cleanedPhone = formData.phoneNumber.replace(/\s/g, "");
+    const nationalDigits = cleanedPhone.replace(/^\+\d{1,3}/, "").replace(/\D/g, "");
+    if (!nationalDigits) {
       newErrors.phoneNumber = "Phone number is required";
-    } else if (!phoneRegex.test(formData.phoneNumber.replace(/\s/g, ""))) {
+    } else if (!PHONE_REGEX.test(cleanedPhone)) {
       newErrors.phoneNumber =
         "Enter a valid phone number with country code (e.g. +201001234567)";
     }
@@ -295,13 +299,14 @@ export default function Page() {
               </Field>
 
               <Field label="Phone Number" error={errors.phoneNumber}>
-                <input
-                  type="tel"
+                <PhoneNumberInput
                   name="phoneNumber"
-                  placeholder="+20 1XX XXX XXXX"
                   value={formData.phoneNumber}
-                  onChange={handleChange}
-                  className={inputClass(!!errors.phoneNumber)}
+                  onChange={(fullPhone) =>
+                    setFormData((prev) => ({ ...prev, phoneNumber: fullPhone }))
+                  }
+                  hasError={!!errors.phoneNumber}
+                  placeholder="1XX XXX XXXX"
                 />
               </Field>
 

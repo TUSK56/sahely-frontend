@@ -13,20 +13,59 @@ import {
   Lock,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
+import { updatePropertyListingStatus } from "@/src/services/ownerPropertyService";
 import { getPropertyImages } from "@/src/lib/utils";
 
 export default function ListingStatusPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { properties, isLoading, error } = useOwnerProperties();
+  const { properties, isLoading, error, refetch } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
   const heroImage = property ? getPropertyImages(property)[0] : undefined;
-  const [listed, setListed] = useState(true);
+  const [optimisticListed, setOptimisticListed] = useState<boolean | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const listed = optimisticListed ?? property?.status === "active";
 
   const location = property
     ? [property.city, property.governorate].filter(Boolean).join(", ") || "North Coast"
     : "";
+
+  const handleToggleListed = async () => {
+    if (!property || isSaving) return;
+    // Only toggle between active (Listed) and paused (Not for rent).
+    if (property.status !== "active" && property.status !== "paused") {
+      setSaveError("Only Active or Not-for-rent listings can use this toggle.");
+      return;
+    }
+
+    const nextListed = !listed;
+    const nextStatus = nextListed ? "active" : "paused";
+    setOptimisticListed(nextListed);
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await updatePropertyListingStatus(property.id, nextStatus);
+      await refetch();
+      setOptimisticListed(null);
+    } catch (e) {
+      setOptimisticListed(null);
+      setSaveError("Listing status updates aren't available yet — check back soon.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const statusBadgeLabel =
+    property?.status === "active"
+      ? "Live · Bookable"
+      : property?.status === "paused"
+        ? "Not for Rent"
+        : property
+          ? property.status.replace("_", " ")
+          : "";
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1] owner-listing-status w-full">
@@ -103,10 +142,10 @@ export default function ListingStatusPage() {
                   <span className="absolute top-4 left-4 flex items-center gap-1.5 bg-[#041B2A] text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        property.status === "active" ? "bg-[#1B7A43]" : "bg-[#9AA1AC]"
+                        listed ? "bg-[#1B7A43]" : "bg-[#9AA1AC]"
                       }`}
                     />
-                    {property.status === "active" ? "Live · Bookable" : property.status.replace("_", " ")}
+                    {listed ? "Live · Bookable" : statusBadgeLabel || "Not for Rent"}
                   </span>
                   <button className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center">
                     <Heart className="w-4 h-4 text-[#1A1A1A]" />
@@ -166,15 +205,24 @@ export default function ListingStatusPage() {
 
                 <div className="flex items-center justify-between bg-[#F7F5F1] rounded-xl px-4 py-3.5">
                   <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#1B7A43]" />
+                    <CheckCircle2 className={`w-5 h-5 ${listed ? "text-[#1B7A43]" : "text-[#5E6470]"}`} />
                     <div>
-                      <p className="text-sm font-semibold text-[#1A1A1A]">Listed</p>
-                      <p className="text-xs text-[#5E6470]">Visible &amp; accepting bookings</p>
+                      <p className="text-sm font-semibold text-[#1A1A1A]">
+                        {listed ? "Listed" : "Not for Rent"}
+                      </p>
+                      <p className="text-xs text-[#5E6470]">
+                        {listed
+                          ? "Visible & accepting bookings"
+                          : "Hidden from guests · shows under Paused"}
+                      </p>
                     </div>
                   </div>
                   <button
-                    onClick={() => setListed((v) => !v)}
-                    className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
+                    type="button"
+                    disabled={isSaving}
+                    onClick={handleToggleListed}
+                    aria-pressed={listed}
+                    className={`w-11 h-6 rounded-full transition-colors relative shrink-0 disabled:opacity-60 ${
                       listed ? "bg-[#1B7A43]" : "bg-gray-200"
                     }`}
                   >
@@ -185,9 +233,9 @@ export default function ListingStatusPage() {
                     />
                   </button>
                 </div>
-                <p className="text-[10px] text-[#9AA1AC] mt-2">
-                  This toggle isn&apos;t saved to the server yet — visual only until wired up.
-                </p>
+                {saveError && (
+                  <p className="text-[10px] text-[#D64545] mt-2">{saveError}</p>
+                )}
               </div>
 
               {/* Protected listing period */}

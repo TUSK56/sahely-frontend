@@ -174,6 +174,21 @@ export async function submitPropertyForReview(id: string): Promise<OwnerProperty
   return normalizeOwnerProperty(res.data);
 }
 
+/**
+ * Persist listing visibility: Listed ON → active, Listed OFF → paused
+ * ("Not for rent" in My Properties / Paused filter).
+ */
+export async function updatePropertyListingStatus(
+  id: string,
+  status: "active" | "paused"
+): Promise<OwnerProperty> {
+  const res = await apiFetch<SinglePropertyResponse>(`/properties/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+  return normalizeOwnerProperty(res.data);
+}
+
 export async function deleteProperty(propertyId: string): Promise<void> {
   await apiFetch(`/properties/${propertyId}`, { method: "DELETE" });
 }

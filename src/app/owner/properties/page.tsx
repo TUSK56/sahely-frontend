@@ -72,6 +72,7 @@ const filters = [
   { key: "all", label: "All" },
   { key: "active", label: "Active" },
   { key: "paused", label: "Paused" },
+  { key: "pending_review", label: "Under review" },
   { key: "draft", label: "Draft" },
 ] as const;
 

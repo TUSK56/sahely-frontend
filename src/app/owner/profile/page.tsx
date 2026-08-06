@@ -29,8 +29,6 @@ import { useCurrency } from "@/src/features/context/CurrencyContext";
 import { formatCurrency } from "@/src/lib/utils";
 
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
-const HOST_BIO =
-  "Hosting beachfront villas across Marassi & Hacienda Bay. Superhost since 2023 \u{1F3C6}";
 const MOCK_PAYMENT_CARD_LABEL = "Visa •••• 8241";
 const MOCK_PAYOUT_IBAN_LABEL = "EG•••• 4021";
 const MOCK_RATING_LABEL = "★ 4.9";
@@ -127,7 +125,13 @@ export default function OwnerProfilePage() {
                 onEditProfile={() => router.push("/owner/profile/editbio")}
               />
 
-              <HostBioCard bio={HOST_BIO} handle={`@${profile.email.split("@")[0]}`} />
+              <HostBioCard
+                bio={profile.aboutYou || ""}
+                instagramUrl={profile.instagramUrl}
+                tiktokUrl={profile.tiktokUrl}
+                facebookUrl={profile.facebookUrl}
+                onAddSocial={() => router.push("/owner/profile/editbio")}
+              />
 
               <MembershipBanner
                 tier="Manage Dashboard"

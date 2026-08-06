@@ -9,11 +9,11 @@ import { FaInstagram, FaTiktok, FaFacebook } from "react-icons/fa";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { normalizeSocialUrl } from "@/src/lib/utils";
+import PhoneNumberInput, {
+  PHONE_REGEX,
+} from "@/src/components/shared/PhoneNumberInput";
 const MAX_BIO_LENGTH = 150;
 const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
-// Same regex/messages used at signup (src/app/(auth)/signup/page.tsx) — reused
-// here instead of re-deriving phone validation rules.
-const PHONE_REGEX = /^\+[1-9][0-9]{9,14}$/;
 
 interface FieldErrors {
   firstName?: string;
@@ -76,8 +76,10 @@ export default function EditBioPage() {
     else if (trimmedLast.length < 2) errors.lastName = "Must be at least 2 characters.";
     else if (trimmedLast.length > 50) errors.lastName = "Must be at most 50 characters.";
 
-    if (!trimmedPhone) errors.phone = "Phone number is required.";
-    else if (!PHONE_REGEX.test(trimmedPhone.replace(/\s/g, ""))) {
+    const cleanedPhone = trimmedPhone.replace(/\s/g, "");
+    const nationalDigits = cleanedPhone.replace(/^\+\d{1,3}/, "").replace(/\D/g, "");
+    if (!nationalDigits) errors.phone = "Phone number is required.";
+    else if (!PHONE_REGEX.test(cleanedPhone)) {
       errors.phone = "Enter a valid phone number with country code (e.g. +201001234567).";
     }
 
@@ -279,15 +281,14 @@ const handleSave = async () => {
       {/* Phone Number */}
       <div>
         <p className="text-[13px] font-bold text-[#1B2A41] mb-2.5">Phone Number</p>
-        <div className={`bg-white rounded-[20px] border transition-colors shadow-sm ${fieldErrors.phone ? "border-red-400" : "border-[#C5A572]/40"}`}>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full px-5 py-3.5 bg-transparent outline-none text-[13.5px] text-[#1B2A41] placeholder-gray-400"
-            placeholder="+201001234567"
-          />
-        </div>
+        <PhoneNumberInput
+          value={phone}
+          onChange={setPhone}
+          hasError={!!fieldErrors.phone}
+          placeholder="1001234567"
+          selectClassName={`shrink-0 rounded-[20px] border bg-white px-3 py-3.5 text-[13.5px] text-[#1B2A41] outline-none shadow-sm transition-colors ${fieldErrors.phone ? "border-red-400" : "border-[#C5A572]/40"}`}
+          inputClassName={`w-full rounded-[20px] border bg-white px-5 py-3.5 text-[13.5px] text-[#1B2A41] outline-none shadow-sm transition-colors placeholder-gray-400 ${fieldErrors.phone ? "border-red-400" : "border-[#C5A572]/40"}`}
+        />
         {fieldErrors.phone && (
           <p className="text-xs text-red-500 mt-1.5 ml-1">{fieldErrors.phone}</p>
         )}

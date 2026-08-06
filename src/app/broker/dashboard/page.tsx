@@ -134,6 +134,9 @@ export default function BrokerDashboardPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<"all" | "beachfront" | "pool">("all");
   const [copied, setCopied] = useState(false);
+  const [heroLocation, setHeroLocation] = useState("");
+  const [heroDates, setHeroDates] = useState("");
+  const [heroGuests, setHeroGuests] = useState("");
 
   const [rawProperties, setRawProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,9 +248,13 @@ export default function BrokerDashboardPage() {
                     Location
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Where to?
-                </span>
+                <input
+                  type="text"
+                  placeholder="Where to?"
+                  value={heroLocation}
+                  onChange={(e) => setHeroLocation(e.target.value)}
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 min-w-[45%] md:min-w-0 px-5 md:border-r border-gray-100">
                 <div className="flex items-center gap-1.5">
@@ -256,9 +263,13 @@ export default function BrokerDashboardPage() {
                     Dates
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Add dates
-                </span>
+                <input
+                  type="text"
+                  placeholder="Add dates"
+                  value={heroDates}
+                  onChange={(e) => setHeroDates(e.target.value)}
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                />
               </div>
               <div className="flex flex-col gap-0.5 flex-1 px-5">
                 <div className="flex items-center gap-1.5">
@@ -267,11 +278,28 @@ export default function BrokerDashboardPage() {
                     Guests
                   </span>
                 </div>
-                <span className="text-[13px] font-medium text-[#5E6470]/60">
-                  Add guests
-                </span>
+                <input
+                  type="text"
+                  placeholder="Add guests"
+                  value={heroGuests}
+                  onChange={(e) => setHeroGuests(e.target.value)}
+                  className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full"
+                />
               </div>
-              <button className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const params = new URLSearchParams();
+                  if (heroLocation.trim()) {
+                    params.set("q", heroLocation.trim());
+                    params.set("location", heroLocation.trim());
+                  }
+                  if (heroDates.trim()) params.set("dates", heroDates.trim());
+                  if (heroGuests.trim()) params.set("guests", heroGuests.trim());
+                  router.push(`/broker/search?${params.toString()}`);
+                }}
+                className="w-full md:w-auto justify-center bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0"
+              >
                 <Search className="w-4 h-4" /> Search
               </button>
             </div>

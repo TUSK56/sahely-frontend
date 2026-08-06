@@ -14,6 +14,8 @@ interface GoogleMapViewProps {
   draggableSelectedMarker?: boolean;
   onPositionChange?: (position: LatLng) => void;
   searchQuery?: string;
+  /** Increment to geocode the current searchQuery (e.g. on Enter in the parent field). */
+  searchSubmitKey?: number;
   onAddressResolved?: (address: string) => void;
   showBackendPins?: boolean;
   radiusKm?: number;
@@ -22,16 +24,38 @@ interface GoogleMapViewProps {
 
 const goldMarker = "https://maps.google.com/mapfiles/ms/icons/yellow-dot.png";
 
-export default function GoogleMapView({ center, zoom = 12, selectedPosition, draggableSelectedMarker = false, onPositionChange, searchQuery = "", onAddressResolved, showBackendPins = true, radiusKm = 25, className = "h-[320px]" }: GoogleMapViewProps) {
+export default function GoogleMapView({
+  center,
+  zoom = 12,
+  selectedPosition,
+  draggableSelectedMarker = false,
+  onPositionChange,
+  searchQuery = "",
+  searchSubmitKey = 0,
+  onAddressResolved,
+  showBackendPins = true,
+  radiusKm = 25,
+  className = "h-[320px]",
+}: GoogleMapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const selectedMarkerRef = useRef<google.maps.Marker | null>(null);
   const backendMarkersRef = useRef<google.maps.Marker[]>([]);
+  const pinsDebounceRef = useRef<number | null>(null);
+  const searchDebounceRef = useRef<number | null>(null);
+  const lastSubmitKeyRef = useRef(0);
   const [error, setError] = useState("");
   const [isLocating, setIsLocating] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [suggestions, setSuggestions] = useState<MapSuggestion[]>([]);
-  const debounceRef = useRef<number | null>(null);
+
+  const applyPosition = (position: LatLng, address: string) => {
+    mapRef.current?.setCenter(position);
+    mapRef.current?.setZoom(14);
+    onPositionChange?.(position);
+    onAddressResolved?.(address);
+    setSuggestions([]);
+  };
 
   const renderPins = (pins: MapPin[]) => {
     const map = mapRef.current;
@@ -58,12 +82,18 @@ export default function GoogleMapView({ center, zoom = 12, selectedPosition, dra
         listener = map.addListener("idle", () => {
           const mapCenter = map.getCenter();
           if (!mapCenter) return;
-          window.clearTimeout(debounceRef.current ?? undefined);
-          debounceRef.current = window.setTimeout(() => getMapPins({ lat: mapCenter.lat(), lng: mapCenter.lng() }, radiusKm).then(renderPins).catch(() => setError("Could not update nearby map pins.")), 350);
+          window.clearTimeout(pinsDebounceRef.current ?? undefined);
+          pinsDebounceRef.current = window.setTimeout(() => getMapPins({ lat: mapCenter.lat(), lng: mapCenter.lng() }, radiusKm).then(renderPins).catch(() => setError("Could not update nearby map pins.")), 350);
         });
       }
     }).catch((reason: Error) => setError(reason.message));
-    return () => { cancelled = true; listener?.remove(); backendMarkersRef.current.forEach((marker) => marker.setMap(null)); };
+    return () => {
+      cancelled = true;
+      listener?.remove();
+      window.clearTimeout(pinsDebounceRef.current ?? undefined);
+      window.clearTimeout(searchDebounceRef.current ?? undefined);
+      backendMarkersRef.current.forEach((marker) => marker.setMap(null));
+    };
   // Google Maps is initialized once; later prop changes are applied below.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -81,19 +111,62 @@ export default function GoogleMapView({ center, zoom = 12, selectedPosition, dra
   }, [mapReady, selectedPosition, draggableSelectedMarker, onPositionChange]);
 
   useEffect(() => {
-    window.clearTimeout(debounceRef.current ?? undefined);
-    if (searchQuery.trim().length < 3) return setSuggestions([]);
-    debounceRef.current = window.setTimeout(() => getMapSuggestions(searchQuery).then(setSuggestions).catch(() => setSuggestions([])), 350);
+    window.clearTimeout(searchDebounceRef.current ?? undefined);
+    if (searchQuery.trim().length < 3) {
+      searchDebounceRef.current = window.setTimeout(() => setSuggestions([]), 0);
+      return () => window.clearTimeout(searchDebounceRef.current ?? undefined);
+    }
+    searchDebounceRef.current = window.setTimeout(() => {
+      getMapSuggestions(searchQuery)
+        .then(setSuggestions)
+        .catch(() => setSuggestions([]));
+    }, 350);
+    return () => window.clearTimeout(searchDebounceRef.current ?? undefined);
   }, [searchQuery]);
 
   const selectSuggestion = (suggestion: MapSuggestion) => {
-    const apply = (position: LatLng, address: string) => { mapRef.current?.setCenter(position); mapRef.current?.setZoom(14); onPositionChange?.(position); onAddressResolved?.(address); setSuggestions([]); };
-    if (suggestion.lat !== undefined && suggestion.lng !== undefined) return apply({ lat: suggestion.lat, lng: suggestion.lng }, suggestion.label);
+    if (suggestion.lat !== undefined && suggestion.lng !== undefined) {
+      applyPosition({ lat: suggestion.lat, lng: suggestion.lng }, suggestion.label);
+      return;
+    }
+    if (!window.google?.maps?.Geocoder) return;
     new google.maps.Geocoder().geocode({ address: suggestion.label }, (results, status) => {
       const result = results?.[0];
-      if (status === "OK" && result) apply({ lat: result.geometry.location.lat(), lng: result.geometry.location.lng() }, result.formatted_address);
+      if (status === "OK" && result) {
+        applyPosition(
+          { lat: result.geometry.location.lat(), lng: result.geometry.location.lng() },
+          result.formatted_address
+        );
+      }
     });
   };
+
+  useEffect(() => {
+    if (!searchSubmitKey || searchSubmitKey === lastSubmitKeyRef.current) return;
+    lastSubmitKeyRef.current = searchSubmitKey;
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    const timer = window.setTimeout(() => {
+      if (suggestions.length > 0) {
+        selectSuggestion(suggestions[0]);
+        return;
+      }
+      if (!window.google?.maps?.Geocoder) return;
+      new google.maps.Geocoder().geocode({ address: q }, (results, status) => {
+        const result = results?.[0];
+        if (status === "OK" && result) {
+          applyPosition(
+            { lat: result.geometry.location.lat(), lng: result.geometry.location.lng() },
+            result.formatted_address
+          );
+        }
+      });
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchSubmitKey]);
 
   const useCurrentLocation = () => {
     if (!navigator.geolocation) {
@@ -106,11 +179,11 @@ export default function GoogleMapView({ center, zoom = 12, selectedPosition, dra
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const pos: LatLng = { lat: position.coords.latitude, lng: position.coords.longitude };
-        mapRef.current?.panTo(pos);
+        mapRef.current?.setCenter(pos);
         onPositionChange?.(pos);
 
         if (window.google?.maps?.Geocoder) {
-          new google.maps.Geocoder().geocode({ location: pos }, (results, status) => {
+          new google.maps.Geocoder().geocode({ address: `${pos.lat},${pos.lng}` }, (results, status) => {
             setIsLocating(false);
             const address = results?.[0]?.formatted_address;
             if (status === "OK" && address) {
@@ -135,10 +208,36 @@ export default function GoogleMapView({ center, zoom = 12, selectedPosition, dra
     );
   };
 
-  return <div className={`relative w-full overflow-hidden rounded-2xl ${className}`}>
-    <div ref={containerRef} className="h-full w-full" />
-    {suggestions.length > 0 && <div className="absolute left-2 right-2 top-2 z-10 max-h-56 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-lg">{suggestions.map((suggestion, index) => <button key={`${suggestion.label}-${index}`} onClick={() => selectSuggestion(suggestion)} className="flex w-full items-start gap-2 border-b border-gray-50 px-4 py-2.5 text-left text-xs text-[#1A1A1A] last:border-0 hover:bg-[#F4EBE1]"><SearchIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C5A572]" />{suggestion.label}</button>)}</div>}
-    {onPositionChange && <button onClick={useCurrentLocation} disabled={isLocating} className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 rounded-full bg-[#C5A572]/95 px-4 py-2.5 text-xs font-bold text-[#1B2A41] shadow disabled:opacity-80">{isLocating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}{isLocating ? "Locating..." : "Use current location"}</button>}
-    {error && <p className="absolute inset-x-3 bottom-3 z-10 rounded-lg bg-white/95 px-3 py-2 text-xs text-red-600 shadow">{error}</p>}
-  </div>;
+  return (
+    <div className={`relative w-full overflow-hidden rounded-2xl ${className}`}>
+      <div ref={containerRef} className="h-full w-full" />
+      {suggestions.length > 0 && (
+        <div className="absolute left-2 right-2 top-2 z-20 max-h-56 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-lg">
+          {suggestions.map((suggestion, index) => (
+            <button
+              key={`${suggestion.label}-${index}`}
+              type="button"
+              onClick={() => selectSuggestion(suggestion)}
+              className="flex w-full items-start gap-2 border-b border-gray-50 px-4 py-2.5 text-left text-xs text-[#1A1A1A] last:border-0 hover:bg-[#F4EBE1]"
+            >
+              <SearchIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C5A572]" />
+              {suggestion.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {onPositionChange && (
+        <button
+          type="button"
+          onClick={useCurrentLocation}
+          disabled={isLocating}
+          className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 rounded-full bg-[#C5A572]/95 px-4 py-2.5 text-xs font-bold text-[#1B2A41] shadow disabled:opacity-80"
+        >
+          {isLocating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+          {isLocating ? "Locating..." : "Use current location"}
+        </button>
+      )}
+      {error && <p className="absolute inset-x-3 bottom-3 z-10 rounded-lg bg-white/95 px-3 py-2 text-xs text-red-600 shadow">{error}</p>}
+    </div>
+  );
 }
