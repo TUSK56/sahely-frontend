@@ -12,7 +12,7 @@ const GOLD = "#C5A572";
 
 interface DoorPasscodeCardProps {
   status: DoorLockStatus;
-  propertyName: string;
+  title: string;
   distanceKm: number;
   unlockRadiusKm?: number;
   pin: string;
@@ -27,7 +27,7 @@ interface DoorPasscodeCardProps {
 
 export function DoorPasscodeCard({
   status,
-  propertyName,
+  title,
   distanceKm,
   unlockRadiusKm = 2,
   pin,
@@ -92,7 +92,7 @@ export function DoorPasscodeCard({
           {isLocked ? "Passcode Locked" : "Your Door Passcode"}
         </h2>
         <p className="mt-1 text-xs" style={{ color: MUTED }}>
-          {propertyName} • Keypad
+          {title} • Keypad
         </p>
       </div>
 

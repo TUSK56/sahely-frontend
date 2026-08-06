@@ -10,7 +10,7 @@ import {
   getBookingById,
   getMyBookings,
 } from "@/src/app/renter/booking/bookingService";
-import { classifyBookings } from "@/src/features/bookings/classifyBookings";
+import { isActiveBooking } from "@/src/features/bookings/classifyBookings";
 import { onBookingsChanged } from "@/src/lib/bookingsSync";
 
 function bookingToStayDetails(booking: {
@@ -19,6 +19,8 @@ function bookingToStayDetails(booking: {
   numberOfGuests: number;
   checkIn: string;
   checkOut: string;
+  checkInAt?: string;
+  checkOutAt?: string;
   status: string;
   paymentStatus?: string;
 }): StayDetails {
@@ -28,6 +30,8 @@ function bookingToStayDetails(booking: {
     guestCount: booking.numberOfGuests,
     checkIn: booking.checkIn,
     checkOut: booking.checkOut,
+    checkInAt: booking.checkInAt,
+    checkOutAt: booking.checkOutAt,
     status: booking.status,
     paymentStatus: booking.paymentStatus,
   };
@@ -41,36 +45,40 @@ function ActiveBookingContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadActiveStay() {
-      try {
-        setLoading(true);
-        setError(null);
+  async function loadActiveStay() {
+    try {
+      setLoading(true);
+      setError(null);
 
-        if (bookingId) {
-          // Load this specific booking directly, so the page keeps working
-          // after a refresh (the id lives in the URL, not in memory).
-          const response = await getBookingById(bookingId);
-          setStay(bookingToStayDetails(response.data));
-          return;
-        }
-
-        // No id in the URL (e.g. an old bookmark) — fall back to whichever
-        // booking currently qualifies as "active" for this renter.
-        const response = await getMyBookings();
-        const { active } = classifyBookings(response.data || []);
-        setStay(active ? bookingToStayDetails(active) : null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load your active stay.");
-      } finally {
-        setLoading(false);
+      if (bookingId) {
+        // Load this specific booking directly, so the page keeps working
+        // after a refresh (the id lives in the URL, not in memory).
+        const response = await getBookingById(bookingId);
+        setStay(bookingToStayDetails(response.data));
+        return;
       }
-    }
 
+      // No id in the URL (e.g. an old bookmark) — fall back to whichever
+      // booking currently qualifies as "active" for this renter. Calls the
+      // shared isActiveBooking predicate directly rather than depending on
+      // classifyBookings()'s aggregate bucket shape.
+      const response = await getMyBookings();
+      const active = (response.data || []).find((b) => isActiveBooking(b));
+      setStay(active ? bookingToStayDetails(active) : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load your active stay.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
     loadActiveStay();
-    // Owner approve/reject actions dispatch this so an already-mounted
-    // booking view picks up the change without a manual refresh.
+    // A successful check-in/unlock, payment, or cancellation dispatches this
+    // so this view refetches — no polling, the backend is the only thing
+    // that ever actually changes a booking's status.
     return onBookingsChanged(loadActiveStay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookingId]);
 
   if (loading) {

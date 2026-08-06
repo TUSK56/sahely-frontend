@@ -8,6 +8,32 @@ import { BookingHeaderTabs } from "./BookingHeaderTabs";
 import { DoorPasscodeCard } from "./DoorPasscodeCard";
 import { useDoorAccess } from "../hooks/useDoorAccess";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
+import {
+  DoorAccessAlertDialog,
+  buildDoorAccessAlertContent,
+  type DoorAccessAlertVariant,
+} from "./DoorAccessAlertDialog";
+
+// Visual classification only — never changes what triggers this branch
+// (still exactly `loadError || status === null`, set entirely by
+// useDoorAccess) or what message is shown (the real backend text always
+// wins via overrideDescription below). Only picks which icon/title skin
+// best fits the backend's own wording, so a generic red-text block doesn't
+// have to stand in for every kind of failure.
+function classifyDoorAccessError(message: string): DoorAccessAlertVariant {
+  const lower = message.toLowerCase();
+  if (lower.includes("smart lock")) return "lock-unavailable";
+  if (
+    lower.includes("distance") ||
+    lower.includes("far") ||
+    lower.includes("closer") ||
+    lower.includes("range") ||
+    lower.includes("near")
+  ) {
+    return "outside-range";
+  }
+  return "generic-error";
+}
 
 function DoorAccessScreenInner() {
   const router = useRouter();
@@ -23,7 +49,7 @@ function DoorAccessScreenInner() {
     pin,
     instructions,
     distanceKm,
-    propertyName,
+    title,
     checkInLabel,
     checkOutLabel,
     copied,
@@ -32,8 +58,8 @@ function DoorAccessScreenInner() {
   } = useDoorAccess({ bookingId });
 
   const handleGetDirections = () => {
-    // Open Google Maps with the property's general direction using property name search
-    const query = encodeURIComponent(propertyName || "property");
+    // Open Google Maps with the property's general direction using its title as the search query
+    const query = encodeURIComponent(title || "property");
     window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, "_blank");
   };
 
@@ -87,19 +113,34 @@ function DoorAccessScreenInner() {
           </div>
         ) : loadError || status === null ? (
           /* ---- API error state (404 / network / etc.) ---- */
-          <div className="flex flex-col items-center gap-3 py-24 text-center px-6">
-            <p className="text-sm text-[#DC2626] max-w-sm leading-relaxed">{loadError}</p>
-            <button
-              onClick={refetch}
-              className="cursor-pointer rounded-xl border border-[#EDEBE6] px-4 py-2 text-xs font-semibold text-[#1B2A41] transition-colors hover:border-[#1B2A41]"
-            >
-              Try again
-            </button>
-          </div>
+          (() => {
+            const message = loadError || "Something went wrong. Please try again.";
+            const variant = classifyDoorAccessError(message);
+            const content = buildDoorAccessAlertContent(variant, undefined, message);
+            const goBack = () => router.push(`${basePath}/booking`);
+            return (
+              <DoorAccessAlertDialog
+                open
+                onClose={goBack}
+                icon={content.icon}
+                title={content.title}
+                description={content.description}
+                info={content.info}
+                actions={
+                  variant === "generic-error"
+                    ? [
+                        { label: "Retry", onClick: refetch },
+                        { label: "Cancel", onClick: goBack, variant: "secondary" },
+                      ]
+                    : [{ label: "OK", onClick: goBack }]
+                }
+              />
+            );
+          })()
         ) : (
           <DoorPasscodeCard
             status={status}
-            propertyName={propertyName || "Your Stay"}
+            title={title || "Your Stay"}
             distanceKm={distanceKm}
             pin={pin}
             instructions={instructions}

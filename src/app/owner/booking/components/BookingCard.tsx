@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { IoLocationSharp } from "react-icons/io5";
+import {
+  MapPin,
 
+} from "lucide-react";
 interface BookingCardProps {
   image: string;
   imageGrayscale?: boolean;
   propertyName: string;
   propertyInfo: string;
+  location?: string;
   badgeLabel: string;
   badgeClassName: string;
   children: ReactNode;
@@ -15,11 +18,12 @@ export function BookingCard({
   image,
   imageGrayscale,
   propertyName,
-  propertyInfo,
+    location,
   badgeLabel,
   badgeClassName,
   children,
 }: BookingCardProps) {
+  
   return (
     <div className="bg-white rounded-2xl overflow-hidden border border-[#EDEBE6] shadow-md">
       <div className="relative h-48 sm:h-56 w-full overflow-hidden">
@@ -41,10 +45,12 @@ export function BookingCard({
           <p className="text-base font-bold leading-tight drop-shadow">
             {propertyName}
           </p>
-          <p className="mt-1 flex items-center gap-1 text-[12px] font-normal leading-[16px]">
-            <IoLocationSharp className="w-3 h-3 shrink-0" />
-            {propertyInfo}
-          </p>
+           {location && (
+        <p className="text-[#5E6470] text-xs flex items-center gap-1 mb-1.5">
+          <MapPin className="w-3 h-3 shrink-0" />
+          {location}
+        </p>
+      )}
         </div>
       </div>
 

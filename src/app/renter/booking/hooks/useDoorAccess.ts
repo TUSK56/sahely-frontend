@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getSmartLockPin, getBookingById, type SmartLockPinResponse } from "@/src/app/renter/booking/bookingService";
+import { getSmartLockPin, getBookingById } from "@/src/app/renter/booking/bookingService";
 import type { DoorAccessInfo, DoorLockStatus, GeoErrorKind } from "@/src/types/booking";
 import { formatShortDate } from "@/src/lib/utils";
+import { notifyBookingsChanged } from "@/src/lib/bookingsSync";
 
 /** Seconds between GPS+API re-polls while the code is locked. */
 const POLL_INTERVAL_MS = 45_000;
@@ -70,16 +71,25 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
   /** Geolocation-specific error type — drives the specialised permission-denied UI. */
   const [geoError, setGeoError] = useState<GeoErrorKind | null>(null);
   const [copied, setCopied] = useState(false);
-  /** Property name sourced from the booking detail. */
-  const [propertyName, setPropertyName] = useState<string>("");
+  /** Property title, sourced from the booking detail (mirrors the backend's own `title` field). */
+  const [title, setTitle] = useState<string>("");
   /** Checkout date from booking detail as fallback for display. */
   const [bookingCheckOut, setBookingCheckOut] = useState<string>("");
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const unmountedRef = useRef(false);
+  // Guards against an older, slower request (e.g. a poll tick) resolving
+  // after a newer one and overwriting fresher state with stale data —
+  // out-of-order network responses are otherwise a real risk once both
+  // manual "Try again" clicks and the 45s poll can have requests in flight
+  // at once.
+  const requestIdRef = useRef(0);
 
   // ------ core fetch ------
   const fetchAccess = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isStale = () => unmountedRef.current || requestId !== requestIdRef.current;
+
     if (!bookingId) {
       setLoadError("No booking specified.");
       setLoading(false);
@@ -99,6 +109,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
     }
 
     const permState = await checkGeolocationPermission();
+    if (isStale()) return;
     if (permState === "denied") {
       setGeoError("denied");
       setLoadError(
@@ -112,6 +123,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
     try {
       coords = await getCurrentPosition();
     } catch (err) {
+      if (isStale()) return;
       const kind = classifyGeoError(err as GeolocationPositionError);
       setGeoError(kind);
       setLoadError(
@@ -125,30 +137,26 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
       return;
     }
 
-    if (unmountedRef.current) return;
+    if (isStale()) return;
 
     // 2. Fetch booking detail for property name & fallback checkout ----
     try {
       const detail = await getBookingById(bookingId);
-      if (!unmountedRef.current) {
-        setPropertyName(detail.data.propertyName || "");
+      if (!isStale()) {
+        setTitle(detail.data.title || "");
         setBookingCheckOut(detail.data.checkOut || "");
       }
     } catch {
       // Non-critical — we still proceed without a property name.
     }
 
-    if (unmountedRef.current) return;
+    if (isStale()) return;
 
     // 3. Smart Lock PIN API call ---------------------------------------
     try {
-      const res = (await getSmartLockPin(
-        bookingId,
-        coords.lat,
-        coords.lng
-      )) as unknown as SmartLockPinResponse;
+      const res = await getSmartLockPin(bookingId, coords.lat, coords.lng);
 
-      if (unmountedRef.current) return;
+      if (isStale()) return;
 
       const data = res?.data;
 
@@ -165,8 +173,18 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
         instructions: data.instructions ?? "",
       });
       setLoadError(null);
+
+      // Smart lock access does NOT drive booking classification — a booking
+      // becomes Active purely by CheckInDateTime arriving, whether or not the
+      // door has ever been unlocked. This refetch is just a convenience: a
+      // successful unlock is a real user action worth nudging every other
+      // already-mounted booking view (hero, stay info, tabs, badges) to
+      // refresh on, same as payment/cancellation/approval do elsewhere.
+      if (data.pin) {
+        notifyBookingsChanged();
+      }
     } catch (err: unknown) {
-      if (unmountedRef.current) return;
+      if (isStale()) return;
 
       // Surface the backend's error.message verbatim — it's already
       // user-appropriate for both "no smart lock configured" and "code not
@@ -178,7 +196,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
       setLoadError(backendMessage);
       setAccess(null);
     } finally {
-      if (!unmountedRef.current) setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   }, [bookingId]);
 
@@ -191,10 +209,20 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
     };
   }, [fetchAccess]);
 
-  // ------ periodic polling (only while LOCKED and successfully loaded) ------
+  // ------ periodic polling (until a PIN is actually revealed) ------
+  // Polls on *any* not-yet-unlocked outcome, not just a successful
+  // "locked" response — including the check-in-window-hasn't-started and
+  // too-far-away cases, which the backend can just as easily return as an
+  // error rather than a success-with-empty-pin. Without this, whichever of
+  // those hit the catch block (see fetchAccess above) would leave the user
+  // stuck on a static error screen with no automatic re-check once their
+  // window opens or they walk closer — exactly the "requires a manual
+  // refresh" gap this hook exists to avoid. Geolocation permission errors
+  // are the one exception: retrying can't fix those without the user
+  // acting (granting permission), so polling would just be wasted calls.
   useEffect(() => {
-    const isLocked = access !== null && !access.pin;
-    if (!isLocked) {
+    const alreadyUnlocked = !!access?.pin;
+    if (alreadyUnlocked || geoError) {
       if (pollRef.current) {
         clearInterval(pollRef.current);
         pollRef.current = null;
@@ -212,7 +240,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
         pollRef.current = null;
       }
     };
-  }, [access, fetchAccess]);
+  }, [access, geoError, fetchAccess]);
 
   // ------ derived values ------
   const status: DoorLockStatus | null = useMemo(() => {
@@ -259,7 +287,7 @@ export function useDoorAccess({ bookingId }: UseDoorAccessOptions) {
     pin: access?.pin ?? "",
     distanceKm,
     instructions: access?.instructions ?? "",
-    propertyName,
+    title,
     checkInLabel,
     checkOutLabel: validUntilLabel,
     copied,
