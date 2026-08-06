@@ -94,7 +94,7 @@ export default function PhoneNumberInput({
         className={
           selectClassName ||
           [
-            "shrink-0 rounded-xl border bg-white px-2 py-3 text-sm outline-none transition-colors",
+            "shrink-0 rounded-xl border bg-white px-2 py-3 text-sm text-gray-900 outline-none transition-all duration-150",
             hasError
               ? "border-red-400 focus:ring-2 focus:ring-red-200"
               : "border-gray-200 focus:border-[#C49A3C] focus:ring-2 focus:ring-[#C49A3C]/20",
@@ -122,7 +122,8 @@ export default function PhoneNumberInput({
         className={
           inputClassName ||
           [
-            "w-full rounded-xl border px-4 py-3 text-sm outline-none transition-colors",
+            "w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-900 outline-none transition-all duration-150",
+            "placeholder:text-gray-300",
             hasError
               ? "border-red-400 focus:ring-2 focus:ring-red-200"
               : "border-gray-200 focus:border-[#C49A3C] focus:ring-2 focus:ring-[#C49A3C]/20",
