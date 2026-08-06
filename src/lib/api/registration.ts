@@ -23,6 +23,7 @@ export interface AccountDetailsPayload {
   password: string;
   confirm_password: string;
   terms_accepted: boolean;
+  referral_code?: string;
 }
 
 export interface AccountDetailsResponse {

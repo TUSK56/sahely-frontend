@@ -123,7 +123,7 @@ export default function PropertyPage() {
   return (
     <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
       <Navbar />
-      <PropertyGallery title={property.title} imageUrl={property.images?.[0] || ""} />
+      <PropertyGallery title={property.title} imageUrl={property.images?.[0] || ""} propertyId={property.id} />
 
       <div className="px-3 sm:px-5 lg:px-6 py-5 space-y-6">
         <PropertyHeader property={property} />

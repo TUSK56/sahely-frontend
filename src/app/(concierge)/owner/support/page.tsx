@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, AlertCircle, RefreshCw, X } from "lucide-react";
+import { Search, AlertCircle, RefreshCw, X, Menu } from "lucide-react";
 import ConciergeSidebar from "@/src/app/(concierge)/renter/support/components/ConciergeSidebar";
 import ChatThread from "@/src/app/(concierge)/renter/support/components/ChatThread";
 import ChatInput from "@/src/app/(concierge)/renter/support/components/ChatInput";
@@ -29,6 +29,7 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
     retryInit,
   } = useChatbotConversation(role);
 
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -70,30 +71,77 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
       `}</style>
 
       {/* Concierge Split Workspace */}
-      <div className="flex-1 flex overflow-hidden min-h-0">
-        {/* Left Side: Sidebar */}
-        <ConciergeSidebar
-          recentInquiries={conversations}
-          activeInquiryId={activeConversationId}
-          onInquirySelect={(id) => {
-            setIsSearchOpen(false);
-            setSearchQuery("");
-            handleSelectInquiry(id);
-          }}
-          onNewInquiry={() => {
-            setIsSearchOpen(false);
-            setSearchQuery("");
-            handleNewInquiry();
-          }}
-          onBookTour={handleBookTour}
-          userRole={role}
-        />
+      <div className="flex-1 flex overflow-hidden min-h-0 relative">
+        {/* Left Side: Sidebar (Desktop) */}
+        <div className="hidden md:flex h-full">
+          <ConciergeSidebar
+            recentInquiries={conversations}
+            activeInquiryId={activeConversationId}
+            onInquirySelect={(id) => {
+              setIsSearchOpen(false);
+              setSearchQuery("");
+              handleSelectInquiry(id);
+            }}
+            onNewInquiry={() => {
+              setIsSearchOpen(false);
+              setSearchQuery("");
+              handleNewInquiry();
+            }}
+            onBookTour={handleBookTour}
+            userRole={role}
+          />
+        </div>
+
+        {/* Mobile Sidebar Overlay / Drawer */}
+        {isMobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            {/* Backdrop */}
+            <div
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+              onClick={() => setIsMobileSidebarOpen(false)}
+            />
+            {/* Drawer Content */}
+            <div className="relative z-10 w-[280px] max-w-[85vw] bg-white h-full shadow-2xl flex flex-col">
+              <ConciergeSidebar
+                recentInquiries={conversations}
+                activeInquiryId={activeConversationId}
+                onInquirySelect={(id) => {
+                  setIsSearchOpen(false);
+                  setSearchQuery("");
+                  handleSelectInquiry(id);
+                  setIsMobileSidebarOpen(false);
+                }}
+                onNewInquiry={() => {
+                  setIsSearchOpen(false);
+                  setSearchQuery("");
+                  handleNewInquiry();
+                  setIsMobileSidebarOpen(false);
+                }}
+                onBookTour={() => {
+                  handleBookTour();
+                  setIsMobileSidebarOpen(false);
+                }}
+                userRole={role}
+                onClose={() => setIsMobileSidebarOpen(false)}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Right Side: Main Chat Interface */}
         <div className="flex-1 flex flex-col bg-white overflow-hidden h-full relative">
           {/* Chat Panel Header */}
-          <div className="px-6 py-4.5 border-b border-[#1B2A41]/5 flex items-center justify-between select-none">
+          <div className="px-4 md:px-6 py-4 border-b border-[#1B2A41]/5 flex items-center justify-between select-none">
             <div className="flex items-center gap-3">
+              {/* Mobile Sidebar Menu Button */}
+              <button
+                onClick={() => setIsMobileSidebarOpen(true)}
+                title="Open menu"
+                className="md:hidden p-2 -ml-1 text-[#5E6470] hover:text-[#1B2A41] hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+
               {/* Agent Badge/Title */}
               <div>
                 <div className="flex items-center gap-2">

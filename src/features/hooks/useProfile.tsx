@@ -28,6 +28,7 @@ const PUBLIC_ROUTES = [
   "/access-restored",
   "/welcome",
   "/terms",
+  "/privacy",
 ];
 
 function isPublicRoute(pathname: string): boolean {

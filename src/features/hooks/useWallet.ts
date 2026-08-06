@@ -67,6 +67,12 @@ export function useWallet(): UseWalletReturn {
     setAddCreditError(null);
     try {
       const { checkoutUrl } = await initiateTopUp({ amount });
+      // Defensive guard: never redirect to an empty/undefined URL — browsers
+      // coerce window.location.href = undefined into the literal relative
+      // path "undefined", which 404s (observed live as /renter/undefined).
+      if (!checkoutUrl) {
+        throw new Error("Top-up succeeded but no checkout link was returned. Please try again.");
+      }
       // Full-page redirect to Paymob's hosted checkout — the wallet balance
       // updates later via webhook, not on this page, so there is nothing to
       // set in local state here.

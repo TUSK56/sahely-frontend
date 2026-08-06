@@ -16,17 +16,29 @@ interface UseWishlistToggleReturn {
   toggling: boolean;
   error: string | null;
   toggle: () => Promise<void>;
+  showPicker: boolean;
+  openPicker: () => void;
+  closePicker: () => void;
 }
 
 /**
  * Single source of truth for the heart button everywhere it appears
- * (Property Details, Search, Dashboard). One click adds/removes the
- * property from the user's default wishlist via the real Wishlist API.
+ * (Property Details, Search, Dashboard). Manages wishlist membership state
+ * and WishlistPickerPopup visibility.
  */
 export function useWishlistToggle(propertyId: string | number): UseWishlistToggleReturn {
   const [wishlisted, setWishlisted] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+
+  const openPicker = useCallback(() => {
+    setShowPicker(true);
+  }, []);
+
+  const closePicker = useCallback(() => {
+    setShowPicker(false);
+  }, []);
 
   const refresh = useCallback(() => {
     setWishlisted(isPropertyInAnyWishlist(propertyId));
@@ -63,13 +75,6 @@ export function useWishlistToggle(propertyId: string | number): UseWishlistToggl
       try {
         await applyChange(wishlistId);
       } catch (err) {
-        // The memoized default-wishlist id can go stale (the wishlist was
-        // deleted, or — before resetWishlistMembership() was wired to auth
-        // changes — a previous account/session's id was still cached in
-        // this module-level singleton). The backend's 404 is the only
-        // reliable signal for that; on exactly that failure, drop every
-        // cached id/membership value and retry once against a freshly
-        // resolved wishlist instead of surfacing a confusing "not found".
         if (err instanceof ApiError && err.status === 404) {
           resetWishlistMembership();
           wishlistId = await getOrCreateDefaultWishlistId();
@@ -82,12 +87,6 @@ export function useWishlistToggle(propertyId: string | number): UseWishlistToggl
       setWishlisted(!wasWishlisted);
       window.dispatchEvent(new Event("wishlist-membership-updated"));
     } catch (err) {
-      // Every caller of this hook renders the heart from `wishlisted` alone
-      // and never reads `error`, so a 401/404/network failure here previously
-      // had zero visible trace anywhere — the button just silently did
-      // nothing. Logging it doesn't fix the underlying failure, but it turns
-      // an unreproducible "the icon doesn't work" into an actual status code
-      // to act on.
       console.error("[useWishlistToggle] Failed to toggle wishlist:", err);
       setError(err instanceof Error ? err.message : "Failed to update wishlist.");
     } finally {
@@ -95,5 +94,5 @@ export function useWishlistToggle(propertyId: string | number): UseWishlistToggl
     }
   }, [propertyId, toggling, wishlisted]);
 
-  return { wishlisted, toggling, error, toggle };
+  return { wishlisted, toggling, error, toggle, showPicker, openPicker, closePicker };
 }

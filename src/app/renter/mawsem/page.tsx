@@ -16,6 +16,7 @@ import {
   Waves,
   ClipboardCheck,
   Moon,
+  Share2,
 } from "lucide-react";
 import { MdVerifiedUser } from "react-icons/md";
 import { BsCalendarMinus } from "react-icons/bs";
@@ -240,8 +241,45 @@ const howToEarnStars: EarnStarsItem[] = [
 
 export default function AlMawsemPage() {
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
   const { referral, isLoading: isReferralLoading, error: referralError, refetch: refetchReferral } = useReferral();
+
+  const inviteLink = useMemo(() => {
+    if (!referral?.referral_code) return "";
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/signup?ref=${encodeURIComponent(referral.referral_code)}`;
+  }, [referral]);
+
+  const handleCopy = () => {
+    if (!referral?.referral_code) return;
+    navigator.clipboard.writeText(referral.referral_code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const handleShare = async () => {
+    if (!referral?.referral_code || !inviteLink) return;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Join me on Sahely",
+          text: "Experience luxury rentals in North Coast with Sahely! Sign up using my referral link:",
+          url: inviteLink,
+        });
+      } catch {
+        // User cancelled share dialog or share failed silently
+      }
+    } else {
+      try {
+        await navigator.clipboard.writeText(inviteLink);
+        setLinkCopied(true);
+        setTimeout(() => setLinkCopied(false), 1500);
+      } catch {
+        // Fallback
+      }
+    }
+  };
   const { levels: apiLevels } = useMawsemLevels();
   const {
     profile,
@@ -318,13 +356,6 @@ export default function AlMawsemPage() {
   // only applies when the level open in the modal matches that level.
   const isCurrentLevelPerks =
     !!selectedLevel && !!perks && selectedLevel.id === perks.level;
-
-  const handleCopy = () => {
-    if (!referral?.referral_code) return;
-    navigator.clipboard.writeText(referral.referral_code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
 
   return (
     <main className="min-h-screen flex flex-col bg-[#F4EBE1] premium-dashboard">
@@ -538,18 +569,42 @@ Do more, climb faster. Stars reset every season.
                 No referral code available yet.
               </div>
             ) : (
-              <div className="flex items-center gap-3">
-                <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-[13px] flex-1 max-w-[280px]">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="bg-[#0A111C] border border-white/5 rounded-xl px-5 py-3.5 tracking-[0.25em] text-[#C9A04A] font-bold text-[13px] flex-1 min-w-[160px] max-w-[280px]">
                   {referral.referral_code}
                 </div>
                 <button
                   onClick={handleCopy}
-                  className="h-[52px] w-[52px] rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#1B2A41] flex items-center justify-center shadow-md cursor-pointer shrink-0"
+                  title="Copy Referral Code"
+                  className="h-[52px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 transition-colors text-[#C9A04A] border border-white/10 flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0 font-medium text-xs"
                 >
                   {copied ? (
-                    <Check className="w-5 h-5" />
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span className="text-emerald-400">Copied</span>
+                    </>
                   ) : (
-                    <Copy className="w-5 h-5" />
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>Code</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={handleShare}
+                  title="Share Invite Link"
+                  className="h-[52px] px-4 rounded-xl bg-[#C9A04A] hover:bg-[#a8873f] transition-colors text-[#1B2A41] flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0 font-bold text-xs"
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Link Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-4 h-4" />
+                      <span>Share Link</span>
+                    </>
                   )}
                 </button>
               </div>

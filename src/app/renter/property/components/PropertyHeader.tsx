@@ -6,13 +6,14 @@ import { AmenityBadge } from "@/src/components/ui/AmenityBadge";
 import { cn } from "@/src/lib/utils";
 import type { Property } from "@/src/types/property";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 
 interface PropertyHeaderProps {
   property: Property;
 }
 
 export function PropertyHeader({ property }: PropertyHeaderProps) {
-  const { wishlisted: saved, toggling, toggle } = useWishlistToggle(property.id);
+  const { wishlisted: saved, showPicker, openPicker, closePicker } = useWishlistToggle(property.id);
 
   return (
     <div className="space-y-3">
@@ -30,8 +31,7 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
           </button>
           <button
             aria-label={saved ? "Remove from saved" : "Save property"}
-            onClick={() => void toggle()}
-            disabled={toggling}
+            onClick={() => openPicker()}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F0E8] shadow transition hover:bg-[#EDE8DE]"
           >
             <Heart
@@ -44,6 +44,13 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
           </button>
         </div>
       </div>
+      {showPicker && (
+        <WishlistPickerPopup
+          propertyId={property.id}
+          propertyTitle={property.title}
+          onClose={closePicker}
+        />
+      )}
 
       {/* Location */}
       {property.location && (

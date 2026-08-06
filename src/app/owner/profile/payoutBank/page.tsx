@@ -1,26 +1,13 @@
 "use client";
 
-import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Home, Lock } from "lucide-react";
+import { Home, Info } from "lucide-react";
 import Navbar from "@/src/components/shared/Navbar";
 import Button from "@/src/components/ui/Button";
 import PayoutBankHeader from "./components/PayoutBankHeader";
-import BankField from "./components/BankField";
 
 export default function PayoutBankPage() {
   const router = useRouter();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-const [bankName, setBankName] = useState("");
-const [accountHolderName, setAccountHolderName] = useState("");
-const [accountNumber, setAccountNumber] = useState("");
-const [iban, setIban] = useState("");
-const [swift, setSwift] = useState("");
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setTimeout(() => setIsSubmitting(false), 800);
-  };
 
   return (
     <div className="min-h-screen bg-[#F4EBE1]">
@@ -34,65 +21,31 @@ const [swift, setSwift] = useState("");
             <Home className="w-6 h-6 text-[#C5A572]" />
           </div>
 
-          <p className="text-sm text-[#5E6470] text-center leading-relaxed mb-9">
-            Where your earnings are paid out. Make sure
-            <br />
-            the name matches your verified ID.
+          <p className="text-sm text-[#5E6470] text-center leading-relaxed mb-6 max-w-sm">
+            There's no saved payout bank account. Your bank details are
+            entered fresh each time you request a withdrawal, so nothing is
+            stored here in advance.
           </p>
 
-          <form onSubmit={handleSubmit} className="w-full flex flex-col gap-5 ">
-        <BankField
-  id="bank-name"
-  label="Bank Name"
-  value={bankName}
-  onChange={setBankName}
-  placeholder="CIB — Commercial International Bank"
-/>
+          <div className="w-full max-w-sm flex items-start gap-2.5 rounded-xl bg-[#FDFBF7] border border-[#EDE8E0] px-4 py-3.5 mb-8">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#C5A572]" />
+            <span className="text-xs text-[#5E6470] leading-relaxed">
+              You'll be asked for your bank name, account holder name, and
+              account details directly on the Withdraw screen when you
+              request a payout.
+            </span>
+          </div>
 
-<BankField
-  id="account-holder-name"
-  label="Account holder name"
-  value={accountHolderName}
-  onChange={setAccountHolderName}
-  placeholder="Toka Yasser"
-/>
-
-<BankField
-  id="account-number"
-  label="Bank account number"
-  value={accountNumber}
-  onChange={setAccountNumber}
-  placeholder="100 0214 8821 0045"
-/>
-
-<BankField
-  id="iban"
-  label="IBAN"
-  value={iban}
-  onChange={setIban}
-  placeholder="EG38 0019 0005 0000 0010 0214 8821"
-/>
-
-<BankField
-  id="swift"
-  label="SWIFT / BIC (optional)"
-  value={swift}
-  onChange={setSwift}
-  placeholder="e.g. CIBEEGX"
-/>
-            <div className="flex items-start gap-2.5 rounded-xl bg-[#FDF8E9] border border-[#F5E6C4] px-4 py-3">
-              <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#D4AF37]" />
-              <span className="text-xs text-amber-700 leading-relaxed ">
-                Your bank details are encrypted and used only for payouts.
-              </span>
-            </div>
-
-            <div className="w-full flex justify-center mt-2">
-              <Button type="submit" variant="dark" isLoading={isSubmitting} className="px-16">
-                Save Account
-              </Button>
-            </div>
-          </form>
+          <div className="w-full max-w-sm flex justify-center">
+            <Button
+              type="button"
+              variant="dark"
+              className="px-10"
+              onClick={() => router.push("/owner/wallet")}
+            >
+              Go to Wallet
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -109,5 +109,12 @@ export async function initiateTopUp(payload: AddCreditPayload): Promise<{ checko
   const amount_piastres = Math.round(payload.amount * 100);
 
   const intent = await createTopUp({ amount_piastres });
-  return { checkoutUrl: intent.checkout_url };
+  // Defensive: handle both the documented unwrapped shape and a { data: ... }
+  // wrapped shape (every other wallet endpoint on this backend IS wrapped,
+  // so a future/inconsistent deployment of this endpoint could be too).
+  const checkoutUrl =
+    intent.checkout_url ??
+    (intent as unknown as { data?: { checkout_url?: string } }).data?.checkout_url ??
+    "";
+  return { checkoutUrl };
 }

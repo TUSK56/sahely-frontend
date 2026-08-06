@@ -8,6 +8,7 @@ import {
   BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
 } from "lucide-react";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
+import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
 import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
@@ -23,21 +24,31 @@ interface Property {
   id: string | number;
   /** Real backend property ID (numeric). When present, this is used for
    * routing to /renter/property/[id] instead of the mock `id` above. Once
-   * every property here is wired to the real Wishlist/Property API, `id`
-   * can be dropped and `realId` can just become `id`. */
-  realId?: string | number;
+   * mock fallbacks are completely removed, `realId` can be dropped. */
+  realId?: number;
+  image: string;
+  images?: string[];
   title: string;
+  location: string;
+  rating: number;
+  reviewsCount: number;
+  pricePerNight: number;
+  originalPrice?: number;
+  discountPercentage?: number;
+  bedrooms: number;
+  beds: number;
+  bathrooms: number;
+  maxGuests: number;
+  guestFavourite?: boolean;
+  rareFind?: boolean;
+  badges?: Badge[];
+  compound?: string;
   area: string;
   distTo: string;
   type: string;
-  beds: number;
   guests: number;
-  badges: Badge[];
   price: number;
-  rating: number;
   reviews: number;
-  image: string;
-  guestFavourite?: boolean;
 }
 
 
@@ -58,11 +69,11 @@ function PropertyCard({ property }: { property: Property }) {
   const [hovered, setHovered] = useState(false);
 
   const linkId = property.realId ?? property.id;
-  const { wishlisted, toggle } = useWishlistToggle(linkId);
+  const { wishlisted, showPicker, openPicker, closePicker } = useWishlistToggle(linkId);
 
   const handleWishlistClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    void toggle();
+    openPicker();
   };
 
   return (
@@ -166,6 +177,14 @@ function PropertyCard({ property }: { property: Property }) {
           />
         </button>
       </div>
+
+      {showPicker && (
+        <WishlistPickerPopup
+          propertyId={linkId}
+          propertyTitle={property.title}
+          onClose={closePicker}
+        />
+      )}
 
       {/* ── Body ── */}
       <div style={{ padding: "13px 14px 14px", display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>

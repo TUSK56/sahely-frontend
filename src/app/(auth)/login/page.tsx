@@ -38,6 +38,7 @@ function LoginPageContent() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [biometricError, setBiometricError] = useState<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -86,6 +87,15 @@ function LoginPageContent() {
         err instanceof Error ? err.message : "Unable to start Google sign-in. Please try again.";
       setErrors({ general: message });
     }
+  };
+
+  const handleBiometricClick = () => {
+    setBiometricError(
+      "Biometric login requires an account. Please sign up first to enable Face ID / Touch ID."
+    );
+    setTimeout(() => {
+      setBiometricError(null);
+    }, 4000);
   };
 
   const validate = (): LoginErrors => {
@@ -331,6 +341,7 @@ function LoginPageContent() {
             <div className="flex gap-4">
               <button
                 type="button"
+                onClick={handleBiometricClick}
                 className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:border-[#c89f4a]/50 hover:text-[#c89f4a] transition"
               >
                 <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
@@ -340,6 +351,7 @@ function LoginPageContent() {
               </button>
               <button
                 type="button"
+                onClick={handleBiometricClick}
                 className="flex-1 flex items-center justify-center gap-2 py-3 border border-gray-200 rounded-xl text-sm text-gray-500 hover:border-[#c89f4a]/50 hover:text-[#c89f4a] transition"
               >
                 <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
@@ -348,6 +360,9 @@ function LoginPageContent() {
                 Touch ID
               </button>
             </div>
+            {biometricError && (
+              <p className="text-center text-sm text-red-500 mt-3">{biometricError}</p>
+            )}
             <button
               type="button"
               onClick={handleGoogleLogin}
