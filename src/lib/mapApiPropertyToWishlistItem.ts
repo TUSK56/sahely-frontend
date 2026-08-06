@@ -48,7 +48,8 @@ export function mapApiPropertyToWishlistItem(p: any): WishlistItem {
 }
 
 // Maps a property embedded in a wishlist-detail response (GET
-// /wishlists/:id) to WishlistItem. Renter's and owner's wishlist pages each
+// /wishlists/:id) — and the compare endpoint (GET /wishlists/:id/compare) —
+// to WishlistItem. Renter's and owner's wishlist pages each
 // used to keep their own independently-hand-written copy of this mapper,
 // and had already drifted on rating/pool defaults and field-name fallbacks
 // (a live instance of "duplicated logic, one copy fixed without the
@@ -58,39 +59,89 @@ export function mapApiPropertyToWishlistItem(p: any): WishlistItem {
 // still passed in by the caller since it's page-specific UI, not something
 // this endpoint returns.
 export function mapWishlistDetailPropertyToItem(p: any, category: string): WishlistItem {
-  const nightlyRate = parseFloat(p.nightlyRate ?? p.nightly_rate ?? "0") || 0;
+  // Compare / wishlist-detail items are sometimes wrapped as
+  // `{ property: { …fields } }` or `{ …joinFields, …propertyFields }`.
+  const src =
+    p?.property && typeof p.property === "object" && !Array.isArray(p.property)
+      ? { ...p, ...p.property }
+      : p;
+
+  const nightlyRate = parseFloat(src.nightlyRate ?? src.nightly_rate ?? "0") || 0;
   const price = nightlyRate > 0
     ? nightlyRate
-    : p.basePricePerNight
-    ? piastresToEgp(p.basePricePerNight)
-    : (p.pricePerNight ?? p.price_per_night ?? 0);
+    : src.basePricePerNight
+    ? piastresToEgp(src.basePricePerNight)
+    : (src.pricePerNight ?? src.price_per_night ?? 0);
 
-  const beds = p.bedrooms ?? p.beds ?? 3;
-  const baths = p.bathrooms ?? p.baths ?? 2;
+  const beds = src.bedrooms ?? src.beds ?? 3;
+  const baths = src.bathrooms ?? src.baths ?? 2;
 
-  const city = p.city ?? p.location?.city ?? "";
-  const governorate = p.governorate ?? p.location?.address ?? "";
-  const locationParts = [city, governorate].filter(Boolean);
-  const location = locationParts.length > 0 ? locationParts.join(", ") : p.country || "North Coast, Egypt";
+  const location = resolveWishlistLocation(src);
 
-  const rating = parseFloat(p.averageRating ?? p.average_rating ?? p.rating ?? "0") || 0;
+  const rating = parseFloat(src.averageRating ?? src.average_rating ?? src.rating ?? "0") || 0;
 
-  const image = getPropertyImages(p)[0] || FALLBACK_IMAGES.default;
+  const image = getPropertyImages(src)[0] || FALLBACK_IMAGES.default;
+
+  const rawType = src.propertyType ?? src.property_type ?? src.type ?? "";
+  const propertyType = typeof rawType === "string" ? rawType.trim() : String(rawType || "");
 
   return {
-    id: p.id,
-    title: p.title ?? "Luxury Stay",
+    id: src.id ?? p.id,
+    title: src.title ?? "Luxury Stay",
     location,
     price,
     rating,
     image,
     beds,
     baths,
-    pool: p.pool ?? true,
-    badge: p.isFeatured ? "FEATURED" : undefined,
+    pool: src.pool ?? true,
+    badge: src.isFeatured ? "FEATURED" : undefined,
+    propertyType: propertyType || undefined,
     availability: undefined,
     availabilityStatus: "normal",
-    comment: p.description ? `${String(p.description).slice(0, 60)}…` : undefined,
+    // Do not invent comments from property descriptions — wait for a real
+    // comments/notes API before populating this field.
+    comment: undefined,
     category,
   };
+}
+
+/**
+ * Build a display location from every field-name variant property payloads
+ * use across wishlist-detail, compare, search, and owner property shapes.
+ * Always returns a non-empty trimmed string.
+ */
+function resolveWishlistLocation(src: any): string {
+  const asText = (value: unknown): string =>
+    typeof value === "string" ? value.trim() : "";
+
+  // Some payloads send `location` as a ready-made display string.
+  if (typeof src.location === "string" && src.location.trim()) {
+    return src.location.trim();
+  }
+
+  const loc = src.location && typeof src.location === "object" ? src.location : null;
+  const address = src.address && typeof src.address === "object" ? src.address : null;
+
+  const city = asText(
+    src.city ?? loc?.city ?? address?.city ?? src.compound ?? src.compoundName ?? src.compound_name
+  );
+  const area = asText(
+    src.governorate ??
+      loc?.governorate ??
+      loc?.state ??
+      loc?.region ??
+      address?.governorate ??
+      src.addressLine1 ??
+      src.address_line_1 ??
+      loc?.address
+  );
+  const country = asText(src.country ?? loc?.country ?? address?.country);
+
+  const parts = [city, area].filter(Boolean);
+  if (parts.length > 0) {
+    return parts.join(", ");
+  }
+  if (country) return country;
+  return "North Coast, Egypt";
 }

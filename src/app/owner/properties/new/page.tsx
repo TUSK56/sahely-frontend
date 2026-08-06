@@ -121,7 +121,7 @@ const initialAddedAmenities: Amenity[] = [
   { id: "ac", label: "Air conditioning (all rooms)", icon: Snowflake },
   { id: "tv", label: "Smart TV", icon: Tv },
   { id: "pool", label: "Private pool", icon: Waves },
-  { id: "wifi", label: "WiFi 200", icon: Wifi },
+  { id: "wifi", label: "WiFi", icon: Wifi },
   { id: "kitchen", label: "Fully equipped kitchen", icon: UtensilsCrossed },
   { id: "cleaning", label: "Cleaning before arrival", icon: Sparkles },
 ];

@@ -86,17 +86,10 @@ export default function CompareCollection({
     },
     {
       label: "Type",
-      getValue: (p: WishlistItem) => {
-        const titleLower = p.title.toLowerCase();
-        const catLower = (p.category || "").toLowerCase();
-        if (titleLower.includes("villa") || catLower.includes("villa")) return "Villa";
-        if (titleLower.includes("loft") || catLower.includes("loft")) return "Loft";
-        if (titleLower.includes("chalet") || catLower.includes("chalet")) return "Chalet";
-        if (titleLower.includes("penthouse") || catLower.includes("penthouse")) return "Penthouse";
-        if (titleLower.includes("suite") || catLower.includes("suite")) return "Suite";
-        if (titleLower.includes("mansion") || catLower.includes("mansion")) return "Mansion";
-        return "Apartment";
-      },
+      getValue: (p: WishlistItem) =>
+        p.propertyType
+          ? p.propertyType.charAt(0).toUpperCase() + p.propertyType.slice(1)
+          : "—",
     },
     {
       label: "Rating",
@@ -167,9 +160,13 @@ export default function CompareCollection({
       ? "w-[280px] min-w-[240px] max-w-[320px]"
       : columnCount === 3
         ? "w-[220px] min-w-[200px] max-w-[240px]"
-        : "w-[180px] min-w-[160px] max-w-[200px]";
-  const imageHeightClass = columnCount <= 2 ? "h-[180px]" : "h-[130px]";
-  const titleSizeClass = columnCount <= 2 ? "text-[18px]" : "text-[14px]";
+        : columnCount === 4
+          ? "w-[170px] min-w-[150px] max-w-[180px]"
+          : "w-[140px] min-w-[130px] max-w-[150px]";
+  const imageHeightClass =
+    columnCount <= 2 ? "h-[180px]" : columnCount <= 4 ? "h-[120px]" : "h-[96px]";
+  const titleSizeClass =
+    columnCount <= 2 ? "text-[18px]" : columnCount <= 4 ? "text-[13px]" : "text-[12px]";
 
   return (
     <div
