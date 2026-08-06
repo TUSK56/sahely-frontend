@@ -2,6 +2,7 @@
 
 import { Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 export interface ChecklistItem {
   id: number;
   label: string;
@@ -33,6 +34,7 @@ export function ArrivalChecklist({
   onReportIssue,
 }: ArrivalChecklistProps) {
   const router = useRouter();
+  const { basePath } = useRoleBasePath();
 
   if (loading) {
     return (
@@ -117,7 +119,7 @@ export function ArrivalChecklist({
 
       {/* Report issue */}
       <button
-        onClick={onReportIssue ? onReportIssue : () => router.push(`/renter/booking/ArrivalCheckList`)}
+        onClick={onReportIssue ? onReportIssue : () => router.push(`${basePath}/booking/ArrivalCheckList`)}
         className="mt-4 w-full rounded-xl border border-[#EDEBE6] py-2.5 text-xs font-semibold uppercase tracking-wide text-[#5E6470] transition-colors hover:border-[#1B2A41] hover:text-[#1B2A41] cursor-pointer"
       >
         Report an Issue to Host

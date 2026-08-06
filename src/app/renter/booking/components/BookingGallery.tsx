@@ -98,7 +98,7 @@ export function BookingGallery({
           </div>
 
           {status && (
-            <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1.5 text-[10px] font-bold capitalize text-[#1A1A1A] shadow backdrop-blur-sm">
+            <span className="absolute left-3 top-3 rounded-md bg-green-100 px-3 py-1.5 text-[10px] font-bold capitalize text-green-800 shadow backdrop-blur-sm">
               {status}
             </span>
           )}
