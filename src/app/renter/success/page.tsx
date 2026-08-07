@@ -2,14 +2,18 @@
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
-import { Lock, Award, Loader2, Sparkles, CheckCircle } from "lucide-react";
+import { Lock, Award, Loader2, Sparkles, CheckCircle, AlertCircle } from "lucide-react";
 import { FaStar } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
 import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { getPropertyById } from "@/src/app/renter/propertyService";
 import type { Property } from "@/src/types/property";
 import { formatCurrency, formatShortDate, formatPropertyTime } from "@/src/lib/utils";
-import { useMawsemToken } from "@/src/app/renter/booking/bookingService";
+import {
+  getBookingById,
+  useMawsemToken,
+  type BookingDetailResponse,
+} from "@/src/app/renter/booking/bookingService";
 import { ApiError } from "@/src/lib/api/client";
 
 function formatDateWithTime(isoString: string, time: string): string {
@@ -19,6 +23,24 @@ function formatDateWithTime(isoString: string, time: string): string {
   } catch {
     return "—";
   }
+}
+
+function formatGuestsFromCount(count: number): string {
+  if (!Number.isFinite(count) || count <= 0) return "—";
+  return `${count} ${count === 1 ? "guest" : "guests"}`;
+}
+
+function formatGuestsFromBreakdown(
+  adults: number,
+  children: number,
+  infants: number
+): string {
+  const parts = [
+    adults > 0 ? `${adults} ${adults === 1 ? "adult" : "adults"}` : "",
+    children > 0 ? `${children} ${children === 1 ? "child" : "children"}` : "",
+    infants > 0 ? `${infants} ${infants === 1 ? "infant" : "infants"}` : "",
+  ].filter(Boolean);
+  return parts.join(", ");
 }
 
 interface DetailRowProps {
@@ -47,20 +69,26 @@ function SuccessPageContent() {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
 
-  const propertyId = searchParams.get("propertyId") ?? "";
-  const checkInStr = searchParams.get("checkIn") ?? "";
-  const checkOutStr = searchParams.get("checkOut") ?? "";
-  const adults = Number(searchParams.get("adults") ?? 1);
-  const children = Number(searchParams.get("children") ?? 0);
-  const infants = Number(searchParams.get("infants") ?? 0);
-  const total = Number(searchParams.get("total") ?? 0);
-  const bookingRef = searchParams.get("ref") ?? "SHLY-0000";
+  // Legacy rich query-string (fallback only). Primary path is bookingId + fetch.
+  const queryPropertyId = searchParams.get("propertyId") ?? "";
+  const queryCheckIn = searchParams.get("checkIn") ?? "";
+  const queryCheckOut = searchParams.get("checkOut") ?? "";
+  const queryAdults = searchParams.get("adults");
+  const queryChildren = searchParams.get("children");
+  const queryInfants = searchParams.get("infants");
+  const queryTotal = searchParams.get("total");
+  const queryRef = searchParams.get("ref") ?? "";
   const bookingId = searchParams.get("bookingId") ?? "";
 
   const [tokenApplied, setTokenApplied] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [tokenSuccessMessage, setTokenSuccessMessage] = useState<string | null>(null);
+
+  const [booking, setBooking] = useState<BookingDetailResponse["data"] | null>(null);
+  const [property, setProperty] = useState<Property | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const handleApplyMawsemToken = async () => {
     if (!bookingId) return;
@@ -86,59 +114,139 @@ function SuccessPageContent() {
     }
   };
 
-  const [property, setProperty] = useState<Property | null>(null);
-  const [loadingProperty, setLoadingProperty] = useState(true);
-
   useEffect(() => {
-    if (!propertyId) {
-      setLoadingProperty(false);
-      return;
-    }
     let active = true;
-    getPropertyById(propertyId)
-      .then((res) => {
-        if (active) setProperty(res.data ?? null);
-      })
-      .catch(() => {
-        if (active) setProperty(null);
-      })
-      .finally(() => {
-        if (active) setLoadingProperty(false);
-      });
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        let resolvedBooking: BookingDetailResponse["data"] | null = null;
+
+        if (bookingId) {
+          const res = await getBookingById(bookingId);
+
+          if (!res.success || !res.data?.id) {
+            throw new Error("Could not load this booking. Please try again from My Bookings.");
+          }
+          if (!active) return;
+          resolvedBooking = res.data;
+          setBooking(resolvedBooking);
+        } else if (!queryPropertyId && !queryCheckIn && !queryRef) {
+          // No bookingId and no usable legacy query — nothing to show.
+          throw new Error("Missing booking details. Open this page from a completed payment.");
+        }
+
+        const propertyIdToFetch =
+          resolvedBooking?.propertyId || queryPropertyId || "";
+
+        if (propertyIdToFetch) {
+          try {
+            const propRes = await getPropertyById(propertyIdToFetch);
+            if (active) setProperty(propRes.data ?? null);
+          } catch {
+            // Property enrichment (unit/floor/times) is optional — booking
+            // fields still render. Don't fail the whole page for this.
+            if (active) setProperty(null);
+          }
+        }
+      } catch (err) {
+        if (!active) return;
+        setBooking(null);
+        setError(
+          err instanceof Error ? err.message : "Failed to load booking details."
+        );
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
     return () => {
       active = false;
     };
-  }, [propertyId]);
+  }, [bookingId, queryPropertyId, queryCheckIn, queryRef]);
 
-  const starsEarned = Math.max(1, Math.floor(total / 2000));
+  // Prefer booking fetch; fall back to legacy query params when present.
+  const checkInStr = booking?.checkIn || queryCheckIn;
+  const checkOutStr = booking?.checkOut || queryCheckOut;
+  const bookingRef = booking?.bookingRef || booking?.reference || queryRef;
+  const total =
+    booking && booking.totalPrice > 0
+      ? booking.totalPrice
+      : queryTotal != null && queryTotal !== ""
+        ? Number(queryTotal)
+        : 0;
+  const currency = booking?.currency || property?.currency;
+  const propertyTitle =
+    booking?.title || property?.title || "";
 
-  const guestsLabel = [
-    adults > 0 ? `${adults} ${adults === 1 ? "adult" : "adults"}` : "",
-    children > 0 ? `${children} ${children === 1 ? "child" : "children"}` : "",
-    infants > 0 ? `${infants} ${infants === 1 ? "infant" : "infants"}` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const checkInTimeLabel = formatPropertyTime(
+    booking?.checkInTime || property?.checkInTime
+  );
+  const checkOutTimeLabel = formatPropertyTime(
+    booking?.checkOutTime || property?.checkOutTime
+  );
+
+  // API bookings expose a single `numberOfGuests` — not adults/children/infants.
+  // Only use the query breakdown when we did not load a booking (legacy links).
+  const guestsLabel = booking
+    ? formatGuestsFromCount(booking.numberOfGuests)
+    : formatGuestsFromBreakdown(
+        Number(queryAdults ?? 0),
+        Number(queryChildren ?? 0),
+        Number(queryInfants ?? 0)
+      ) || "—";
 
   const unitFloor =
     property?.unit && property?.floorInfo
       ? `${property.unit} · ${property.floorInfo}`
-      : "—";
+      : property?.unit || property?.floorInfo || "—";
+
+  const starsEarned = Math.max(1, Math.floor((total || 0) / 2000));
 
   const rows = [
-    { label: "Check-In", value: formatDateWithTime(checkInStr, formatPropertyTime(property?.checkInTime)) },
-    { label: "Check-out", value: formatDateWithTime(checkOutStr, formatPropertyTime(property?.checkOutTime)) },
-    { label: "Guests", value: guestsLabel || "1 adult" },
+    {
+      label: "Check-In",
+      value: formatDateWithTime(checkInStr, checkInTimeLabel),
+    },
+    {
+      label: "Check-out",
+      value: formatDateWithTime(checkOutStr, checkOutTimeLabel),
+    },
+    { label: "Guests", value: guestsLabel },
     { label: "Unit · Floor", value: unitFloor },
-    { label: "Booking ref", value: bookingRef },
+    { label: "Booking ref", value: bookingRef || "—" },
   ];
 
-  if (loadingProperty) {
+  if (loading) {
     return (
       <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
         <Navbar />
-        <div className="flex flex-1 items-center justify-center py-24">
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 py-24">
           <Loader2 className="h-8 w-8 animate-spin text-[#C5A572]" />
+          <p className="text-sm text-[#5E6470] font-medium">Loading booking details…</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="min-h-screen flex flex-col bg-[#F5F0E8]">
+        <Navbar />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
+          <AlertCircle className="h-8 w-8 text-red-500" />
+          <p className="text-sm font-semibold text-[#1A1A1A]">Couldn’t load your booking</p>
+          <p className="text-sm text-[#5E6470] max-w-md">{error}</p>
+          <button
+            type="button"
+            onClick={() => router.push(`${basePath}/booking`)}
+            className="mt-2 rounded-xl bg-[#1B2A41] px-5 py-3 text-sm font-bold text-white hover:bg-[#243552] transition cursor-pointer"
+          >
+            View My Bookings
+          </button>
         </div>
       </main>
     );
@@ -171,12 +279,12 @@ function SuccessPageContent() {
             {/* Heading */}
             <div className="text-center space-y-2">
               <h1 className="text-[2rem] font-extrabold text-[#1A1A1A] leading-tight">
-                You're All Set!
+                You&apos;re All Set!
               </h1>
               <p className="text-sm text-[#5E6470] leading-relaxed">
                 Your booking at{" "}
                 <span className="font-semibold text-[#1B2A41]">
-                  {property?.title ?? "your stay"}
+                  {propertyTitle || "your stay"}
                 </span>{" "}
                 is confirmed.
               </p>
@@ -197,7 +305,7 @@ function SuccessPageContent() {
               <div className="flex items-center justify-between px-5 py-4 border-t border-gray-100">
                 <span className="text-[15px] font-bold text-[#1A1A1A]">Total paid</span>
                 <span className="text-[15px] font-bold text-[#1A1A1A]">
-                  {total > 0 ? formatCurrency(total, property?.currency) : "—"}
+                  {total > 0 ? formatCurrency(total, currency) : "—"}
                 </span>
               </div>
             </div>

@@ -202,7 +202,12 @@ function normalizeBookingItem(raw: unknown): BookingItemResponse {
 
   return {
     id: String(r.id ?? ""),
-    bookingRef: String(r.bookingRef ?? r.booking_ref ?? ""),
+    // Confirmed: booking list/detail entities expose the human-readable code
+    // as `reference` (receipt UI already reads `.reference`). `bookingRef` /
+    // `booking_ref` kept as fallbacks for endpoints that use those names.
+    bookingRef: String(
+      r.bookingRef ?? r.booking_ref ?? r.reference ?? r.ref ?? ""
+    ),
     propertyId: String(r.propertyId ?? r.property_id ?? ""),
     // Confirmed live: this endpoint's embedded property info comes back as
     // `title` — read as the backend names it, not renamed to `propertyName`.
@@ -223,7 +228,7 @@ function normalizeBookingItem(raw: unknown): BookingItemResponse {
     priceBreakdown,
     createdAt: String(r.createdAt ?? r.created_at ?? ""),
     renter: r.renter as { firstName?: string; lastName?: string } | undefined,
-    reference: (r.reference ?? r.bookingRef ?? r.booking_ref) as string | undefined,
+    reference: (r.reference ?? r.bookingRef ?? r.booking_ref ?? r.ref) as string | undefined,
     baseAmount: typeof r.baseAmount === "number" ? r.baseAmount : undefined,
     serviceFee: typeof r.serviceFee === "number" ? r.serviceFee : undefined,
     vatPiastres: typeof r.vatPiastres === "number" ? r.vatPiastres : undefined,
@@ -438,11 +443,11 @@ export async function getBookingById(id: string): Promise<BookingDetailResponse>
     success: res.success,
     data: {
       ...normalizeBookingItem(raw),
-      wifiCode: raw.wifiCode as string | undefined,
-      checkInTime: raw.checkInTime as string | undefined,
-      checkOutTime: raw.checkOutTime as string | undefined,
-      hostName: raw.hostName as string | undefined,
-      hostAvatar: raw.hostAvatar as string | undefined,
+      wifiCode: (raw.wifiCode ?? raw.wifi_code) as string | undefined,
+      checkInTime: (raw.checkInTime ?? raw.check_in_time) as string | undefined,
+      checkOutTime: (raw.checkOutTime ?? raw.check_out_time) as string | undefined,
+      hostName: (raw.hostName ?? raw.host_name) as string | undefined,
+      hostAvatar: (raw.hostAvatar ?? raw.host_avatar) as string | undefined,
       description: raw.description as string | undefined,
       beds: raw.beds as number | undefined,
       baths: raw.baths as number | undefined,
