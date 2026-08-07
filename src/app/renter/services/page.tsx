@@ -6,6 +6,7 @@
   }
 `}</style>
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   X,
   Sparkles,
@@ -181,6 +182,7 @@ function topRightBadgeClass(type: TopRightBadgeType) {
 }
 
 export default function ServicesPage() {
+  const router = useRouter();
   const [showBanner, setShowBanner] = useState(true);
   const [activeTab, setActiveTab] = useState("ALL SERVICES");
   const [viewerImage, setViewerImage] = useState<{ src: string; alt: string } | null>(null);
@@ -307,6 +309,14 @@ export default function ServicesPage() {
 
       {/* === COMING SOON OVERLAY === */}
       <div className="coming-soon-overlay" aria-label="Coming Soon">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Close"
+          className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md p-2 hover:bg-[#1B2A41]/5 transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5 text-[#1B2A41]" />
+        </button>
         <div className="coming-soon-border-glow" />
         <div className="coming-soon-content">
           <div className="coming-soon-subtitle">We&rsquo;re preparing something special</div>

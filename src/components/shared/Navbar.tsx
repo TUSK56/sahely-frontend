@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Settings, Bell } from "lucide-react";
+import { Search, Settings, Bell, ChevronLeft } from "lucide-react";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
 import { getSuggestionLabel } from "@/src/types/search";
@@ -19,6 +19,13 @@ interface NavbarProps {
 
 const APP_ROLES = ["renter", "broker", "owner"] as const;
 
+/** Sidebar "Home" destinations — back arrow is hidden on these pages only. */
+const DASHBOARD_PATHS = new Set([
+  "/renter/dashboard",
+  "/owner/dashboard",
+  "/broker/dashboard",
+]);
+
 export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -30,6 +37,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
   const isOwnerRentMode = pathname?.startsWith("/owner/stay") ?? false;
   const isOwnerManageMode = isOwner && !isOwnerRentMode;
   const searchBasePath = isOwnerRentMode ? "/owner/stay" : currentRole === "broker" ? "/broker" : "/renter";
+  const showBackButton = !DASHBOARD_PATHS.has(pathname ?? "");
 
   const [query, setQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -106,6 +114,17 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
     <header
       className={`sticky top-0 z-30 px-8 py-4 flex items-center gap-4 ${bgColor}`}
     >
+      {showBackButton && (
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Go back"
+          className="w-8 h-8 shrink-0 rounded-full border border-gray-200 bg-white flex items-center justify-center text-[#5E6470] hover:text-[#1A1A1A] hover:bg-gray-50 transition-colors cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+      )}
+
       <div className="flex-1 max-w-xl relative">
         <Search
           onClick={handleSearch}

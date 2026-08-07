@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, History, Bookmark, User, Sparkles, Settings, MessageSquare, X } from "lucide-react";
+import { Plus, History, Bookmark, User, Settings, MessageSquare, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export interface InquiryThread {
@@ -15,7 +15,6 @@ interface ConciergeSidebarProps {
   activeInquiryId: string | null;
   onInquirySelect: (id: string) => void;
   onNewInquiry: () => void;
-  onBookTour?: () => void;
   userRole?: "renter" | "owner" | "broker";
   onClose?: () => void;
 }
@@ -25,7 +24,6 @@ export default function ConciergeSidebar({
   activeInquiryId,
   onInquirySelect,
   onNewInquiry,
-  onBookTour,
   userRole = "renter",
   onClose,
 }: ConciergeSidebarProps) {
@@ -132,17 +130,6 @@ export default function ConciergeSidebar({
             );
           })}
         </div>
-      </div>
-
-      {/* Book a Tour Button Pinned */}
-      <div className="px-6 pt-4 pb-2">
-        <button
-          onClick={onBookTour}
-          className="w-full flex items-center justify-center gap-2.5 py-4 rounded-xl bg-[#1B2A41] hover:bg-[#243652] text-white text-[12.5px] font-extrabold transition-all cursor-pointer shadow-md shadow-[#1B2A41]/10 hover:shadow-lg active:scale-[0.98]"
-        >
-          <Sparkles className="w-4 h-4 text-[#C5A572]" />
-          {userRole === "broker" ? "Refer a Property" : "Book a Tour"}
-        </button>
       </div>
 
       {/* Footer Links */}

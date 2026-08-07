@@ -80,7 +80,7 @@ export function mapWishlistDetailPropertyToItem(p: any, category: string): Wishl
 
   const rating = parseFloat(src.averageRating ?? src.average_rating ?? src.rating ?? "0") || 0;
 
-  const image = getPropertyImages(src)[0] || FALLBACK_IMAGES.default;
+  const image = getPropertyImages(src)[0] || null;
 
   const rawType = src.propertyType ?? src.property_type ?? src.type ?? "";
   const propertyType = typeof rawType === "string" ? rawType.trim() : String(rawType || "");

@@ -140,14 +140,16 @@ export default function CompareCollection({
 
   const columnCount = properties.length;
   const stackComments = columnCount > 2;
+  // min-width only — no max-width clamp so multi-word values (locations) can
+  // wrap cleanly inside the cell instead of clipping against a fixed cap.
   const columnWidthClass =
     columnCount <= 2
-      ? "w-[280px] min-w-[240px] max-w-[320px]"
+      ? "min-w-[240px] w-[280px]"
       : columnCount === 3
-        ? "w-[220px] min-w-[200px] max-w-[240px]"
+        ? "min-w-[200px] w-[220px]"
         : columnCount === 4
-          ? "w-[170px] min-w-[150px] max-w-[180px]"
-          : "w-[140px] min-w-[130px] max-w-[150px]";
+          ? "min-w-[160px] w-[180px]"
+          : "min-w-[140px] w-[150px]";
   const imageHeightClass =
     columnCount <= 2 ? "h-[180px]" : columnCount <= 4 ? "h-[120px]" : "h-[96px]";
   const titleSizeClass =
@@ -224,11 +226,11 @@ export default function CompareCollection({
           {/* Main Comparison Table Area */}
           <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto p-4 sm:p-6 md:p-8">
             <div className="min-w-max">
-              <table className="w-full border-collapse text-left table-fixed">
+              <table className="w-full border-collapse text-left table-auto">
                 <thead>
                   <tr className="border-b border-[#1B2A41]/10 bg-white">
                     {/* Empty top-left cell */}
-                    <th className="py-4 px-4 sm:py-6 sm:px-6 w-[140px] sm:w-[180px] sticky left-0 z-30 bg-white border-r border-[#1B2A41]/5"></th>
+                    <th className="py-6 px-6 w-[160px] sm:w-[200px] sticky left-0 z-30 bg-white border-r border-[#1B2A41]/5"></th>
                     {properties.map((p) => {
                       const shortName = getShortName(p.title);
                       return (
@@ -288,14 +290,16 @@ export default function CompareCollection({
                         className={`${bgClass} transition-colors border-b border-[#1B2A41]/5`}
                       >
                         {/* Label column - sticky so it remains visible while scrolling horizontally */}
-                        <td className="py-3 px-4 sm:py-4 sm:px-6 font-bold text-[#5E6470] text-[11px] sm:text-[12px] uppercase tracking-wider sticky left-0 z-20 bg-inherit border-r border-[#1B2A41]/5">
+                        <td
+                          className={`py-5 px-4 sm:py-6 sm:px-6 min-h-[56px] font-bold text-[#5E6470] text-[11px] sm:text-[12px] uppercase tracking-wider leading-relaxed sticky left-0 z-20 border-r border-[#1B2A41]/5 align-middle ${bgClass}`}
+                        >
                           {row.label}
                         </td>
                         {/* Value cells */}
                         {properties.map((p) => (
                           <td
                             key={p.id}
-                            className={`py-3 px-3 sm:py-4 sm:px-4 text-[12px] sm:text-[13px] font-medium align-middle ${columnWidthClass}`}
+                            className={`py-5 px-3 sm:py-6 sm:px-4 min-h-[56px] text-[13px] sm:text-[14px] font-medium leading-relaxed align-middle break-words whitespace-normal ${columnWidthClass}`}
                           >
                             {row.getValue(p)}
                           </td>

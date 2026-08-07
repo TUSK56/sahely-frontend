@@ -11,6 +11,7 @@ import {
   markChatbotConversationRead,
   getChatbotUnreadCount,
   deleteChatbotMessage,
+  resolveChatbotConversationId,
 } from "@/src/lib/api/chatbot";
 import { Message } from "../components/MessageBubble";
 import { InquiryThread } from "../components/ConciergeSidebar";
@@ -51,20 +52,16 @@ function truncate(str: string, maxLength: number): string {
 }
 
 function mapToComponentMessage(m: ChatbotMessage): Message {
+  // Allowlist user roles — anything else (AI, ADMIN, missing/unknown) renders as AI.
+  // Inverting this previously caused fresh AI replies without an explicit "AI" role
+  // (or with only a senderId) to be treated as user messages, so poll detection
+  // looking for sender === "ai" never succeeded.
   const roleStr = String(m.senderRole || "").toUpperCase();
-  const isAiSender =
-    roleStr === "AI" ||
-    roleStr === "BOT" ||
-    roleStr === "ASSISTANT" ||
-    roleStr === "SYSTEM" ||
-    roleStr === "ADMIN" ||
-    roleStr === "CONCIERGE" ||
-    roleStr === "SUPPORT" ||
-    roleStr === "BOT_AI" ||
-    roleStr === "AI_BOT" ||
-    Boolean(m.aiIntent || m.aiConfidence);
-
-  const isUserSender = !isAiSender;
+  const isUserSender =
+    roleStr === "RENTER" ||
+    roleStr === "OWNER" ||
+    roleStr === "BROKER" ||
+    roleStr === "USER";
 
   return {
     id: m.id,
@@ -72,6 +69,19 @@ function mapToComponentMessage(m: ChatbotMessage): Message {
     text: m.message,
     createdAt: m.createdAt,
   };
+}
+
+/** True when an AI message exists after the latest user message and is new vs priorIds. */
+function hasFreshAiReplyAfterUser(mapped: Message[], priorIds: Set<string>): boolean {
+  let lastUserIdx = -1;
+  for (let i = 0; i < mapped.length; i++) {
+    if (mapped[i].sender === "user") lastUserIdx = i;
+  }
+  if (lastUserIdx === -1) return false;
+
+  return mapped
+    .slice(lastUserIdx + 1)
+    .some((m) => m.sender === "ai" && m.text?.trim() && !priorIds.has(m.id));
 }
 
 export function useChatbotConversation(role: "renter" | "owner" | "broker"): UseChatbotConversationResult {
@@ -209,28 +219,43 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
     ]);
   };
 
-  // Poll for AI reply after sending a message
-  const pollForAiReply = async (convId: string, minExpectedCount: number) => {
+  // Poll until a fresh AI reply appears after the latest user message.
+  const pollForAiReply = async (convId: string, priorMessageIds: Set<string>) => {
     setIsTyping(true);
 
-    // Delays in ms between fetch attempts: 0ms, 1.5s, 1.5s, 2s, 2s (total up to ~7 seconds)
-    const attempts = [0, 1500, 1500, 2000, 2000];
-    for (let i = 0; i < attempts.length; i++) {
-      if (attempts[i] > 0) {
-        await new Promise((res) => setTimeout(res, attempts[i]));
+    const deadline = Date.now() + 45_000;
+    const delaysMs = [0, 800, 1200, 1500, 2000, 2500, 3000, 4000, 5000];
+
+    for (let i = 0; Date.now() < deadline; i++) {
+      const delay = delaysMs[Math.min(i, delaysMs.length - 1)];
+      if (delay > 0) {
+        await new Promise((res) => setTimeout(res, delay));
+      }
+
+      // Abort only if the user switched to a *different* conversation.
+      // Do not abort when ref is briefly null (state not flushed yet after create).
+      const activeId = activeConvIdRef.current;
+      if (activeId != null && activeId !== convId) {
+        setIsTyping(false);
+        return;
       }
 
       try {
         const paginated = await listChatbotMessages(convId, 1, 50);
         const mapped = paginated.data.map(mapToComponentMessage);
-        
-        // Check if an AI reply has arrived after the user's message
-        const hasNewAiMessage = mapped.some(
-          (msg, idx) => idx >= Math.max(0, minExpectedCount - 1) && msg.sender === "ai"
-        );
 
-        if (mapped.length > minExpectedCount || hasNewAiMessage) {
+        const activeAfterFetch = activeConvIdRef.current;
+        if (activeAfterFetch != null && activeAfterFetch !== convId) {
+          setIsTyping(false);
+          return;
+        }
+
+        // Keep the thread in sync while waiting (replaces optimistic user bubble)
+        if (mapped.length > 0) {
           setMessages(mapped);
+        }
+
+        if (hasFreshAiReplyAfterUser(mapped, priorMessageIds)) {
           setIsTyping(false);
           return;
         }
@@ -239,11 +264,16 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
       }
     }
 
-    // Final attempt fetch to update messages regardless
-    try {
-      const finalFetch = await listChatbotMessages(convId, 1, 50);
-      setMessages(finalFetch.data.map(mapToComponentMessage));
-    } catch (e) {}
+    // Final attempt — still scoped to the active conversation
+    const activeFinal = activeConvIdRef.current;
+    if (activeFinal == null || activeFinal === convId) {
+      try {
+        const finalFetch = await listChatbotMessages(convId, 1, 50);
+        setMessages(finalFetch.data.map(mapToComponentMessage));
+      } catch (e) {
+        console.error("Final AI reply fetch failed", e);
+      }
+    }
 
     setIsTyping(false);
   };
@@ -256,6 +286,13 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
     setSending(true);
     setError(null);
 
+    // Snapshot IDs already on screen (exclude client-only welcome bubbles & the optimistic id)
+    const priorMessageIds = new Set(
+      messages
+        .filter((m) => !m.id.startsWith("welcome-") && !m.id.startsWith("new-inquiry-"))
+        .map((m) => m.id)
+    );
+
     // Optimistically render user message in UI
     const optimisticMsg: Message = {
       id: crypto.randomUUID(),
@@ -264,36 +301,44 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
       createdAt: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev.filter((m) => !m.id.startsWith("welcome-") && !m.id.startsWith("new-inquiry-")), optimisticMsg]);
+    setMessages((prev) => [
+      ...prev.filter((m) => !m.id.startsWith("welcome-") && !m.id.startsWith("new-inquiry-")),
+      optimisticMsg,
+    ]);
 
     try {
-      if (!activeConversationId) {
-        // Create conversation lazy flow
-        const created = await createChatbotConversation(trimmed);
-        setActiveConversationId(created.id);
+      let convId = activeConversationId;
+      let conversationsForTitle = rawConversations;
 
-        // Update raw conversations list
-        const updatedList = [created, ...rawConversations];
-        setRawConversations(updatedList);
-        updateSidebarThreads(updatedList, { [created.id]: trimmed });
+      if (!convId) {
+        // Root cause: the first message used to go ONLY through
+        // POST /chatbot/conversations { initialMessage }, which creates the
+        // session + stores the user text but does NOT run the AI reply pipeline.
+        // POST /conversations/:id/messages is what triggers generation (that's
+        // why message #2 always worked). Sequence: create shell → await real id
+        // → send via /messages → poll on that same id.
+        const created = await createChatbotConversation();
+        convId = resolveChatbotConversationId(created);
+        if (!convId) {
+          throw new Error("Failed to create conversation: missing id");
+        }
 
-        // Poll for AI response: after createChatbotConversation, DB has 1 message (user message)
-        await pollForAiReply(created.id, 1);
-      } else {
-        // Send to existing conversation
-        // Count before sending user message; after sendChatbotMessage, DB has (initialCount + 1) messages
-        const initialCount = messages.length;
-        await sendChatbotMessage(activeConversationId, trimmed);
+        setActiveConversationId(convId);
+        activeConvIdRef.current = convId;
 
-        // Update title if needed
-        updateSidebarThreads(rawConversations, { [activeConversationId]: trimmed });
-
-        // Poll for AI response: expecting at least (initialCount + 1) messages before AI reply
-        await pollForAiReply(activeConversationId, initialCount + 1);
+        conversationsForTitle = [{ ...created, id: convId }, ...rawConversations];
+        setRawConversations(conversationsForTitle);
       }
+
+      // Always send through the messages endpoint so AI generation is triggered
+      await sendChatbotMessage(convId, trimmed);
+      updateSidebarThreads(conversationsForTitle, { [convId]: trimmed });
+
+      await pollForAiReply(convId, priorMessageIds);
     } catch (err: any) {
       console.error("Failed to send chatbot message", err);
       setError(err?.message || "Failed to send message. Please try again.");
+      setIsTyping(false);
     } finally {
       setSending(false);
     }

@@ -31,10 +31,9 @@ export default function RenterConciergePage() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [quickReplies, setQuickReplies] = useState<string[]>([
-    "Search Almaza Bay",
-    "Check Booking Policy",
-  ]);
+  const QUICK_REPLIES = ["Search Almaza Bay", "Check Booking Policy"];
+  const hasUserMessages = messages.some((m) => m.sender === "user");
+  const quickReplies = hasUserMessages ? [] : QUICK_REPLIES;
 
   const onQuickReplyClick = (text: string) => {
     if (text.toLowerCase().includes("human") || text.toLowerCase().includes("sos")) {
@@ -42,10 +41,6 @@ export default function RenterConciergePage() {
       return;
     }
     handleSendMessage(text);
-  };
-
-  const handleBookTour = () => {
-    handleSendMessage("I want to book a property tour.");
   };
 
   const handlePropertyCheckDates = (propertyId: string) => {
@@ -85,7 +80,6 @@ export default function RenterConciergePage() {
               setSearchQuery("");
               handleNewInquiry();
             }}
-            onBookTour={handleBookTour}
             userRole="renter"
           />
         </div>
@@ -113,10 +107,6 @@ export default function RenterConciergePage() {
                   setIsSearchOpen(false);
                   setSearchQuery("");
                   handleNewInquiry();
-                  setIsMobileSidebarOpen(false);
-                }}
-                onBookTour={() => {
-                  handleBookTour();
                   setIsMobileSidebarOpen(false);
                 }}
                 userRole="renter"

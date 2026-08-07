@@ -68,21 +68,19 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
     raw.sender_type ||
     raw.type;
 
-  const isAiFlag = Boolean(
-    raw.aiIntent || raw.ai_intent || raw.aiConfidence || raw.ai_confidence || raw.isAi || raw.is_ai
-  );
-
-  let defaultRole = "AI";
-  if (!isAiFlag && (safeSender || raw.senderId || raw.sender_id || raw.userId || raw.user_id)) {
-    defaultRole = "USER";
-  }
+  // Prefer an explicit role from the API. When role is missing, default to AI —
+  // previously any message with a senderId and no aiIntent yet became "USER", so
+  // freshly generated bot replies were misclassified until a later refetch
+  // (often with aiIntent populated) made them look like AI after refresh.
+  const normalizedRole = rawRole ? String(rawRole).toUpperCase() : null;
+  const senderRole = (normalizedRole || "AI") as ChatbotMessage["senderRole"];
 
   return {
     id: String(raw.id || raw._id || crypto.randomUUID()),
     createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString()),
     conversationId: String(raw.conversationId || raw.conversation_id || ""),
     senderId: String(raw.senderId || raw.sender_id || raw.userId || raw.user_id || ""),
-    senderRole: rawRole ? (String(rawRole).toUpperCase() as any) : defaultRole,
+    senderRole,
     message: String(raw.message || raw.text || raw.content || ""),
     attachmentUrl: raw.attachmentUrl || raw.attachment_url ? String(raw.attachmentUrl || raw.attachment_url) : null,
     isRead: Boolean(raw.isRead ?? raw.is_read),
@@ -94,21 +92,57 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
 }
 
 /**
+ * Normalize conversation id from heterogeneous API payloads.
+ */
+export function resolveChatbotConversationId(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const nestedData = obj.data && typeof obj.data === "object" ? (obj.data as Record<string, unknown>) : null;
+  const nestedConv =
+    obj.conversation && typeof obj.conversation === "object"
+      ? (obj.conversation as Record<string, unknown>)
+      : null;
+  const id =
+    obj.id ??
+    obj._id ??
+    obj.conversationId ??
+    obj.conversation_id ??
+    nestedData?.id ??
+    nestedData?._id ??
+    nestedConv?.id ??
+    nestedConv?._id;
+  if (id == null || String(id).trim() === "") return null;
+  return String(id);
+}
+
+/**
  * POST /chatbot/conversations
- * Body: { initialMessage: string }
- * Creates a new chatbot conversation.
+ * Body: { initialMessage?: string }
+ * Creates a new chatbot conversation shell. Prefer creating without a message,
+ * then POST /messages — the messages endpoint is what triggers AI generation.
  */
 export async function createChatbotConversation(
-  initialMessage: string
+  initialMessage?: string
 ): Promise<ChatbotConversation> {
+  const payload: Record<string, string> = {};
+  if (initialMessage != null && initialMessage.trim() !== "") {
+    payload.initialMessage = initialMessage.trim();
+  }
+
   const response = await apiFetch<ApiResponseEnvelope<ChatbotConversation>>(
     "/chatbot/conversations",
     {
       method: "POST",
-      body: JSON.stringify({ initialMessage }),
+      body: JSON.stringify(payload),
     }
   );
-  return response.data;
+
+  const data = (response?.data ?? response) as ChatbotConversation;
+  const id = resolveChatbotConversationId(data) ?? resolveChatbotConversationId(response);
+  if (!id) {
+    throw new Error("Create conversation succeeded but returned no conversation id");
+  }
+  return { ...data, id };
 }
 
 /**

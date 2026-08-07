@@ -33,10 +33,9 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [quickReplies, setQuickReplies] = useState<string[]>([
-    "Search Almaza Bay",
-    "Check Booking Policy",
-  ]);
+  const QUICK_REPLIES = ["Search Almaza Bay", "Check Booking Policy"];
+  const hasUserMessages = messages.some((m) => m.sender === "user");
+  const quickReplies = hasUserMessages ? [] : QUICK_REPLIES;
 
   const onQuickReplyClick = (text: string) => {
     if (text.toLowerCase().includes("human") || text.toLowerCase().includes("sos")) {
@@ -44,10 +43,6 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
       return;
     }
     handleSendMessage(text);
-  };
-
-  const handleBookTour = () => {
-    handleSendMessage(role === "broker" ? "I want to refer a property." : "I want to book a property tour.");
   };
 
   const handlePropertyCheckDates = (propertyId: string) => {
@@ -87,7 +82,6 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
               setSearchQuery("");
               handleNewInquiry();
             }}
-            onBookTour={handleBookTour}
             userRole={role}
           />
         </div>
@@ -115,10 +109,6 @@ export default function OwnerConciergePage({ role = "owner" }: { role?: Concierg
                   setIsSearchOpen(false);
                   setSearchQuery("");
                   handleNewInquiry();
-                  setIsMobileSidebarOpen(false);
-                }}
-                onBookTour={() => {
-                  handleBookTour();
                   setIsMobileSidebarOpen(false);
                 }}
                 userRole={role}
