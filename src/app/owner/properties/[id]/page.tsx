@@ -17,6 +17,9 @@ import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { useOwnerCalendar } from "@/src/features/hooks/useOwnerCalendar";
 import { getPhotographyStatus, requestProfessionalPhotography, type PhotographyStatus, type OwnerCalendarBooking } from "@/src/services/ownerPropertyService";
 import { getPropertyImages } from "@/src/lib/utils";
+import ListingVisibilityControl, {
+  listingStatusBadge,
+} from "../components/ListingVisibilityControl";
 
 type CalendarDayState = "ongoing" | "upcoming" | "blocked";
 
@@ -121,7 +124,7 @@ function ViewsChart({ values }: { values: number[] }) {
 export default function OwnerPropertyDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { properties, isLoading, error } = useOwnerProperties();
+  const { properties, isLoading, error, patchPropertyStatus } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
   const heroImage = property ? getPropertyImages(property)[0] : undefined;
@@ -271,10 +274,17 @@ export default function OwnerPropertyDetailPage() {
                     <h1 className="text-white text-[28px] font-bold drop-shadow-lg">
                       {property.title}
                     </h1>
-                    <p className="text-white/85 text-sm font-medium mt-1">
-                      {location} ·{" "}
-                      <span className="text-[#4ADE80] font-semibold capitalize">
-                        {property.status.replace("_", " ")}
+                    <p className="text-white/85 text-sm font-medium mt-1 flex items-center gap-2 flex-wrap">
+                      {location}
+                      <span
+                        className={`text-[10px] font-semibold px-2.5 py-1 rounded-full ${
+                          (listingStatusBadge[property.status] ?? {
+                            className: "bg-white/20 text-white",
+                          }).className
+                        }`}
+                      >
+                        {listingStatusBadge[property.status]?.label ??
+                          property.status.replace("_", " ")}
                       </span>
                     </p>
                   </div>
@@ -297,6 +307,15 @@ export default function OwnerPropertyDetailPage() {
                   </div>
                   <div />
                 </div>
+              </div>
+
+              <div className="mb-6">
+                <ListingVisibilityControl
+                  propertyId={property.id}
+                  propertyTitle={property.title}
+                  status={property.status}
+                  onStatusChange={(status) => patchPropertyStatus(property.id, status)}
+                />
               </div>
 
               {/* Stats row — Views/Saved/Bookings not wired to an endpoint yet */}

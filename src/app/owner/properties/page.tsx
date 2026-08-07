@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
 import { usePendingOwnerRequests } from "@/src/features/hooks/usePendingOwnerRequests";
-import type { OwnerProperty } from "@/src/types/ownerProperty";
+import type { OwnerProperty, OwnerPropertyStatus } from "@/src/types/ownerProperty";
 import { formatCurrency, getPropertyImages } from "@/src/lib/utils";
-
-type PropertyStatus = "active" | "paused" | "draft" | "pending_review";
+import ListingVisibilityControl, {
+  listingStatusBadge,
+} from "./components/ListingVisibilityControl";
 
 interface OwnerListing {
   id: string;
@@ -27,7 +28,7 @@ interface OwnerListing {
   location: string;
   size: number;
   floors?: number;
-  status: PropertyStatus;
+  status: OwnerPropertyStatus;
   image: string;
   rating?: number;
   occupancy?: number;
@@ -47,7 +48,7 @@ function mapToListing(p: OwnerProperty): OwnerListing {
     location,
     size: p.areaSqm ?? 0,
     floors: p.floorNumber ?? undefined,
-    status: p.status as PropertyStatus,
+    status: p.status,
     image: getPropertyImages(p)[0] ?? "",
     rating: p.totalReviews > 0 ? Number(p.averageRating) : undefined,
     note:
@@ -55,30 +56,39 @@ function mapToListing(p: OwnerProperty): OwnerListing {
         ? "Submitted — our team is reviewing (1–24h)"
         : p.status === "draft"
         ? "Listing incomplete — finish setup"
-        : p.status === "paused"
-        ? "You paused this listing — hidden from guests"
+        : p.status === "inactive"
+        ? "Hidden from search; not bookable"
+        : p.status === "suspended"
+        ? "Suspended — contact support"
         : undefined,
   };
 }
 
-const statusBadge: Record<PropertyStatus, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-[#1B7A43] text-white" },
-  paused: { label: "Not for rent", className: "bg-[#5E6470] text-white" },
-  draft: { label: "Draft", className: "bg-[#EFEFEF] text-[#5E6470]" },
-  pending_review: { label: "Under review", className: "bg-[#D97706] text-white" },
-};
-
 const filters = [
   { key: "all", label: "All" },
-  { key: "active", label: "Active" },
-  { key: "paused", label: "Paused" },
-  { key: "pending_review", label: "Under review" },
+  { key: "active", label: "Live" },
+  { key: "inactive", label: "Unlisted" },
+  { key: "pending_review", label: "In review" },
   { key: "draft", label: "Draft" },
+  { key: "suspended", label: "Suspended" },
 ] as const;
 
-function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
+function ListingCard({
+  listing,
+  onOpen,
+  onDelete,
+  onStatusChange,
+}: {
+  listing: OwnerListing;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+  onStatusChange: (id: string, status: OwnerPropertyStatus) => void;
+}) {
   const router = useRouter();
-  const badge = statusBadge[listing.status];
+  const badge = listingStatusBadge[listing.status] ?? {
+    label: listing.status.replace("_", " "),
+    className: "bg-[#EFEFEF] text-[#5E6470]",
+  };
 
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
@@ -120,7 +130,13 @@ function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onO
               {listing.views !== undefined && <span>{listing.views.toLocaleString()} views</span>}
             </p>
           ) : (
-            <p className={`text-xs mb-3 ${listing.status === "pending_review" ? "text-[#D97706]" : "text-[#5E6470]"}`}>
+            <p
+              className={`text-xs mb-3 ${
+                listing.status === "pending_review" || listing.status === "suspended"
+                  ? "text-[#D97706]"
+                  : "text-[#5E6470]"
+              }`}
+            >
               {listing.note}
             </p>
           )}
@@ -128,30 +144,78 @@ function ListingCard({ listing, onOpen, onDelete }: { listing: OwnerListing; onO
       </button>
 
       <div className="px-4 pb-4">
-        <div className="flex items-center justify-between pt-2 border-t border-gray-50 text-xs font-semibold">
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-50 text-xs font-semibold flex-wrap">
           {listing.status === "active" && (
             <>
               <button className="text-[#C5A572] hover:underline">Insights</button>
-              <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
-              <button onClick={(e) => { e.stopPropagation(); router.push("/owner/support/sos"); }} className="text-[#D64545] hover:underline">SOS</button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/owner/properties/${listing.id}/edit`);
+                }}
+                className="text-[#1A1A1A] hover:underline"
+              >
+                Edit
+              </button>
+              <ListingVisibilityControl
+                propertyId={listing.id}
+                propertyTitle={listing.title}
+                status={listing.status}
+                variant="inline"
+                onStatusChange={(status) => onStatusChange(listing.id, status)}
+              />
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push("/owner/support/sos");
+                }}
+                className="text-[#D64545] hover:underline"
+              >
+                SOS
+              </button>
             </>
           )}
           {listing.status === "draft" && (
-            <>
-              <button className="text-[#C5A572] hover:underline">Continue setup</button>
-            </>
+            <button className="text-[#C5A572] hover:underline">Continue setup</button>
           )}
           {listing.status === "pending_review" && (
             <button className="text-[#1A1A1A] hover:underline">View submission status</button>
           )}
-          {listing.status === "paused" && (
+          {listing.status === "inactive" && (
             <>
-              <button onClick={(e) => { e.stopPropagation(); router.push(`/owner/properties/${listing.id}/edit`); }} className="text-[#1A1A1A] hover:underline">Edit</button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/owner/properties/${listing.id}/edit`);
+                }}
+                className="text-[#1A1A1A] hover:underline"
+              >
+                Edit
+              </button>
+              <ListingVisibilityControl
+                propertyId={listing.id}
+                propertyTitle={listing.title}
+                status={listing.status}
+                variant="inline"
+                onStatusChange={(status) => onStatusChange(listing.id, status)}
+              />
             </>
           )}
+          {listing.status === "suspended" && (
+            <ListingVisibilityControl
+              propertyId={listing.id}
+              propertyTitle={listing.title}
+              status={listing.status}
+              variant="inline"
+              onStatusChange={(status) => onStatusChange(listing.id, status)}
+            />
+          )}
           <button
-            onClick={(e) => { e.stopPropagation(); onDelete(listing.id); }}
-            className="text-[#D64545] hover:underline flex items-center gap-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(listing.id);
+            }}
+            className="text-[#D64545] hover:underline flex items-center gap-1 ml-auto"
           >
             <Trash2 className="w-3 h-3" /> Delete
           </button>
@@ -181,7 +245,8 @@ function AddPropertyCard({ onClick }: { onClick: () => void }) {
 export default function OwnerPropertiesPage() {
   const router = useRouter();
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const { properties, isLoading, error, removeProperty } = useOwnerProperties();
+  const { properties, isLoading, error, removeProperty, patchPropertyStatus } =
+    useOwnerProperties();
   const {
     requests: pendingRequests,
     isLoading: isPendingLoading,
@@ -305,6 +370,7 @@ export default function OwnerPropertiesPage() {
                       const target = searchedListings.find((l) => l.id === id);
                       setDeleteTarget({ id, title: target?.title ?? "this property" });
                     }}
+                    onStatusChange={patchPropertyStatus}
                   />
                 ))
               )}

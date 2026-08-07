@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/src/components/shared/Navbar";
 import {
@@ -8,64 +7,34 @@ import {
   Heart,
   Star,
   MapPin,
-  Eye,
-  CheckCircle2,
   Lock,
 } from "lucide-react";
 import { useOwnerProperties } from "@/src/features/hooks/useOwnerProperties";
-import { updatePropertyListingStatus } from "@/src/services/ownerPropertyService";
 import { getPropertyImages } from "@/src/lib/utils";
+import ListingVisibilityControl, {
+  listingStatusBadge,
+} from "../../components/ListingVisibilityControl";
 
 export default function ListingStatusPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { properties, isLoading, error, refetch } = useOwnerProperties();
+  const { properties, isLoading, error, patchPropertyStatus } = useOwnerProperties();
 
   const property = properties.find((p) => p.id === params.id);
   const heroImage = property ? getPropertyImages(property)[0] : undefined;
-  const [optimisticListed, setOptimisticListed] = useState<boolean | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  const listed = optimisticListed ?? property?.status === "active";
 
   const location = property
     ? [property.city, property.governorate].filter(Boolean).join(", ") || "North Coast"
     : "";
 
-  const handleToggleListed = async () => {
-    if (!property || isSaving) return;
-    // Only toggle between active (Listed) and paused (Not for rent).
-    if (property.status !== "active" && property.status !== "paused") {
-      setSaveError("Only Active or Not-for-rent listings can use this toggle.");
-      return;
-    }
+  const badge = property
+    ? listingStatusBadge[property.status] ?? {
+        label: property.status.replace("_", " "),
+        className: "bg-[#041B2A] text-white",
+      }
+    : null;
 
-    const nextListed = !listed;
-    const nextStatus = nextListed ? "active" : "paused";
-    setOptimisticListed(nextListed);
-    setIsSaving(true);
-    setSaveError(null);
-    try {
-      await updatePropertyListingStatus(property.id, nextStatus);
-      await refetch();
-      setOptimisticListed(null);
-    } catch (e) {
-      setOptimisticListed(null);
-      setSaveError("Listing status updates aren't available yet — check back soon.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const statusBadgeLabel =
-    property?.status === "active"
-      ? "Live · Bookable"
-      : property?.status === "paused"
-        ? "Not for Rent"
-        : property
-          ? property.status.replace("_", " ")
-          : "";
+  const isLive = property?.status === "active";
 
   return (
     <div className="min-h-screen flex bg-[#F4EBE1] owner-listing-status w-full">
@@ -92,9 +61,8 @@ export default function ListingStatusPage() {
             </p>
           )}
 
-          {!isLoading && !error && property && (
+          {!isLoading && !error && property && badge && (
             <>
-              {/* Breadcrumb */}
               <p className="text-xs text-[#5E6470] mb-4">
                 <span>Portfolio</span>
                 <span className="mx-1.5">/</span>
@@ -121,7 +89,6 @@ export default function ListingStatusPage() {
                 <div />
               </div>
 
-              {/* Listing preview card */}
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-5">
                 <div className="relative w-full h-[280px] bg-[#EAEAEA]">
                   {heroImage ? (
@@ -142,10 +109,11 @@ export default function ListingStatusPage() {
                   <span className="absolute top-4 left-4 flex items-center gap-1.5 bg-[#041B2A] text-white text-xs font-semibold px-3 py-1.5 rounded-full">
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        listed ? "bg-[#1B7A43]" : "bg-[#9AA1AC]"
+                        isLive ? "bg-[#1B7A43]" : "bg-[#9AA1AC]"
                       }`}
                     />
-                    {listed ? "Live · Bookable" : statusBadgeLabel || "Not for Rent"}
+                    {badge.label}
+                    {isLive ? " · Bookable" : ""}
                   </span>
                   <button className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/95 flex items-center justify-center">
                     <Heart className="w-4 h-4 text-[#1A1A1A]" />
@@ -193,52 +161,15 @@ export default function ListingStatusPage() {
                 </div>
               </div>
 
-              {/* Visibility Control */}
-              <div className="bg-white rounded-2xl px-6 py-9 shadow-sm border border-gray-100 mb-5">
-                <div className="flex items-center gap-3 mb-4">
-                  <Eye className="w-5 h-5 text-[#5E6470]" />
-                  <div>
-                    <p className="text-[#1A1A1A] font-semibold text-sm">Visibility Control</p>
-                    <p className="text-[#5E6470] text-xs">Manage listing discoverability</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between bg-[#F7F5F1] rounded-xl px-4 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className={`w-5 h-5 ${listed ? "text-[#1B7A43]" : "text-[#5E6470]"}`} />
-                    <div>
-                      <p className="text-sm font-semibold text-[#1A1A1A]">
-                        {listed ? "Listed" : "Not for Rent"}
-                      </p>
-                      <p className="text-xs text-[#5E6470]">
-                        {listed
-                          ? "Visible & accepting bookings"
-                          : "Hidden from guests · shows under Paused"}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={handleToggleListed}
-                    aria-pressed={listed}
-                    className={`w-11 h-6 rounded-full transition-colors relative shrink-0 disabled:opacity-60 ${
-                      listed ? "bg-[#1B7A43]" : "bg-gray-200"
-                    }`}
-                  >
-                    <span
-                      className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                        listed ? "translate-x-5" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
-                </div>
-                {saveError && (
-                  <p className="text-[10px] text-[#D64545] mt-2">{saveError}</p>
-                )}
+              <div className="mb-5">
+                <ListingVisibilityControl
+                  propertyId={property.id}
+                  propertyTitle={property.title}
+                  status={property.status}
+                  onStatusChange={(status) => patchPropertyStatus(property.id, status)}
+                />
               </div>
 
-              {/* Protected listing period */}
               <div className="bg-[#F4EBE1] border border-[#C5A572]/30 rounded-2xl px-6 py-9">
                 <div className="flex items-start gap-3">
                   <div className="w-9 h-9 rounded-lg bg-[#C5A572] flex items-center justify-center shrink-0">

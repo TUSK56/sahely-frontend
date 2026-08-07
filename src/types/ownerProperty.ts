@@ -1,9 +1,19 @@
 export type OwnerPropertyStatus =
   | "active"
+  | "inactive"
+  | "suspended"
   | "draft"
   | "pending_review"
-  | "paused"
-  | "deleted";
+  | "deleted"
+  /** @deprecated Backend now returns `inactive`; kept for legacy responses. */
+  | "paused";
+
+/** Response from POST /properties/{id}/unlist or /relist */
+export interface ListingVisibilityResponse {
+  id: string;
+  status: "active" | "inactive";
+  already?: boolean;
+}
 
 export interface OwnerProperty {
   id: string;

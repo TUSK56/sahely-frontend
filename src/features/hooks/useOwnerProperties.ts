@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { getMyProperties, deleteProperty } from "@/src/services/ownerPropertyService";
-import type { OwnerProperty } from "@/src/types/ownerProperty";
+import type { OwnerProperty, OwnerPropertyStatus } from "@/src/types/ownerProperty";
 
 export function useOwnerProperties() {
   const [properties, setProperties] = useState<OwnerProperty[]>([]);
@@ -29,5 +29,18 @@ export function useOwnerProperties() {
     await fetchProperties();
   }, [fetchProperties]);
 
-  return { properties, isLoading, error, refetch: fetchProperties, removeProperty };
+  const patchPropertyStatus = useCallback((propertyId: string, status: OwnerPropertyStatus) => {
+    setProperties((prev) =>
+      prev.map((p) => (p.id === propertyId ? { ...p, status } : p))
+    );
+  }, []);
+
+  return {
+    properties,
+    isLoading,
+    error,
+    refetch: fetchProperties,
+    removeProperty,
+    patchPropertyStatus,
+  };
 }

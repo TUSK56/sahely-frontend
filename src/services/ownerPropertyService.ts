@@ -1,6 +1,11 @@
 import { ApiError, apiFetch } from "@/src/lib/api/client";
 import { getPropertyImages } from "@/src/lib/utils";
-import type { OwnerProperty, GetMyPropertiesResponse } from "@/src/types/ownerProperty";
+import type {
+  OwnerProperty,
+  GetMyPropertiesResponse,
+  ListingVisibilityResponse,
+  OwnerPropertyStatus,
+} from "@/src/types/ownerProperty";
 
 /**
  * Normalizes a raw property record returned from owner API endpoints.
@@ -17,11 +22,46 @@ export function normalizeOwnerProperty(raw: OwnerProperty): OwnerProperty {
     (typeof rawRecord.cover_image_url === "string" ? rawRecord.cover_image_url : undefined) ??
     images[0] ??
     null;
+  // Legacy "paused" maps to the current "inactive" listing state.
+  const status: OwnerPropertyStatus =
+    raw.status === "paused" ? "inactive" : raw.status;
   return {
     ...raw,
+    status,
     images,
     coverImageUrl,
   };
+}
+
+/** Machine code from the standard API error envelope, if present. */
+export function getApiErrorCode(err: unknown): string | undefined {
+  if (!(err instanceof ApiError)) return undefined;
+  const data = err.data as
+    | { error?: { code?: string }; code?: string }
+    | null
+    | undefined;
+  return data?.error?.code ?? data?.code;
+}
+
+/**
+ * Maps unlist/relist failures to owner-facing copy. Prefer the server
+ * message when it already explains the case; override only where the
+ * product wants a fixed phrase (403 / 404).
+ */
+export function listingVisibilityErrorMessage(err: unknown): string {
+  if (!(err instanceof ApiError)) {
+    return err instanceof Error ? err.message : "Something went wrong. Please try again.";
+  }
+  const code = getApiErrorCode(err);
+  if (err.status === 403 || code === "ERR_FORBIDDEN") {
+    return "You don't have permission to change this listing.";
+  }
+  if (err.status === 404 || code === "ERR_NOT_FOUND") {
+    return "Property not found.";
+  }
+  // 409 ERR_ACTIVE_BOOKINGS, 400 ERR_INVALID_STATE, and others — show
+  // the backend's human message (it already names booking counts, etc.).
+  return err.message || "Something went wrong. Please try again.";
 }
 
 export async function getMyProperties(): Promise<OwnerProperty[]> {
@@ -174,19 +214,36 @@ export async function submitPropertyForReview(id: string): Promise<OwnerProperty
   return normalizeOwnerProperty(res.data);
 }
 
-/**
- * Persist listing visibility: Listed ON → active, Listed OFF → paused
- * ("Not for rent" in My Properties / Paused filter).
- */
-export async function updatePropertyListingStatus(
-  id: string,
-  status: "active" | "paused"
-): Promise<OwnerProperty> {
-  const res = await apiFetch<SinglePropertyResponse>(`/properties/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
+interface ListingVisibilityApiResponse {
+  success?: boolean;
+  data?: ListingVisibilityResponse;
+  id?: string;
+  status?: "active" | "inactive";
+  already?: boolean;
+}
+
+function unwrapListingVisibility(res: ListingVisibilityApiResponse): ListingVisibilityResponse {
+  if (res.data?.id && res.data.status) return res.data;
+  if (res.id && res.status) {
+    return { id: res.id, status: res.status, already: res.already };
+  }
+  throw new Error("Listing visibility update succeeded but returned an unexpected shape.");
+}
+
+/** Take a live listing off the market. POST /properties/{id}/unlist — no body. */
+export async function unlistProperty(id: string): Promise<ListingVisibilityResponse> {
+  const res = await apiFetch<ListingVisibilityApiResponse>(`/properties/${id}/unlist`, {
+    method: "POST",
   });
-  return normalizeOwnerProperty(res.data);
+  return unwrapListingVisibility(res);
+}
+
+/** Put an inactive listing back online. POST /properties/{id}/relist — no body. */
+export async function relistProperty(id: string): Promise<ListingVisibilityResponse> {
+  const res = await apiFetch<ListingVisibilityApiResponse>(`/properties/${id}/relist`, {
+    method: "POST",
+  });
+  return unwrapListingVisibility(res);
 }
 
 export async function deleteProperty(propertyId: string): Promise<void> {
