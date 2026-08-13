@@ -984,11 +984,6 @@ const handlePublish = async () => {
                   }}
                 />
 
-                {locationInfo.resolvedAddress && (
-                  <p className="text-xs text-[#5E6470] mb-4 -mt-2">
-                    📍 {locationInfo.resolvedAddress}
-                  </p>
-                )}
 
                 <div className="grid grid-cols-3 gap-5">
                   <div>
