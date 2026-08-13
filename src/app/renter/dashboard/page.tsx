@@ -1,11 +1,13 @@
   "use client";
 
-  import { useState } from "react";
+  import { useState, useRef, useEffect } from "react";
+  import { createPortal } from "react-dom";
   import { useRouter } from "next/navigation";
   import Navbar from "@/src/components/shared/Navbar";
   import {
     Heart,
     Search,
+    SearchX,
     MapPin,
     Calendar,
     Users,
@@ -23,6 +25,15 @@
   import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
   import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
   import { useCurrency } from "@/src/features/context/CurrencyContext";
+  import { LocationPicker } from "@/src/features/components/shared/LocationPicker";
+  import { PlanCalendar } from "@/src/features/components/shared/PlanCalendar";
+  import { GuestRow } from "@/src/features/components/shared/GuestRow";
+  import { searchProperties } from "@/src/app/renter/propertyService";
+  import { mapApiPropertyToWishlistItem } from "@/src/lib/mapApiPropertyToWishlistItem";
+
+  function formatShortDate(d: Date): string {
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
 
   function PropertyCard({ property }: { property: WishlistItem }) {
     const router = useRouter();
@@ -112,134 +123,395 @@
 
   export default function HomePage() {
     const router = useRouter();
-    const { formatPrice } = useCurrency();
-    const [searchLocation, setSearchLocation] = useState("");
-    const [dates, setDates] = useState("");
-    const [guests, setGuests] = useState("");
+  const { formatPrice } = useCurrency();
+  const [searchLocation, setSearchLocation] = useState("");
+  const [dates, setDates] = useState("");
+  const [guests, setGuests] = useState("");
 
-    const { items, isLoading: loading, error } = useHomeProperties();
+  const [mounted, setMounted] = useState(false);
+  const [checkIn, setCheckIn] = useState<Date | null>(null);
+  const [checkOut, setCheckOut] = useState<Date | null>(null);
+  const [isDatesOpen, setIsDatesOpen] = useState(false);
+  const datesRef = useRef<HTMLDivElement>(null);
+  const datesPopoverRef = useRef<HTMLDivElement>(null);
+  const [datesPos, setDatesPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-    const {
-      profile: mawsemProfile,
-      isLoading: isMawsemProfileLoading,
-      error: mawsemProfileError,
-      refetch: refetchMawsemProfile,
-    } = useMawsemProfile();
-    const { levels: mawsemLevels } = useMawsemLevels();
+  const [guestsCount, setGuestsCount] = useState(0);
+  const [isGuestsOpen, setIsGuestsOpen] = useState(false);
+  const guestsRef = useRef<HTMLDivElement>(null);
+  const guestsPopoverRef = useRef<HTMLDivElement>(null);
+  const [guestsPos, setGuestsPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-    const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
-    const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
-    const mawsemStars = mawsemProfile?.stars ?? 0;
-    const mawsemStarsToNext = mawsemProfile?.stars_to_next ?? 0;
-    const mawsemProgressPct = mawsemProfile?.next_threshold
-      ? Math.min(100, Math.round((mawsemStars / mawsemProfile.next_threshold) * 100))
-      : 0;
-    const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
+  const [liveResults, setLiveResults] = useState<WishlistItem[]>([]);
+  const [isLiveLoading, setIsLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [isResultsBarOpen, setIsResultsBarOpen] = useState(false);
 
-    const displayProperties = items.slice(0, 6);
+  const searchBarRef = useRef<HTMLDivElement>(null);
+  const resultsBarPopoverRef = useRef<HTMLDivElement>(null);
+  const [resultsBarPos, setResultsBarPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const handleSearchSubmit = () => {
+    const params = new URLSearchParams();
+    if (searchLocation.trim()) {
+      params.set("q", searchLocation.trim());
+      params.set("location", searchLocation.trim());
+    }
+    if (dates) params.set("dates", dates);
+    if (guests) params.set("guests", guests);
+    router.push(`/renter/search?${params.toString()}`);
+  };
+
+  useEffect(() => {
+    const hasLoc = searchLocation.trim().length > 0;
+    const hasDates = dates.trim().length > 0;
+    const hasGuests = guests.trim().length > 0;
+
+    if (!hasLoc && !hasDates && !hasGuests) {
+      setIsResultsBarOpen(false);
+      setLiveResults([]);
+      setIsLiveLoading(false);
+      setLiveError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLiveLoading(true);
+    setLiveError(null);
+    setIsResultsBarOpen(true);
+    setIsDatesOpen(false);
+    setIsGuestsOpen(false);
+
+    const timer = setTimeout(() => {
+      const params: Record<string, string | number | boolean> = { limit: 6 };
+      if (hasLoc) params.compound = searchLocation.trim();
+      if (hasGuests) params.guests = guests.trim();
+
+      searchProperties(params)
+        .then((res) => {
+          if (cancelled) return;
+          const rawList = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+          const mapped = rawList.map(mapApiPropertyToWishlistItem);
+          setLiveResults(mapped);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setLiveError("Failed to fetch properties.");
+          setLiveResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setIsLiveLoading(false);
+        });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchLocation, dates, guests]);
+
+  useEffect(() => {
+    if (!isDatesOpen && !isGuestsOpen && !isResultsBarOpen) return;
+
+    const updatePositions = () => {
+      if (isDatesOpen && datesRef.current) {
+        const rect = datesRef.current.getBoundingClientRect();
+        setDatesPos({ top: rect.bottom + 8, left: rect.left });
+      }
+      if (isGuestsOpen && guestsRef.current) {
+        const rect = guestsRef.current.getBoundingClientRect();
+        setGuestsPos({ top: rect.bottom + 8, left: Math.max(16, rect.right - 280) });
+      }
+      if (isResultsBarOpen && searchBarRef.current) {
+        const rect = searchBarRef.current.getBoundingClientRect();
+        setResultsBarPos({ top: rect.bottom + 12, left: rect.left, width: rect.width });
+      }
+    };
+
+    updatePositions();
+
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (isDatesOpen) {
+        const insideTrigger = datesRef.current && datesRef.current.contains(target);
+        const insidePopover = datesPopoverRef.current && datesPopoverRef.current.contains(target);
+        if (!insideTrigger && !insidePopover) {
+          setIsDatesOpen(false);
+        }
+      }
+      if (isGuestsOpen) {
+        const insideTrigger = guestsRef.current && guestsRef.current.contains(target);
+        const insidePopover = guestsPopoverRef.current && guestsPopoverRef.current.contains(target);
+        if (!insideTrigger && !insidePopover) {
+          setIsGuestsOpen(false);
+        }
+      }
+      if (isResultsBarOpen) {
+        const insideSearchBar = searchBarRef.current && searchBarRef.current.contains(target);
+        const insideResultsPopover = resultsBarPopoverRef.current && resultsBarPopoverRef.current.contains(target);
+        if (!insideSearchBar && !insideResultsPopover) {
+          setIsResultsBarOpen(false);
+        }
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("resize", updatePositions);
+    window.addEventListener("scroll", updatePositions, true);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("resize", updatePositions);
+      window.removeEventListener("scroll", updatePositions, true);
+    };
+  }, [isDatesOpen, isGuestsOpen, isResultsBarOpen]);
+
+  const handleSelectDate = (date: Date) => {
+    if (!checkIn || (checkIn && checkOut)) {
+      setCheckIn(date);
+      setCheckOut(null);
+      setDates("");
+    } else if (checkIn && !checkOut) {
+      if (date < checkIn) {
+        setCheckIn(date);
+        setCheckOut(null);
+        setDates("");
+      } else {
+        setCheckOut(date);
+        const formatted = `${formatShortDate(checkIn)} - ${formatShortDate(date)}`;
+        setDates(formatted);
+        setIsDatesOpen(false);
+      }
+    }
+  };
+
+  const handleGuestChange = (count: number) => {
+    setGuestsCount(count);
+    setGuests(count > 0 ? String(count) : "");
+  };
+
+  const { items, isLoading: loading, error } = useHomeProperties();
+
+  const {
+    profile: mawsemProfile,
+    isLoading: isMawsemProfileLoading,
+    error: mawsemProfileError,
+    refetch: refetchMawsemProfile,
+  } = useMawsemProfile();
+  const { levels: mawsemLevels } = useMawsemLevels();
+
+  const currentMawsemLevel = mawsemLevels.find((l) => l.level === mawsemProfile?.level);
+  const nextMawsemLevel = mawsemLevels.find((l) => l.level === (mawsemProfile?.level ?? 0) + 1);
+  const mawsemStars = mawsemProfile?.stars ?? 0;
+  const mawsemStarsToNext = mawsemProfile?.stars_to_next ?? 0;
+  const mawsemProgressPct = mawsemProfile?.next_threshold
+    ? Math.min(100, Math.round((mawsemStars / mawsemProfile.next_threshold) * 100))
+    : 0;
+  const isMawsemEmpty = !isMawsemProfileLoading && !mawsemProfileError && !mawsemProfile;
+
+  const displayProperties = items.slice(0, 6);
   const cyanRetreatItem = items.length > 6 ? items[6] : null;
-  
-    return (
-      <main className="min-h-screen flex flex-col premium-dashboard bg-[#F4EBE1]">
-        <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
-          .premium-dashboard {
-            font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-          }
-        `}</style>
-          <Navbar bgColor="bg-[#F4EBE1]" />
+  return (
+    <main className="min-h-screen flex flex-col premium-dashboard bg-[#F4EBE1]">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
-          {/* Hero Section */}
-          <div className="relative w-full h-[340px] overflow-hidden">
-            <img
-              src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
-              alt="Mediterranean Coast"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-[#1B2A41]/40" />
+        .premium-dashboard {
+          font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+      `}</style>
+      <Navbar bgColor="bg-[#F4EBE1]" />
 
-            {/* Text */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
-              <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide font-sans">
-                Find Your Coast
-              </h1>
-              <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed font-sans">
-                Experience the Mediterranean like never before. Exclusive villas,
-                curated stays, and seamless luxury.
-              </p>
+      {/* Hero Section */}
+      <div className="relative w-full h-[340px] overflow-hidden">
+        <img
+          src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
+          alt="Mediterranean Coast"
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-[#1B2A41]/40" />
 
-              {/* Search Bar داخل الـ hero */}
-              <div className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
-                <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
-                    <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
-                      Location
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Where to?"
-                    value={searchLocation}
-                    onChange={(e) => setSearchLocation(e.target.value)}
-                    className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
-                  />
-                </div>
-                <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
-                  <div className="flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#C5A572]" />
-                    <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
-                      Dates
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Add dates"
-                    value={dates}
-                    onChange={(e) => setDates(e.target.value)}
-                    className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
-                  />
-                </div>
-                <div className="flex flex-col gap-0.5 flex-1 px-5">
-                  <div className="flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#C5A572]" />
-                    <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
-                      Guests
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Add guests"
-                    value={guests}
-                    onChange={(e) => setGuests(e.target.value)}
-                    className="text-[13px] font-medium text-[#1A1A1A] outline-none placeholder-[#5E6470]/60 bg-transparent w-full font-sans"
-                  />
-                </div>
-                <button
-                  onClick={() => {
-                    const params = new URLSearchParams();
-                    if (searchLocation.trim()) {
-                      params.set("q", searchLocation.trim());
-                      params.set("location", searchLocation.trim());
-                    }
-                    if (dates) params.set("dates", dates);
-                    if (guests) params.set("guests", guests);
-                    router.push(`/renter/search?${params.toString()}`);
-                  }}
-                  className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans"
-                >
-                  <Search className="w-4 h-4" /> Search
-                </button>
+        {/* Text */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
+          <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide font-sans">
+            Find Your Coast
+          </h1>
+          <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed font-sans">
+            Experience the Mediterranean like never before. Exclusive villas,
+            curated stays, and seamless luxury.
+          </p>
+
+          {/* Search Bar inside hero */}
+          <div ref={searchBarRef} className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
+            <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+              <div className="flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
+                <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
+                  Location
+                </span>
               </div>
+              <LocationPicker
+                value={searchLocation}
+                onChange={setSearchLocation}
+                onSelect={(loc) => setSearchLocation(loc)}
+                placeholder="Where to?"
+              />
             </div>
+            <div ref={datesRef} className="relative flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+              <div
+                className="cursor-pointer"
+                onClick={() => {
+                  setIsDatesOpen((prev) => !prev);
+                  setIsGuestsOpen(false);
+                  setIsResultsBarOpen(false);
+                }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#C5A572]" />
+                  <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
+                    Dates
+                  </span>
+                </div>
+                <div className="text-[13px] font-medium text-[#1A1A1A] py-1 cursor-pointer select-none truncate font-sans">
+                  {dates || <span className="text-[#5E6470]/60">Add dates</span>}
+                </div>
+              </div>
+
+              {isDatesOpen && mounted && createPortal(
+                <div
+                  ref={datesPopoverRef}
+                  style={{
+                    position: "fixed",
+                    top: datesPos.top,
+                    left: datesPos.left,
+                  }}
+                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[320px]"
+                >
+                  <PlanCalendar
+                    checkIn={checkIn}
+                    checkOut={checkOut}
+                    onSelectDate={handleSelectDate}
+                  />
+                </div>,
+                document.body
+              )}
+            </div>
+            <div ref={guestsRef} className="relative flex flex-col gap-0.5 flex-1 px-5">
+              <div
+                className="cursor-pointer"
+                onClick={() => {
+                  setIsGuestsOpen((prev) => !prev);
+                  setIsDatesOpen(false);
+                  setIsResultsBarOpen(false);
+                }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#C5A572]" />
+                  <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
+                    Guests
+                  </span>
+                </div>
+                <div className="text-[13px] font-medium text-[#1A1A1A] py-1 cursor-pointer select-none truncate font-sans">
+                  {guestsCount > 0 ? (
+                    `${guestsCount} ${guestsCount === 1 ? "guest" : "guests"}`
+                  ) : (
+                    <span className="text-[#5E6470]/60">Add guests</span>
+                  )}
+                </div>
+              </div>
+
+              {isGuestsOpen && mounted && createPortal(
+                <div
+                  ref={guestsPopoverRef}
+                  style={{
+                    position: "fixed",
+                    top: guestsPos.top,
+                    left: guestsPos.left,
+                  }}
+                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[280px]"
+                >
+                  <GuestRow
+                    label="Guests"
+                    value={guestsCount}
+                    onDecrement={() => handleGuestChange(Math.max(0, guestsCount - 1))}
+                    onIncrement={() => handleGuestChange(guestsCount + 1)}
+                    decrementDisabled={guestsCount === 0}
+                  />
+                </div>,
+                document.body
+              )}
+            </div>
+            <button
+              onClick={handleSearchSubmit}
+              className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans cursor-pointer"
+            >
+              <Search className="w-4 h-4" /> Search
+            </button>
           </div>
 
-          {/* Content Wrapper */}
-          <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
-            {/* Wave Rider */}
-            <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
-              {/* Decorative background circle matching Figma */}
+          {/* Live Results Bar Portal */}
+          {isResultsBarOpen && mounted && createPortal(
+            <div
+              ref={resultsBarPopoverRef}
+              style={{
+                position: "fixed",
+                top: resultsBarPos.top,
+                left: resultsBarPos.left,
+                width: resultsBarPos.width,
+              }}
+              className="bg-white rounded-2xl shadow-xl border border-gray-100 p-4 max-h-[420px] overflow-y-auto z-30 font-sans"
+            >
+              {isLiveLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="bg-gray-100 rounded-2xl h-56 animate-pulse" />
+                  ))}
+                </div>
+              ) : liveError || liveResults.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-[#F0EDE8] p-6 flex flex-col items-center justify-center text-center">
+                  <div className="w-12 h-12 rounded-full bg-[#F5F3EF] flex items-center justify-center mb-3">
+                    <SearchX className="w-6 h-6 text-[#9CA3AF] stroke-[1.5]" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#1A1A1A] mb-1">
+                    No properties match your search
+                  </h3>
+                  <p className="text-xs text-[#6B7280]">
+                    Try adjusting your location, dates, or guest count.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {liveResults.map((item) => (
+                      <PropertyCard key={item.id} property={item} />
+                    ))}
+                  </div>
+                  <div className="pt-3 mt-3 border-t border-gray-100 flex justify-end">
+                    <button
+                      onClick={handleSearchSubmit}
+                      className="text-xs font-bold text-[#C5A572] hover:text-[#b08e5e] flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      See all results <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>,
+            document.body
+          )}
+        </div>
+      </div>
+
+      {/* Content Wrapper */}
+      <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
+        {/* Wave Rider */}
+        <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+          {/* Decorative background circle matching Figma */}
               <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-white/[0.04] border border-white/[0.08] pointer-events-none" />
 
               {/* Top section: Icon, Title & Chevron */}

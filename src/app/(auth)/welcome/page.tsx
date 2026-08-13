@@ -19,6 +19,18 @@ function getDashboardPathForRole(role: UserRole | undefined): string {
   }
 }
 
+function getSearchPathForRole(role: UserRole | undefined): string {
+  switch (role) {
+    case "owner":
+      return "/owner/stay/search";
+    case "broker":
+      return "/broker/search";
+    case "renter":
+    default:
+      return "/renter/search";
+  }
+}
+
 function getStoredUserRole(): UserRole | undefined {
   if (typeof window === "undefined") return undefined;
   try {
@@ -37,6 +49,11 @@ export default function Home() {
   const handleGoToDashboard = () => {
     const role = getStoredUserRole();
     router.push(getDashboardPathForRole(role));
+  };
+
+  const handleBrowseProperties = () => {
+    const role = getStoredUserRole();
+    router.push(getSearchPathForRole(role));
   };
 
   return (
@@ -94,7 +111,7 @@ export default function Home() {
             </button>
 
             <button
-              onClick={handleGoToDashboard}
+              onClick={handleBrowseProperties}
               className="text-sm text-black border border-black rounded-full cursor-pointer bg-transparent px-8 py-2.5 w-full md:w-auto"
             >
               Browse Properties

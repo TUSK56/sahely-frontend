@@ -7,7 +7,7 @@ import {
   WishlistSummary,
 } from "./wishlists";
 
-const DEFAULT_WISHLIST_NAME = "My Wishlist";
+const DEFAULT_WISHLIST_NAME = "Saved";
 
 type MembershipMap = Record<string, Set<string>>; // wishlistId -> Set<propertyId>
 
@@ -104,7 +104,10 @@ export async function getOrCreateDefaultWishlistId(): Promise<string> {
 
   defaultWishlistIdPromise = (async () => {
     const { wishlists } = await getWishlistMembership();
-    if (wishlists.length > 0) return wishlists[0].id;
+    const existing = wishlists.find(
+      (w) => w.name === DEFAULT_WISHLIST_NAME || w.name === "My Wishlist"
+    );
+    if (existing) return existing.id;
 
     const created = await createWishlist(DEFAULT_WISHLIST_NAME);
     invalidateWishlistMembership();

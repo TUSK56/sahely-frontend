@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,6 +13,8 @@ import { useRoleBasePath } from "@/src/features/context/RoleBasePathContext";
 import { searchProperties } from "@/src/app/renter/propertyService";
 import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import type { Property as BackendProperty } from "@/src/types/property";
+import { useProfile } from "@/src/features/hooks/useProfile";
+import { excludeCurrentOwnerProperties } from "@/src/lib/propertyOwnership";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -778,6 +780,7 @@ const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
 function SearchPageContent() {
   const router = useRouter();
   const { basePath } = useRoleBasePath();
+  const { profile, isLoading: isProfileLoading } = useProfile();
   const searchParams = useSearchParams();
   const locationParam = searchParams.get("location") ?? "";
   const guestsParam = searchParams.get("guests") ?? "";
@@ -923,20 +926,21 @@ function SearchPageContent() {
       }
 
       const response = await searchProperties(params);
-      let fetchedList: BackendProperty[] = [];
+      let fetchedList: (BackendProperty & { ownerId?: string })[] = [];
       let totalCount = 0;
 
       if (response && response.data) {
         if (Array.isArray(response.data)) {
-          fetchedList = response.data;
+          fetchedList = response.data as (BackendProperty & { ownerId?: string })[];
           totalCount = response.data.length;
         } else {
-          fetchedList = response.data.data ?? [];
+          fetchedList = (response.data.data ?? []) as (BackendProperty & { ownerId?: string })[];
           totalCount = response.data.total ?? fetchedList.length;
         }
       }
 
-      const mapped = fetchedList.map(mapBackendPropertyToLocal);
+      const visibleList = excludeCurrentOwnerProperties(fetchedList, profile?.id);
+      const mapped = visibleList.map(mapBackendPropertyToLocal);
 
       if (isLoadMore) {
         setProperties(prev => [...prev, ...mapped]);
@@ -966,9 +970,10 @@ function SearchPageContent() {
   }, [searchQuery]);
 
   useEffect(() => {
+    if (isProfileLoading) return;
     setPage(1);
     fetchPropertiesData(1, false);
-  }, [debouncedQuery, activeFilter, locationParam, guestsParam, filters]);
+  }, [isProfileLoading, profile?.id, debouncedQuery, activeFilter, locationParam, guestsParam, filters]);
 
   const handleLoadMore = () => {
     const nextPage = page + 1;

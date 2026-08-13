@@ -12,6 +12,7 @@ import {
 import {
   getWishlistMembership,
   setPropertyMembership,
+  getOrCreateDefaultWishlistId,
 } from "@/src/lib/api/wishlistMembership";
 
 interface WishlistPickerPopupProps {
@@ -77,6 +78,17 @@ export default function WishlistPickerPopup({
       } else {
         await addPropertyToWishlist(wl.id, String(propertyId));
         setMemberOf((prev) => new Set(prev).add(wl.id));
+
+        // Auto-sync to Default ("Saved") collection on ADD only
+        try {
+          const defaultWishlistId = await getOrCreateDefaultWishlistId();
+          if (wl.id !== defaultWishlistId) {
+            await addPropertyToWishlist(defaultWishlistId, String(propertyId));
+            setPropertyMembership(defaultWishlistId, propertyId, true);
+          }
+        } catch {
+          // Ignore auto-sync failure to keep primary collection add intact
+        }
       }
       setPropertyMembership(wl.id, propertyId, !isMember);
       window.dispatchEvent(new Event("wishlist-membership-updated"));
@@ -151,12 +163,18 @@ export default function WishlistPickerPopup({
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin text-[#C5A572]" />
             </div>
-          ) : wishlists.length === 0 ? (
-            <p className="text-sm text-[#5E6470] text-center py-6">
-              No wishlists yet — create your first one below.
-            </p>
-          ) : (
-            wishlists.map((wl) => {
+          ) : (() => {
+            const customWishlists = wishlists.filter(
+              (wl) => wl.name !== "Saved" && wl.name !== "My Wishlist"
+            );
+            if (customWishlists.length === 0) {
+              return (
+                <p className="text-sm text-[#5E6470] text-center py-6">
+                  No custom collections yet — create your first one below.
+                </p>
+              );
+            }
+            return customWishlists.map((wl) => {
               const isMember = memberOf.has(wl.id);
               const isPending = pendingId === wl.id;
               return (
@@ -178,8 +196,8 @@ export default function WishlistPickerPopup({
                   ) : null}
                 </button>
               );
-            })
-          )}
+            });
+          })()}
         </div>
 
         {creating ? (

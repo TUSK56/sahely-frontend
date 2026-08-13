@@ -68,6 +68,12 @@ export async function removePropertyFromWishlist(
   });
 }
 
+export async function deleteWishlist(wishlistId: string): Promise<void> {
+  await apiFetch(`/wishlists/${wishlistId}`, {
+    method: "DELETE",
+  });
+}
+
 export interface ComparePropertiesResponse {
   success: boolean;
   data: {

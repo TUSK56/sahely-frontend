@@ -23,7 +23,7 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
           {property.title}
         </h1>
         <div className="flex shrink-0 items-center gap-2">
-<button
+          <button
             aria-label="Share property"
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F0E8] shadow transition hover:bg-[#EDE8DE]"
           >
@@ -31,7 +31,7 @@ export function PropertyHeader({ property }: PropertyHeaderProps) {
           </button>
           <button
             aria-label={saved ? "Remove from saved" : "Save property"}
-            onClick={() => openPicker()}
+            onClick={(e) => { e.stopPropagation(); openPicker(); }}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F0E8] shadow transition hover:bg-[#EDE8DE]"
           >
             <Heart
