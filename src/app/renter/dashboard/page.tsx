@@ -1,6 +1,6 @@
   "use client";
 
-  import { useState, useRef, useEffect } from "react";
+  import { useState, useRef, useEffect, useLayoutEffect } from "react";
   import { createPortal } from "react-dom";
   import { useRouter } from "next/navigation";
   import Navbar from "@/src/components/shared/Navbar";
@@ -134,13 +134,13 @@
   const [isDatesOpen, setIsDatesOpen] = useState(false);
   const datesRef = useRef<HTMLDivElement>(null);
   const datesPopoverRef = useRef<HTMLDivElement>(null);
-  const [datesPos, setDatesPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [datesPos, setDatesPos] = useState<{ top: number; left: number } | null>(null);
 
   const [guestsCount, setGuestsCount] = useState(0);
   const [isGuestsOpen, setIsGuestsOpen] = useState(false);
   const guestsRef = useRef<HTMLDivElement>(null);
   const guestsPopoverRef = useRef<HTMLDivElement>(null);
-  const [guestsPos, setGuestsPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [guestsPos, setGuestsPos] = useState<{ top: number; left: number } | null>(null);
 
   const [liveResults, setLiveResults] = useState<WishlistItem[]>([]);
   const [isLiveLoading, setIsLiveLoading] = useState(false);
@@ -149,7 +149,7 @@
 
   const searchBarRef = useRef<HTMLDivElement>(null);
   const resultsBarPopoverRef = useRef<HTMLDivElement>(null);
-  const [resultsBarPos, setResultsBarPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
+  const [resultsBarPos, setResultsBarPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -214,7 +214,7 @@
     };
   }, [searchLocation, dates, guests]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isDatesOpen && !isGuestsOpen && !isResultsBarOpen) return;
 
     const updatePositions = () => {
@@ -382,7 +382,7 @@
                 </div>
               </div>
 
-              {isDatesOpen && mounted && createPortal(
+              {isDatesOpen && mounted && datesPos && createPortal(
                 <div
                   ref={datesPopoverRef}
                   style={{
@@ -425,7 +425,7 @@
                 </div>
               </div>
 
-              {isGuestsOpen && mounted && createPortal(
+              {isGuestsOpen && mounted && guestsPos && createPortal(
                 <div
                   ref={guestsPopoverRef}
                   style={{
@@ -455,7 +455,7 @@
           </div>
 
           {/* Live Results Bar Portal */}
-          {isResultsBarOpen && mounted && createPortal(
+          {isResultsBarOpen && mounted && resultsBarPos && createPortal(
             <div
               ref={resultsBarPopoverRef}
               style={{

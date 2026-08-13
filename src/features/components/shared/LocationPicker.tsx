@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { MapPin } from "lucide-react";
 import { useSearchSuggestions } from "@/src/features/hooks/useSearchSuggestions";
@@ -27,11 +27,7 @@ export function LocationPicker({
   const [mounted, setMounted] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number }>({
-    top: 0,
-    left: 0,
-    width: 0,
-  });
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const { suggestions, isLoading } = useSearchSuggestions(value);
 
@@ -39,7 +35,7 @@ export function LocationPicker({
     setMounted(true);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen) return;
 
     const updatePos = () => {
@@ -87,7 +83,7 @@ export function LocationPicker({
 
   const showLiveSuggestions = trimmedQuery.length > 0 && validSuggestionLabels.length > 0;
 
-  const dropdownContent = isOpen && mounted ? (
+  const dropdownContent = isOpen && mounted && pos ? (
     <div
       ref={dropdownRef}
       style={{
@@ -162,7 +158,7 @@ export function LocationPicker({
         className={className}
       />
 
-      {mounted && dropdownContent ? createPortal(dropdownContent, document.body) : null}
+      {mounted && pos && dropdownContent ? createPortal(dropdownContent, document.body) : null}
     </div>
   );
 }

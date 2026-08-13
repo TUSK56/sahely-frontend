@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import BrokerSidebar from "@/src/components/layout/BrokerSidebar/brokersidebar";
@@ -150,13 +150,13 @@ export default function BrokerDashboardPage() {
   const [isDatesOpen, setIsDatesOpen] = useState(false);
   const datesRef = useRef<HTMLDivElement>(null);
   const datesPopoverRef = useRef<HTMLDivElement>(null);
-  const [datesPos, setDatesPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [datesPos, setDatesPos] = useState<{ top: number; left: number } | null>(null);
 
   const [guestsCount, setGuestsCount] = useState(0);
   const [isGuestsOpen, setIsGuestsOpen] = useState(false);
   const guestsRef = useRef<HTMLDivElement>(null);
   const guestsPopoverRef = useRef<HTMLDivElement>(null);
-  const [guestsPos, setGuestsPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [guestsPos, setGuestsPos] = useState<{ top: number; left: number } | null>(null);
 
   const [liveResults, setLiveResults] = useState<WishlistItem[]>([]);
   const [isLiveLoading, setIsLiveLoading] = useState(false);
@@ -165,7 +165,7 @@ export default function BrokerDashboardPage() {
 
   const searchBarRef = useRef<HTMLDivElement>(null);
   const resultsBarPopoverRef = useRef<HTMLDivElement>(null);
-  const [resultsBarPos, setResultsBarPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 0 });
+  const [resultsBarPos, setResultsBarPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -230,7 +230,7 @@ export default function BrokerDashboardPage() {
     };
   }, [heroLocation, heroDates, heroGuests]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isDatesOpen && !isGuestsOpen && !isResultsBarOpen) return;
 
     const updatePositions = () => {
@@ -448,7 +448,7 @@ export default function BrokerDashboardPage() {
                   </div>
                 </div>
 
-                {isDatesOpen && mounted && createPortal(
+                {isDatesOpen && mounted && datesPos && createPortal(
                   <div
                     ref={datesPopoverRef}
                     style={{
@@ -491,7 +491,7 @@ export default function BrokerDashboardPage() {
                   </div>
                 </div>
 
-                {isGuestsOpen && mounted && createPortal(
+                {isGuestsOpen && mounted && guestsPos && createPortal(
                   <div
                     ref={guestsPopoverRef}
                     style={{
@@ -522,7 +522,7 @@ export default function BrokerDashboardPage() {
             </div>
 
             {/* Live Results Bar Portal */}
-            {isResultsBarOpen && mounted && createPortal(
+            {isResultsBarOpen && mounted && resultsBarPos && createPortal(
               <div
                 ref={resultsBarPopoverRef}
                 style={{
