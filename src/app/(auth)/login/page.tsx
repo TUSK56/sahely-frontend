@@ -145,7 +145,18 @@ function LoginPageContent() {
     try {
       const data = await login({ email, password });
       console.log("Login response:", data);
-      router.push("/welcome");
+
+      // Check for redirect param or pending join token
+      const redirectParam = searchParams.get("redirect");
+      const pendingToken = typeof window !== "undefined" ? sessionStorage.getItem("sahely_pending_join_token") : null;
+
+      if (redirectParam && redirectParam.startsWith("/")) {
+        router.push(redirectParam);
+      } else if (pendingToken) {
+        router.push(`/wishlists/join/${encodeURIComponent(pendingToken)}`);
+      } else {
+        router.push("/welcome");
+      }
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Invalid credentials. Please try again.";

@@ -58,8 +58,20 @@ interface RequestOptions extends RequestInit {
 }
 
 function isTokenExpiredError(data: unknown): boolean {
-  const code = (data as { error?: { code?: string } })?.error?.code;
-  return code === "TOKEN_EXPIRED";
+  const err = (data as { error?: { code?: string; message?: string }; message?: string })?.error;
+  const code = err?.code;
+  const message = (err?.message || (data as { message?: string })?.message || "").toLowerCase();
+
+  return (
+    code === "TOKEN_EXPIRED" ||
+    code === "TOKEN_INVALID" ||
+    code === "UNAUTHORIZED" ||
+    code === "INVALID_TOKEN" ||
+    message.includes("token is invalid") ||
+    message.includes("token expired") ||
+    message.includes("jwt expired") ||
+    message.includes("invalid token")
+  );
 }
 
 
