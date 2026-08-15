@@ -257,9 +257,12 @@ export interface WishlistMessage {
     last_name?: string;
     name?: string;
     avatar_url?: string;
+    avatar?: string;
   };
   first_name?: string;
   last_name?: string;
+  avatar?: string;
+  avatar_url?: string;
   body?: string;
   content?: string;
   created_at: string;
@@ -299,9 +302,17 @@ export async function getWishlistMessages(wishlistId: string): Promise<WishlistM
       [msg.first_name, msg.last_name].filter(Boolean).join(" ") ||
       "Member";
 
+    const senderAvatar =
+      msg.avatar ||
+      msg.avatar_url ||
+      msg.sender?.avatar_url ||
+      msg.sender?.avatar;
+
     return {
       ...msg,
       sender_name: senderFullName,
+      avatar: senderAvatar,
+      avatar_url: senderAvatar,
       body: msg.body || msg.content || "",
     };
   });

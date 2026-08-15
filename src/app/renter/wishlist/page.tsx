@@ -168,6 +168,21 @@ export default function WishlistPage() {
   const [isDeletingWishlist, setIsDeletingWishlist] = useState(false);
   const [deleteWishlistError, setDeleteWishlistError] = useState<string | null>(null);
 
+  // Current user id from session
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const rawUser = localStorage.getItem("user");
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        setCurrentUserId(u?.id || u?.user_id || null);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Active collection object to check collection-level ownership
   const activeWishlist = wishlists.find((w) => w.id === activeWishlistId);
   const isOwner = activeWishlist?.is_owner === true || activeWishlist?.role === "owner" || activeWishlist?.name === "Saved";
@@ -638,23 +653,99 @@ export default function WishlistPage() {
               </div>
             </div>
 
-            {chatOpen ? (
-              wishlistProperties.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-24 text-center animate-fade-in">
-                  <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
-                    <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
-                  </div>
-                  <h3 className="text-lg font-bold text-[#1B2A41] mb-1">Nothing saved here yet</h3>
-                  <p className="text-sm text-[#5E6470] max-w-sm">
-                    Add places to "{activeWishlistName}" to start chatting about them.
-                  </p>
+            {/* ── Collection Navigation Bar (Visible in both chat-open and chat-closed modes) ── */}
+            <div className="mb-8">
+              <div className="flex items-center overflow-x-auto scrollbar-none gap-8 border-b border-[#1B2A41]/10 pb-0.5">
+                {wishlists.map((wl) => {
+                  const isActive = activeWishlistId === wl.id;
+                  const isDeletable = wl.name !== "Saved" && wl.name !== "My Wishlist";
+                  return (
+                    <div
+                      key={wl.id}
+                      onClick={() => {
+                        setActiveWishlistId(wl.id);
+                        setActiveWishlistName(wl.name);
+                      }}
+                      className={`pb-4 text-[14px] font-semibold transition-all relative shrink-0 cursor-pointer flex items-center gap-1.5 ${
+                        isActive
+                          ? "text-[#1B2A41]"
+                          : "text-[#5E6470] hover:text-[#1B2A41]"
+                      }`}
+                    >
+                      <span>{wl.name}</span>
+                      {isDeletable && (
+                        <span
+                          role="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteWishlistError(null);
+                            setDeletingWishlist(wl);
+                          }}
+                          title={`Delete "${wl.name}"`}
+                          className="inline-flex items-center justify-center w-4 h-4 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </span>
+                      )}
+                      {isActive && (
+                        <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#C5A572] rounded-full" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {loadingProperties ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-20">
+                <Loader2 className="w-8 h-8 animate-spin text-[#C5A572] mb-3" />
+                <p className="text-sm text-[#5E6470]">Loading properties...</p>
+              </div>
+            ) : propertiesError ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+                <AlertCircle className="w-8 h-8 text-red-500 mb-3" />
+                <p className="text-sm text-red-500 mb-3">{propertiesError}</p>
+                <button
+                  onClick={fetchActiveWishlistProperties}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243652] transition-colors mx-auto"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Retry
+                </button>
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
+                  <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in">
-                  {wishlistProperties.slice(0, 2).map((item, idx) => (
+                <h3 className="text-lg font-bold text-[#1B2A41] mb-1">No saved items</h3>
+                <p className="text-sm text-[#5E6470] max-w-sm mb-6">
+                  Explore Mediterranean villas, lofts and retreats to add them to your curated wishlist.
+                </p>
+                <button
+                  onClick={() => router.push(`${basePath}/search`)}
+                  className="bg-[#1B2A41] text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer"
+                >
+                  Explore Retreats
+                </button>
+              </div>
+            ) : (
+              <div
+                className={`grid gap-6 animate-fade-in ${
+                  chatOpen
+                    ? "grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3"
+                    : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                }`}
+              >
+                {filteredItems.map((item) => {
+                  const commentData = parseComment(item.comment);
+                  const isRemoving = removingId === item.id;
+
+                  return (
                     <div
                       key={item.id}
-                      className="bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group"
+                      className={`bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group transition-all duration-300 ${
+                        isRemoving ? "opacity-0 scale-95 pointer-events-none" : "opacity-100 scale-100"
+                      }`}
                     >
                       <div className="relative h-[190px] overflow-hidden shrink-0">
                         {item.image ? (
@@ -662,30 +753,53 @@ export default function WishlistPage() {
                             src={item.image}
                             alt={item.title}
                             fill
-                            sizes="(max-width: 1024px) 100vw, 50vw"
+                            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                             className="object-cover group-hover:scale-105 transition-transform duration-700"
                           />
                         ) : (
                           <ImagePlaceholder />
                         )}
+
                         <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
 
-                        <span className="absolute bottom-3 left-3 bg-[#3B82F6] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
-                          SELECTED
-                        </span>
+                        {item.badge && (
+                          <span className="absolute bottom-3 left-3 bg-[#C5A572] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
+                            {item.badge}
+                          </span>
+                        )}
 
                         <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
                           <Star className="w-3 h-3 fill-white text-white" />
                           <span>{item.rating.toFixed(1)}</span>
                         </div>
 
-                        <button className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md cursor-pointer">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleSelect(item.id);
+                          }}
+                          className={`absolute top-3 left-3 w-8.5 h-8.5 rounded-full flex items-center justify-center shadow-md border-2 transition-all duration-200 cursor-pointer z-10 ${
+                            selectedIds.has(item.id)
+                              ? "bg-[#1B2A41] border-[#1B2A41] text-[#C5A572]"
+                              : "bg-white/80 backdrop-blur-sm border-white text-transparent hover:bg-white hover:border-[#1B2A41]/35 hover:text-gray-400"
+                          }`}
+                        >
+                          <Check className="w-4.5 h-4.5 stroke-[3]" />
+                        </button>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemove(item.id);
+                          }}
+                          className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
+                        >
                           <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
                         </button>
                       </div>
 
                       <div className="p-5 flex-1 flex flex-col">
-                        <h3 className="font-bold text-[#1B2A41] text-[15px] leading-tight mb-1">
+                        <h3 className="font-bold text-[#1B2A41] text-[15px] group-hover:text-[#C5A572] transition-colors leading-tight mb-1">
                           {item.title}
                         </h3>
 
@@ -694,288 +808,96 @@ export default function WishlistPage() {
                             <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
                             <span className="truncate">{item.location}</span>
                           </div>
-                          <div className="text-[#1B2A41] font-extrabold text-[15px] leading-tight">
-                            EGP {item.price.toLocaleString()} <span className="text-[10px] text-[#5E6470] font-medium">/ night</span>
-                          </div>
                         </div>
 
-                        <div className="bg-[#FAF7F2] rounded-xl p-3.5 text-[11.5px] text-[#5E6470] space-y-2 border border-gray-100 flex-1">
-                          <p className="flex items-center gap-2">
-                            <span className="text-[#C5A572] font-extrabold text-sm">.</span>
-                            {item.beds} Bedrooms{item.baths ? ` . ${item.baths} Baths` : ""}
-                          </p>
-                          {item.pool && (
-                            <p className="flex items-center gap-2">
-                              <span className="text-[#C5A572] font-extrabold text-sm">.</span>
-                              Private Pool
-                            </p>
-                          )}
-                          <p className="flex items-center gap-2">
-                            <span className="text-[#C5A572] font-extrabold text-sm">.</span>
-                            {item.availabilityStatus === "anytime" || !item.availability
-                              ? "Available Anytime"
-                              : item.availability}
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={() => router.push(`${basePath}/property/${item.id}`)}
-                          className={
-                            idx === 0
-                              ? "w-full border border-[#1B2A41] text-[#1B2A41] hover:bg-gray-50 text-[11px] font-bold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer"
-                              : "w-full bg-[#C5A572] hover:bg-[#b59562] text-[#1B2A41] text-[11px] font-extrabold py-3.5 rounded-xl uppercase tracking-wider transition-colors mt-4 shadow-sm cursor-pointer"
-                          }
-                        >
-                          View Details
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : (
-              <>
-                <div className="mb-8">
-                  <div className="flex items-center overflow-x-auto scrollbar-none gap-8 border-b border-[#1B2A41]/10 pb-0.5">
-                    {wishlists.map((wl) => {
-                      const isActive = activeWishlistId === wl.id;
-                      const isDeletable = wl.name !== "Saved" && wl.name !== "My Wishlist";
-                      return (
-                        <div
-                          key={wl.id}
-                          onClick={() => {
-                            setActiveWishlistId(wl.id);
-                            setActiveWishlistName(wl.name);
-                          }}
-                          className={`pb-4 text-[14px] font-semibold transition-all relative shrink-0 cursor-pointer flex items-center gap-1.5 ${
-                            isActive
-                              ? "text-[#1B2A41]"
-                              : "text-[#5E6470] hover:text-[#1B2A41]"
-                          }`}
-                        >
-                          <span>{wl.name}</span>
-                          {isDeletable && (
-                            <span
-                              role="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteWishlistError(null);
-                                setDeletingWishlist(wl);
-                              }}
-                              title={`Delete "${wl.name}"`}
-                              className="inline-flex items-center justify-center w-4 h-4 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                            >
-                              <X className="w-3 h-3" />
+                        <div className="flex items-start justify-between mt-1 mb-4 gap-2">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[10px] font-extrabold text-[#C5A572] tracking-wider uppercase">
+                              Availability
                             </span>
-                          )}
-                          {isActive && (
-                            <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#C5A572] rounded-full" />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {loadingProperties ? (
-                  <div className="flex-1 flex flex-col items-center justify-center py-20">
-                    <Loader2 className="w-8 h-8 animate-spin text-[#C5A572] mb-3" />
-                    <p className="text-sm text-[#5E6470]">Loading properties...</p>
-                  </div>
-                ) : propertiesError ? (
-                  <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
-                    <AlertCircle className="w-8 h-8 text-red-500 mb-3" />
-                    <p className="text-sm text-red-500 mb-3">{propertiesError}</p>
-                    <button
-                      onClick={fetchActiveWishlistProperties}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[#1B2A41] text-white rounded-xl text-xs font-semibold hover:bg-[#243652] transition-colors mx-auto"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" /> Retry
-                    </button>
-                  </div>
-                ) : filteredItems.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center py-20 text-center">
-                    <div className="w-16 h-16 rounded-full bg-[#1B2A41]/5 flex items-center justify-center mb-4">
-                      <Heart className="w-8 h-8 text-[#C5A572] stroke-1" />
-                    </div>
-                    <h3 className="text-lg font-bold text-[#1B2A41] mb-1">No saved items</h3>
-                    <p className="text-sm text-[#5E6470] max-w-sm mb-6">
-                      Explore Mediterranean villas, lofts and retreats to add them to your curated wishlist.
-                    </p>
-                    <button
-                      onClick={() => router.push(`${basePath}/search`)}
-                      className="bg-[#1B2A41] text-white px-6 py-3 rounded-xl text-sm font-semibold hover:bg-[#243652] transition-colors cursor-pointer"
-                    >
-                      Explore Retreats
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in">
-                    {filteredItems.map((item) => {
-                      const commentData = parseComment(item.comment);
-                      const isRemoving = removingId === item.id;
-
-                      return (
-                        <div
-                          key={item.id}
-                          className={`bg-white rounded-[24px] overflow-hidden shadow-sm hover:shadow-md border border-[#1B2A41]/5 flex flex-col group transition-all duration-300 ${
-                            isRemoving ? "opacity-0 scale-95 pointer-events-none" : "opacity-100 scale-100"
-                          }`}
-                        >
-                          <div className="relative h-[190px] overflow-hidden shrink-0">
-                            {item.image ? (
-                              <Image
-                                src={item.image}
-                                alt={item.title}
-                                fill
-                                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                className="object-cover group-hover:scale-105 transition-transform duration-700"
-                              />
-                            ) : (
-                              <ImagePlaceholder />
-                            )}
-
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/5 pointer-events-none" />
-
-                            {item.badge && (
-                              <span className="absolute bottom-3 left-3 bg-[#C5A572] text-white text-[9px] font-bold px-2.5 py-1 rounded tracking-wider uppercase">
-                                {item.badge}
-                              </span>
-                            )}
-
-                            <div className="absolute bottom-3 right-3 bg-[#C5A572] text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
-                              <Star className="w-3 h-3 fill-white text-white" />
-                              <span>{item.rating.toFixed(1)}</span>
-                            </div>
-
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleSelect(item.id);
-                              }}
-                              className={`absolute top-3 left-3 w-8.5 h-8.5 rounded-full flex items-center justify-center shadow-md border-2 transition-all duration-200 cursor-pointer z-10 ${
-                                selectedIds.has(item.id)
-                                  ? "bg-[#1B2A41] border-[#1B2A41] text-[#C5A572]"
-                                  : "bg-white/80 backdrop-blur-sm border-white text-transparent hover:bg-white hover:border-[#1B2A41]/35 hover:text-gray-400"
+                            <span
+                              className={`text-[12.5px] font-bold leading-tight ${
+                                item.availabilityStatus === "limited"
+                                  ? "text-red-500"
+                                  : item.availabilityStatus === "anytime"
+                                  ? "text-green-600 font-bold"
+                                  : "text-[#1B2A41]"
                               }`}
                             >
-                              <Check className="w-4.5 h-4.5 stroke-[3]" />
-                            </button>
-
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRemove(item.id);
-                              }}
-                              className="absolute top-3 right-3 w-8.5 h-8.5 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer"
-                            >
-                              <Heart className="w-4 h-4 fill-[#C5A572] text-[#C5A572]" />
-                            </button>
+                              {item.availabilityStatus === "limited"
+                                ? item.availability
+                                : item.availabilityStatus === "anytime"
+                                ? "Available Anytime"
+                                : item.availability || "Available"}
+                            </span>
                           </div>
 
-                          <div className="p-5 flex-1 flex flex-col">
-                            <h3 className="font-bold text-[#1B2A41] text-[15px] group-hover:text-[#C5A572] transition-colors leading-tight mb-1">
-                              {item.title}
-                            </h3>
-
-                            <div className="flex items-center justify-between text-[#5E6470] text-[11.5px] mb-3 gap-2">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
-                                <span className="truncate">{item.location}</span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-start justify-between mt-1 mb-4 gap-2">
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-[10px] font-extrabold text-[#C5A572] tracking-wider uppercase">
-                                  Availability
-                                </span>
-                                <span
-                                  className={`text-[12.5px] font-bold leading-tight ${
-                                    item.availabilityStatus === "limited"
-                                      ? "text-red-500"
-                                      : item.availabilityStatus === "anytime"
-                                      ? "text-green-600 font-bold"
-                                      : "text-[#1B2A41]"
-                                  }`}
-                                >
-                                  {item.availabilityStatus === "limited"
-                                    ? item.availability
-                                    : item.availabilityStatus === "anytime"
-                                    ? "Available Anytime"
-                                    : item.availability || "Available"}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-col items-end gap-0.5 shrink-0">
-                                <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
-                                  EGP {item.price.toLocaleString()}
-                                </span>
-                                <span className="text-[#5E6470] text-[10px] font-medium">
-                                  per/night
-                                </span>
-                              </div>
-                            </div>
-
-                            <button className="w-full bg-[#1B2A41] text-white hover:bg-[#243652] text-[11px] 
-                            font-bold py-2.5 rounded-full uppercase tracking-wider transition-colors mb-4 
-                            shadow-sm cursor-pointer">
-                              Check Dates
-                            </button>
-
-                            <div className="flex items-center gap-4 text-[#5E6470] text-[11px] pb-4">
-                              <div className="flex items-center gap-1.5">
-                                <Bed className="w-3.5 h-3.5 stroke-[1.8]" />
-                                <span>{item.beds} Beds</span>
-                              </div>
-                              {item.baths && (
-                                <div className="flex items-center gap-1.5">
-                                  <Bath className="w-3.5 h-3.5 stroke-[1.8]" />
-                                  <span>{item.baths} Baths</span>
-                                </div>
-                              )}
-                              {item.pool && (
-                                <div className="flex items-center gap-1.5">
-                                  <div className="w-3.5 h-3.5 bg-[#C5A572]/15 text-[#C5A572] rounded flex items-center justify-center font-bold text-[9px] scale-90">
-                                    P
-                                  </div>
-                                  <span>Pool</span>
-                                </div>
-                              )}
-                            </div>
-
-                            {commentData && (
-                              <div className="bg-[#F5ECE1]/60 rounded-[20px] p-2.5 px-3 flex items-center gap-2.5 mt-auto">
-                                <div className="relative w-6.5 h-6.5 rounded-full overflow-hidden bg-gray-200 shrink-0 border border-gray-100">
-                                  <Image
-                                    src={getCommenterAvatar(commentData.name)}
-                                    alt={commentData.name}
-                                    fill
-                                    sizes="26px"
-                                    className="object-cover"
-                                  />
-                                </div>
-                                <div className="text-[11px] text-[#5E6470] leading-snug">
-                                  <span className="font-bold text-[#1B2A41]">
-                                    {commentData.name}
-                                  </span>
-                                  : "{commentData.text}"
-                                </div>
-                              </div>
-                            )}
+                          <div className="flex flex-col items-end gap-0.5 shrink-0">
+                            <span className="text-[#1B2A41] font-extrabold text-[16px] leading-tight">
+                              EGP {item.price.toLocaleString()}
+                            </span>
+                            <span className="text-[#5E6470] text-[10px] font-medium">
+                              per/night
+                            </span>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-              </>
-            )}
 
-          </div>
-        </div>
+                        <button className="w-full bg-[#1B2A41] text-white hover:bg-[#243652] text-[11px] 
+                        font-bold py-2.5 rounded-full uppercase tracking-wider transition-colors mb-4 
+                        shadow-sm cursor-pointer">
+                          Check Dates
+                        </button>
+
+                        <div className="flex items-center gap-4 text-[#5E6470] text-[11px] pb-4">
+                          <div className="flex items-center gap-1.5">
+                            <Bed className="w-3.5 h-3.5 stroke-[1.8]" />
+                            <span>{item.beds} Beds</span>
+                          </div>
+                          {item.baths && (
+                            <div className="flex items-center gap-1.5">
+                              <Bath className="w-3.5 h-3.5 stroke-[1.8]" />
+                              <span>{item.baths} Baths</span>
+                            </div>
+                          )}
+                          {item.pool && (
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-3.5 h-3.5 bg-[#C5A572]/15 text-[#C5A572] rounded flex items-center justify-center font-bold text-[9px] scale-90">
+                                P
+                              </div>
+                              <span>Pool</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {commentData && (
+                          <div className="bg-[#F5ECE1]/60 rounded-[20px] p-2.5 px-3 flex items-center gap-2.5 mt-auto">
+                            <div className="relative w-6.5 h-6.5 rounded-full overflow-hidden bg-gray-200 shrink-0 border border-gray-100">
+                              <Image
+                                src={getCommenterAvatar(commentData.name)}
+                                alt={commentData.name}
+                                fill
+                                sizes="26px"
+                                className="object-cover"
+                              />
+                            </div>
+                            <div className="text-[11px] text-[#5E6470] leading-snug">
+                              <span className="font-bold text-[#1B2A41]">
+                                {commentData.name}
+                              </span>
+                              : "{commentData.text}"
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
 
         <div
           className={`w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
@@ -1034,6 +956,7 @@ export default function WishlistPage() {
                     members.map((m) => {
                       const initial = (m.name || "M").charAt(0).toUpperCase();
                       const isCollectionOwner = m.role === "owner";
+                      const avatarUrl = m.avatar || m.avatar_url;
 
                       return (
                         <div
@@ -1041,7 +964,24 @@ export default function WishlistPage() {
                           className="flex items-center justify-between py-1 px-1.5 rounded-lg hover:bg-white/60 transition-colors"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-6 h-6 rounded-full bg-[#1B2A41] text-white flex items-center justify-center text-[10px] font-bold shrink-0 uppercase shadow-xs">
+                            {avatarUrl ? (
+                              <img
+                                src={avatarUrl}
+                                alt={m.name || "Member"}
+                                className="w-6 h-6 rounded-full object-cover shrink-0 shadow-xs border border-gray-100"
+                                onError={(e) => {
+                                  // Fallback to initial circle on load error
+                                  (e.target as HTMLElement).style.display = "none";
+                                  const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
+                                  if (fallback) fallback.style.display = "flex";
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              className={`w-6 h-6 rounded-full bg-[#1B2A41] text-white flex items-center justify-center text-[10px] font-bold shrink-0 uppercase shadow-xs ${
+                                avatarUrl ? "hidden" : "flex"
+                              }`}
+                            >
                               {initial}
                             </div>
                             <span className="text-[11.5px] font-bold text-[#1B2A41] truncate max-w-[170px]">
@@ -1110,9 +1050,89 @@ export default function WishlistPage() {
                     ? new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                     : "";
 
+                  // Cross-reference sender with members list to get latest avatar if not in msg directly
+                  const senderMember = members.find((m) => m.user_id === msg.user_id || m.user_id === msg.sender?.user_id);
+                  const avatarUrl = msg.avatar || msg.avatar_url || senderMember?.avatar || senderMember?.avatar_url;
+
+                  // Standard chat app model: is this message sent by the currently logged-in user?
+                  const isMyMessage = Boolean(
+                    currentUserId && (msg.user_id === currentUserId || msg.sender?.user_id === currentUserId)
+                  );
+
+                  if (isMyMessage) {
+                    // ── My own message: right-aligned with dark navy bubble ──
+                    return (
+                      <div key={msg.id} className="flex items-start gap-2.5 group relative flex-row-reverse">
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt="You"
+                            className="w-7 h-7 rounded-full object-cover shrink-0 shadow-xs border border-[#C5A572]/40"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                              const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
+                              if (fallback) fallback.style.display = "flex";
+                            }}
+                          />
+                        ) : null}
+                        <div
+                          className={`w-7 h-7 rounded-full bg-[#C5A572] text-white flex items-center justify-center font-bold text-[10px] shrink-0 uppercase shadow-sm ${
+                            avatarUrl ? "hidden" : "flex"
+                          }`}
+                        >
+                          {initial}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-1 pr-0.5 flex-row-reverse">
+                            <span className="font-bold text-[#1B2A41] text-[11px]">
+                              You
+                            </span>
+                            <span className="text-[9.5px] text-gray-400">{dateStr}</span>
+                          </div>
+                          <div className="bg-[#1B2A41] rounded-2xl rounded-tr-none p-3 text-[12px] text-white/90 leading-relaxed break-words relative ml-auto">
+                            <p>{msg.body || msg.content}</p>
+                          </div>
+                        </div>
+
+                        {/* Collection Owner Delete Message Action */}
+                        {isOwner && (
+                          <button
+                            onClick={() => handleDeleteMessage(msg.id)}
+                            disabled={deletingMessageId === msg.id}
+                            title="Delete message (Collection Owner)"
+                            className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-600 transition-opacity cursor-pointer shrink-0 mt-2"
+                          >
+                            {deletingMessageId === msg.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // ── Other member's message: left-aligned with sand bubble ──
                   return (
                     <div key={msg.id} className="flex items-start gap-2.5 group relative">
-                      <div className="w-7 h-7 rounded-full bg-[#1B2A41] text-white flex items-center justify-center font-bold text-[10px] shrink-0 uppercase shadow-sm">
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt={msg.sender_name || "Member"}
+                          className="w-7 h-7 rounded-full object-cover shrink-0 shadow-xs border border-gray-100"
+                          onError={(e) => {
+                            (e.target as HTMLElement).style.display = "none";
+                            const fallback = (e.target as HTMLElement).nextElementSibling as HTMLElement;
+                            if (fallback) fallback.style.display = "flex";
+                          }}
+                        />
+                      ) : null}
+                      <div
+                        className={`w-7 h-7 rounded-full bg-[#1B2A41] text-white flex items-center justify-center font-bold text-[10px] shrink-0 uppercase shadow-sm ${
+                          avatarUrl ? "hidden" : "flex"
+                        }`}
+                      >
                         {initial}
                       </div>
                       <div className="flex-1 min-w-0">
