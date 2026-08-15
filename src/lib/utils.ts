@@ -12,6 +12,11 @@ export function cn(...inputs: ClassValue[]) {
 // real image (missing/blank url, wrong type entirely).
 interface RawPropertyImageObject {
   url?: unknown;
+  imageUrl?: unknown;
+  image_url?: unknown;
+  image?: unknown;
+  src?: unknown;
+  thumbnail?: unknown;
   is_cover?: unknown;
   isCover?: unknown;
   sort_order?: unknown;
@@ -23,7 +28,8 @@ function toImageUrl(entry: unknown): string | null {
     return entry.trim().length > 0 ? entry : null;
   }
   if (entry && typeof entry === "object") {
-    const url = (entry as RawPropertyImageObject).url;
+    const e = entry as RawPropertyImageObject;
+    const url = e.url ?? e.imageUrl ?? e.image_url ?? e.image ?? e.src ?? e.thumbnail;
     return typeof url === "string" && url.trim().length > 0 ? url : null;
   }
   return null;
@@ -62,33 +68,38 @@ export function filterValidImageUrls(images: unknown[]): string[] {
 
 interface PropertyImageSource {
   coverImageUrl?: unknown;
+  cover_image_url?: unknown;
   coverImage?: unknown;
+  cover_image?: unknown;
   imageUrl?: unknown;
+  image_url?: unknown;
   image?: unknown;
+  thumbnail?: unknown;
   images?: unknown;
+  photos?: unknown;
+  media?: unknown;
+  pictures?: unknown;
 }
 
 /**
  * Single canonical priority for "what images represent this property,
  * ordered best-first" — the explicit cover image (checked under every field
  * name backends have actually used for it: a top-level coverImageUrl,
- * coverImage, imageUrl, or image field, or an `images[]` entry itself
- * flagged `is_cover: true`) wins, then the rest of the gallery array in
- * `sort_order`. Every property-image mapper in this app (renter/broker home
- * cards, the property details normalizer, owner dashboard/properties/
- * portfolio/bookings) used to independently guess at this priority — several
- * disagreed with each other (some checked the cover field only, some the
- * array only, some checked both but in the opposite order), and ALL of them
- * assumed `images` entries were plain URL strings, when the confirmed real
- * backend shape is `{ id, url, is_cover, sort_order }` objects — so the same
- * property could render with an image on one page and blank (or a broken
- * `[object Object]` src) on another. This is the one place that decision is
- * made now. Callers still choose their own final placeholder when the
- * result is empty — that's a presentational choice, not a normalization one.
+ * cover_image_url, coverImage, cover_image, imageUrl, image_url, image, thumbnail,
+ * or an `images[]`/`photos[]` entry itself flagged `is_cover: true`) wins, then
+ * the rest of the gallery array in `sort_order`.
  */
 export function getPropertyImages(source: PropertyImageSource | null | undefined): string[] {
   if (!source) return [];
-  const imageEntries = Array.isArray(source.images) ? source.images : [];
+  const imageEntries = Array.isArray(source.images)
+    ? source.images
+    : Array.isArray(source.photos)
+    ? source.photos
+    : Array.isArray(source.media)
+    ? source.media
+    : Array.isArray(source.pictures)
+    ? source.pictures
+    : [];
   const orderedEntries = [...imageEntries].sort((a, b) => {
     const coverDiff = Number(isCoverEntry(b)) - Number(isCoverEntry(a));
     return coverDiff !== 0 ? coverDiff : sortOrderOf(a) - sortOrderOf(b);
@@ -96,9 +107,13 @@ export function getPropertyImages(source: PropertyImageSource | null | undefined
 
   const candidates: unknown[] = [
     source.coverImageUrl,
+    source.cover_image_url,
     source.coverImage,
+    source.cover_image,
     source.imageUrl,
+    source.image_url,
     source.image,
+    source.thumbnail,
     ...orderedEntries,
   ];
   return Array.from(new Set(filterValidImageUrls(candidates)));

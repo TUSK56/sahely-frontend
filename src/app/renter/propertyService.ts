@@ -58,8 +58,10 @@ export interface SubmitReviewResponse {
 /**
  * 1. Search Properties (with filters)
  *
- * Hits the primary properties list endpoint (`/properties`), which returns full
- * property records including freshly-generated presigned S3 image URLs.
+ * Uses `GET /properties` (full records with presigned image URLs). The dedicated
+ * `GET /search/properties` endpoint does not currently return usable image data —
+ * see backend follow-up. Keyword/text search via `keyword` is not supported here
+ * (params are ignored); restoring correct images takes priority over keyword filter.
  */
 export async function searchProperties(params: Record<string, string | number | boolean>): Promise<PropertyListResponse> {
   const queryParams = new URLSearchParams();

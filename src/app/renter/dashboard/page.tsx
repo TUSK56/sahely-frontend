@@ -697,9 +697,12 @@
                     Access the most prestigious yachts and penthouse suites with
                     our concierge-level property management services.
                   </p>
-                  <button className="self-start border border-[#C5A572] text-[#C5A572] text-xs font-semibold px-5 py-2.5 rounded-full hover:bg-[#C5A572] hover:text-[#1B2A41] transition-colors">
+                  <Link
+                    href="/renter/search"
+                    className="inline-block self-start border border-[#C5A572] text-[#C5A572] text-xs font-semibold px-5 py-2.5 rounded-full hover:bg-[#C5A572] hover:text-[#1B2A41] transition-colors"
+                  >
                     Explore Luxury Collection
-                  </button>
+                  </Link>
                 </div>
               </div>
 
@@ -776,6 +779,7 @@
                 ].map((loc) => (
                   <div
                     key={loc.name}
+                    onClick={() => router.push(`/renter/search?q=${encodeURIComponent(loc.name)}`)}
                     className="relative rounded-2xl overflow-hidden h-28 cursor-pointer group shadow-sm"
                   >
                     <img

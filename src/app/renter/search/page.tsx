@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useEffect, useLayoutEffect, useRef, Suspense } from "react";
+import { createPortal } from "react-dom";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Search, Star, MapPin, SlidersHorizontal, ChevronDown, SearchX, X, Plus, Minus,
-  BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart,
+  BedDouble, Users, CircleDollarSign, ClipboardList, Sparkles, Heart, Check,
+  Bell, Settings,
 } from "lucide-react";
 import { useWishlistToggle } from "@/src/features/hooks/useWishlistToggle";
 import WishlistPickerPopup from "@/src/components/shared/WishlistPickerPopup";
@@ -15,6 +17,9 @@ import { getPropertyImages, piastresToEgp } from "@/src/lib/utils";
 import type { Property as BackendProperty } from "@/src/types/property";
 import { useProfile } from "@/src/features/hooks/useProfile";
 import { excludeCurrentOwnerProperties } from "@/src/lib/propertyOwnership";
+import { useNotifications } from "@/src/features/hooks/useNotifications";
+import { useOpenNotification } from "@/src/features/hooks/useOpenNotification";
+import { NotificationsDropdown } from "@/src/components/shared/NotificationsDropdown";
 
 /* ─────────────── Types ─────────────── */
 interface Badge {
@@ -632,6 +637,7 @@ function FiltersPanel({
                   appearance: "none", WebkitAppearance: "none",
                   background: "transparent", cursor: "pointer",
                   zIndex: 2, height: 18, margin: 0, accentColor: "#1B2A41",
+                  pointerEvents: "none",
                 }}
               />
               <input
@@ -643,6 +649,7 @@ function FiltersPanel({
                   appearance: "none", WebkitAppearance: "none",
                   background: "transparent", cursor: "pointer",
                   zIndex: 3, height: 18, margin: 0, accentColor: "#C5A572",
+                  pointerEvents: "none",
                 }}
               />
             </div>
@@ -776,9 +783,19 @@ function FiltersPanel({
 
 const filterTabs = ["Top rated", "Price", "Newest", "Beachfront"];
 
+const SORT_OPTIONS = [
+  { label: "Top Rated", value: "Top rated" },
+  { label: "Price: Low to High", value: "Price" },
+  { label: "Newest", value: "Newest" },
+];
+
+const DEFAULT_AVATAR_URL = "/images/profileInfo.jpg";
+const APP_ROLES = ["renter", "broker", "owner"] as const;
+
 /* ─────────────── Search page content (uses useSearchParams, must be wrapped in Suspense) ─────────────── */
 function SearchPageContent() {
   const router = useRouter();
+  const pathname = usePathname();
   const { basePath } = useRoleBasePath();
   const { profile, isLoading: isProfileLoading } = useProfile();
   const searchParams = useSearchParams();
@@ -787,10 +804,84 @@ function SearchPageContent() {
   const datesParam = searchParams.get("dates") ?? "";
   const initialQuery = searchParams.get("q") ?? "";
 
+  const currentRole = APP_ROLES.find((role) => pathname?.startsWith(`/${role}`)) || "renter";
+
+  /* ── Notifications (matches Navbar behaviour) ── */
+  const { notifications, unreadCount, isLoading: isNotifLoading, error: notifError, markAsRead } =
+    useNotifications(true);
+  const openNotification = useOpenNotification(markAsRead);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isNotifOpen]);
+
+  const displayName = profile
+    ? [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+      profile.fullLegalName ||
+      profile.email
+    : "";
+
   const [activeFilter, setActiveFilter] = useState("Top rated");
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery.trim());
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [sortOpen, setSortOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const sortContainerRef = useRef<HTMLDivElement>(null);
+  const sortDropdownRef = useRef<HTMLDivElement>(null);
+  const [sortPos, setSortPos] = useState<{ top: number; right: number } | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!sortOpen) return;
+
+    const updatePos = () => {
+      if (sortContainerRef.current) {
+        const rect = sortContainerRef.current.getBoundingClientRect();
+        setSortPos({
+          top: rect.bottom + 6,
+          right: window.innerWidth - rect.right,
+        });
+      }
+    };
+
+    updatePos();
+
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      const insideContainer = sortContainerRef.current && sortContainerRef.current.contains(target);
+      const insideDropdown = sortDropdownRef.current && sortDropdownRef.current.contains(target);
+      if (!insideContainer && !insideDropdown) {
+        setSortOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("resize", updatePos);
+    window.addEventListener("scroll", updatePos, true);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("resize", updatePos);
+      window.removeEventListener("scroll", updatePos, true);
+    };
+  }, [sortOpen]);
+
+  const currentSortOption = SORT_OPTIONS.find((opt) => opt.value === activeFilter);
+  const activeSortLabel = currentSortOption ? currentSortOption.label : "Top Rated";
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
@@ -848,13 +939,17 @@ function SearchPageContent() {
 
     const area = p.location?.city ?? (raw.city as string) ?? (raw.governorate as string) ?? "North Coast";
     const propertyType = p.type ?? (raw.propertyType as string) ?? "Villa";
+    const address = p.location?.address ?? (raw.address as string) ?? "";
+    const compound = p.compound ?? (raw.compound as string) ?? "";
 
     return {
       id: p.id,
       realId: p.id,
       title: p.title,
+      location: address || area,
+      compound,
       area,
-      distTo: p.location?.address ? `${p.location.address.slice(0, 15)}...` : "Near Beach",
+      distTo: address ? `${address.slice(0, 15)}...` : "Near Beach",
       type: propertyType,
       beds: bedsCount,
       guests: guests,
@@ -891,7 +986,8 @@ function SearchPageContent() {
         limit: 8,
       };
 
-      if (debouncedQuery !== "") params.keyword = debouncedQuery;
+      // Free-text keyword search is filtered client-side because GET /properties
+      // ignores the keyword query param.
       if (locationParam) params.compound = locationParam;
       if (guestsParam) params.guests = guestsParam;
 
@@ -963,9 +1059,9 @@ function SearchPageContent() {
     setSearchQuery(searchParams.get("q") ?? "");
   }, [searchParams]);
 
-  /* ── Debounce the live-typed query so we don't fire a request on every keystroke ── */
+  /* ── Debounce the live-typed query so we don't recalculate/filter on every keystroke ── */
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 350);
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -973,7 +1069,7 @@ function SearchPageContent() {
     if (isProfileLoading) return;
     setPage(1);
     fetchPropertiesData(1, false);
-  }, [isProfileLoading, profile?.id, debouncedQuery, activeFilter, locationParam, guestsParam, filters]);
+  }, [isProfileLoading, profile?.id, activeFilter, locationParam, guestsParam, filters]);
 
   const handleLoadMore = () => {
     const nextPage = page + 1;
@@ -981,7 +1077,16 @@ function SearchPageContent() {
     fetchPropertiesData(nextPage, true);
   };
 
-  const filteredProperties = properties;
+  const filteredProperties = properties.filter((p) => {
+    if (!debouncedQuery) return true;
+    const query = debouncedQuery.toLowerCase();
+    const titleMatch = p.title?.toLowerCase().includes(query);
+    const locationMatch = p.location?.toLowerCase().includes(query);
+    const areaMatch = p.area?.toLowerCase().includes(query);
+    const typeMatch = p.type?.toLowerCase().includes(query);
+    const compoundMatch = p.compound?.toLowerCase().includes(query);
+    return Boolean(titleMatch || locationMatch || areaMatch || typeMatch || compoundMatch);
+  });
 
   const clearFilters = () => {
     router.push(`${basePath}/search/filters`);
@@ -1035,6 +1140,9 @@ function SearchPageContent() {
         ::-webkit-scrollbar-thumb { background: #E0D9CF; border-radius: 4px; }
 
         /* ── Price range slider thumbs ── */
+        .price-slider-min, .price-slider-max {
+          pointer-events: none;
+        }
         .price-slider-min::-webkit-slider-thumb {
           -webkit-appearance: none;
           width: 18px; height: 18px;
@@ -1043,6 +1151,7 @@ function SearchPageContent() {
           border: 2.5px solid white;
           box-shadow: 0 2px 8px rgba(27,42,65,0.35);
           cursor: pointer;
+          pointer-events: auto;
         }
         .price-slider-max::-webkit-slider-thumb {
           -webkit-appearance: none;
@@ -1052,6 +1161,7 @@ function SearchPageContent() {
           border: 2.5px solid white;
           box-shadow: 0 2px 8px rgba(197,165,114,0.45);
           cursor: pointer;
+          pointer-events: auto;
         }
         .price-slider-min::-moz-range-thumb {
           width: 18px; height: 18px;
@@ -1060,6 +1170,7 @@ function SearchPageContent() {
           border: 2.5px solid white;
           box-shadow: 0 2px 8px rgba(27,42,65,0.35);
           cursor: pointer;
+          pointer-events: auto;
         }
         .price-slider-max::-moz-range-thumb {
           width: 18px; height: 18px;
@@ -1068,6 +1179,7 @@ function SearchPageContent() {
           border: 2.5px solid white;
           box-shadow: 0 2px 8px rgba(197,165,114,0.45);
           cursor: pointer;
+          pointer-events: auto;
         }
       `}</style>
 
@@ -1150,47 +1262,110 @@ function SearchPageContent() {
                   transition: "border-color 0.15s, box-shadow 0.15s",
                 }}
               />
-              {/* Small sliders icon inside search */}
-              <button
-                style={{
-                  position: "absolute",
-                  right: 12,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "#9CA3AF",
-                  display: "flex",
-                  padding: 4,
-                }}
-              >
-                <SlidersHorizontal style={{ width: 14, height: 14 }} />
-              </button>
+              {/* Clear button when searchQuery present, else sliders icon */}
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDebouncedQuery("");
+                  }}
+                  style={{
+                    position: "absolute",
+                    right: 12,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "#9CA3AF",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 4,
+                  }}
+                  title="Clear search text"
+                >
+                  <X style={{ width: 14, height: 14 }} />
+                </button>
+              ) : (
+                <button
+                  style={{
+                    position: "absolute",
+                    right: 12,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "#9CA3AF",
+                    display: "flex",
+                    padding: 4,
+                  }}
+                >
+                  <SlidersHorizontal style={{ width: 14, height: 14 }} />
+                </button>
+              )}
             </div>
 
-            {/* User info */}
-            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ textAlign: "right" }}>
-                <p style={{ fontSize: 13, fontWeight: 700, color: "#1A1A1A", lineHeight: 1.2 }}>
-                  Tokayasser
-                </p>
-                <p style={{ fontSize: 11, color: "#9CA3AF" }}>Personal account</p>
+            {/* User info — real profile / notifications / settings (matches Navbar) */}
+            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 16 }}>
+              {/* Notifications bell */}
+              <div ref={notifRef} className="relative">
+                <button
+                  onClick={() => setIsNotifOpen((open) => !open)}
+                  className="relative w-8 h-8 flex items-center justify-center cursor-pointer transition-colors duration-200 pr-2.5 text-gray-400 hover:text-gray-600"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-6 h-6 transition-colors duration-200 hover:text-gray-600 text-gray-400" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1.5 right-0.5 flex items-center justify-center min-w-[16px] h-5 w-5 rounded-full bg-[#D6392E] border border-white text-[10px] text-white shadow-sm">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+                {isNotifOpen && (
+                  <NotificationsDropdown
+                    notifications={notifications}
+                    isLoading={isNotifLoading}
+                    error={notifError}
+                    onOpenNotification={openNotification}
+                    viewAllHref={`/${currentRole}/profile/notification`}
+                    onClose={() => setIsNotifOpen(false)}
+                  />
+                )}
               </div>
+
+              {/* Settings */}
+              <button
+                onClick={() => router.push(`/${currentRole}/profile`)}
+                aria-label="Settings"
+                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 border-r border-gray-300 pr-2.5 cursor-pointer transition-colors duration-200"
+              >
+                <Settings className="w-6 h-6" />
+              </button>
+
+              {/* Name + account label */}
+              <div style={{ textAlign: "right" }}>
+                <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">
+                  {isProfileLoading ? "…" : displayName}
+                </p>
+                <p className="text-[11px] text-[#5E6470]">Personal account</p>
+              </div>
+
+              {/* Avatar */}
               <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "50%",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                  border: "2px solid #EDEBE6",
-                }}
+                className="w-10 h-10 rounded-full cursor-pointer shadow-xl overflow-hidden bg-gray-200 shrink-0"
+                onClick={() => router.push(`/${currentRole}/profile`)}
               >
                 <img
-                  src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&q=80"
+                  src={profile?.avatarUrl || DEFAULT_AVATAR_URL}
                   alt="Avatar"
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = DEFAULT_AVATAR_URL;
+                  }}
                 />
               </div>
             </div>
@@ -1289,9 +1464,10 @@ function SearchPageContent() {
                   <span style={{ color: "#C5A572" }}>{filteredProperties.length}</span>
                   {" "}stays in North Coast
                 </h1>
-                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <div ref={sortContainerRef} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                   <span style={{ fontSize: 12.5, color: "#6B7280" }}>Sort by:</span>
                   <button
+                    onClick={() => setSortOpen((o) => !o)}
                     style={{
                       display: "flex",
                       alignItems: "center",
@@ -1306,8 +1482,8 @@ function SearchPageContent() {
                       padding: 0,
                     }}
                   >
-                    Rating
-                    <ChevronDown style={{ width: 14, height: 14, color: "#9CA3AF" }} />
+                    {activeSortLabel}
+                    <ChevronDown style={{ width: 14, height: 14, color: "#9CA3AF", transform: sortOpen ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
                   </button>
                 </div>
               </div>
@@ -1418,6 +1594,56 @@ function SearchPageContent() {
           </div>
         </main>
       </div>
+
+      {sortOpen && mounted && sortPos && createPortal(
+        <div
+          ref={sortDropdownRef}
+          style={{
+            position: "fixed",
+            top: sortPos.top,
+            right: sortPos.right,
+            minWidth: 180,
+            backgroundColor: "#FFFFFF",
+            borderRadius: 12,
+            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)",
+            border: "1px solid #E5E7EB",
+            padding: "6px 0",
+            zIndex: 9999,
+          }}
+        >
+          {SORT_OPTIONS.map((opt) => {
+            const isSelected = activeFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                onClick={() => {
+                  setActiveFilter(opt.value);
+                  setSortOpen(false);
+                }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  width: "100%",
+                  padding: "8px 14px",
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? 700 : 500,
+                  color: isSelected ? "#1B2A41" : "#4B5563",
+                  backgroundColor: isSelected ? "#F3F4F6" : "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  fontFamily: "inherit",
+                }}
+              >
+                <span>{opt.label}</span>
+                {isSelected && <Check style={{ width: 14, height: 14, color: "#C5A572" }} />}
+              </button>
+            );
+          })}
+        </div>,
+        document.body
+      )}
     </>
   );
 }
