@@ -22,3 +22,33 @@ export interface ReferPropertyResponse {
   success: boolean;
   message?: string;
 }
+
+export interface ReferralInviter {
+  first_name: string;
+  last_name: string;
+  avatar_url: string | null;
+}
+
+export interface ResolveReferralData {
+  valid: boolean;
+  type?: "broker" | "user";
+  inviter?: ReferralInviter;
+}
+
+export interface ResolveReferralResponse {
+  success: boolean;
+  data: ResolveReferralData;
+}
+
+export interface LinkBrokerInvitationData {
+  linked: boolean;
+  broker?: {
+    first_name: string;
+    last_name: string;
+  };
+}
+
+export interface LinkBrokerInvitationResponse {
+  success: boolean;
+  data: LinkBrokerInvitationData;
+}

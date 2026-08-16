@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, ChangeEvent, FormEvent } from "react";
+import { useState, useEffect, ChangeEvent, FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FaEyeSlash, FaEye } from "react-icons/fa";
 import Image from "next/image";
@@ -8,6 +8,7 @@ import Link from "next/link";
 import signupImg from "@/public/images/signupImg.png";
 import sahelyLogo from "@/public/logos/sahelyLogo.png";
 import { registerStep2 } from "@/src/lib/api/registration";
+import { resolveReferralCode } from "@/src/lib/api/referral";
 import { ApiError } from "@/src/lib/api/client";
 import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-store";
 import PhoneNumberInput, {
@@ -64,6 +65,32 @@ export default function Page() {
     }
     return null;
   });
+  const [inviterName, setInviterName] = useState<string | null>(null);
+
+  // Best-effort cosmetic lookup: resolves the raw code to the inviter's name
+  // for the banner below. referral_code itself (sent to registerStep2) never
+  // depends on this — if the lookup fails or is still pending, the banner
+  // just falls back to showing the raw code.
+  useEffect(() => {
+    if (!referralCode) return;
+    let cancelled = false;
+
+    resolveReferralCode(referralCode)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.data.valid && res.data.inviter) {
+          const name = `${res.data.inviter.first_name} ${res.data.inviter.last_name}`.trim();
+          if (name) setInviterName(name);
+        }
+      })
+      .catch(() => {
+        // Leave inviterName unset — banner falls back to the raw code.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [referralCode]);
 
   const validate = (): FormErrors => {
     const newErrors: FormErrors = {};
@@ -267,7 +294,11 @@ export default function Page() {
                 <div className="flex items-center gap-2 font-medium">
                   <span className="text-[14px]">🎁</span>
                   <span>
-                    Referred by <strong className="font-bold text-[#C49A3C]">{referralCode}</strong> — 15★ bonus will apply after check-in!
+                    {inviterName ? (
+                      <>Invited by <strong className="font-bold text-[#C49A3C]">{inviterName}</strong> — 15★ bonus will apply after check-in!</>
+                    ) : (
+                      <>Referred by <strong className="font-bold text-[#C49A3C]">{referralCode}</strong> — 15★ bonus will apply after check-in!</>
+                    )}
                   </span>
                 </div>
                 <button

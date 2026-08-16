@@ -112,7 +112,18 @@ export interface BrokerPerk {
 
 export interface BrokerReferral {
   code: string;
+  // Empty until an admin approves the broker — never build this from `code`
+  // client-side (see generateBrokerReferralLink below), the backend omits it
+  // deliberately while unapproved.
   link: string;
+  isApproved: boolean;
+  message: string | null;
+}
+
+export interface BrokerReferralStats {
+  referredOwnersCount: number;
+  approvedPropertiesCount: number;
+  totalCommissionsEarnedEgp: number;
 }
 
 export function mapBrokerProfile(value: unknown): BrokerProfile {
@@ -239,9 +250,25 @@ export async function redeemStayPerk(payload: { property_id: string; check_in: s
 }
 export async function generateBrokerReferralLink(): Promise<BrokerReferral> {
   const item = record(dataOf(await apiFetch<ApiEnvelope<unknown>>("/broker/referral-link", { method: "POST" })));
-  return { code: textOf(item.referral_code ?? item.code), link: textOf(item.referral_link ?? item.link ?? item.url) };
+  return {
+    code: textOf(item.referral_code ?? item.code),
+    // `referral_url` is the real field name; the other candidates are kept
+    // only as a defensive fallback for shape drift, not because they're
+    // expected. A missing/null referral_url means "not approved yet" — never
+    // synthesize one from `code` here, that's exactly the hole this closes.
+    link: textOf(item.referral_url ?? item.referral_link ?? item.link ?? item.url),
+    isApproved: item.is_approved === true,
+    message: typeof item.message === "string" ? item.message : null,
+  };
 }
-export async function getBrokerReferralStats() { return dataOf(await apiFetch<ApiEnvelope<unknown>>("/broker/referral-link/stats")); }
+export async function getBrokerReferralStats(): Promise<BrokerReferralStats> {
+  const item = record(dataOf(await apiFetch<ApiEnvelope<unknown>>("/broker/referral-link/stats")));
+  return {
+    referredOwnersCount: numberOf(item.referred_owners_count),
+    approvedPropertiesCount: numberOf(item.approved_properties_count),
+    totalCommissionsEarnedEgp: piastresToEgp(numberOf(item.total_commissions_earned_piastres)),
+  };
+}
 export async function getMyReferralCode() { return dataOf(await apiFetch<ApiEnvelope<unknown>>("/referrals/code")); }
 export async function getMyReferrals() { return dataOf(await apiFetch<ApiEnvelope<unknown>>("/referrals/me")); }
 export async function getMyReferralStats() { return dataOf(await apiFetch<ApiEnvelope<unknown>>("/referrals/stats")); }

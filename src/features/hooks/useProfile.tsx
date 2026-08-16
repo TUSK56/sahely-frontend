@@ -29,6 +29,8 @@ const PUBLIC_ROUTES = [
   "/welcome",
   "/terms",
   "/privacy",
+  "/join",
+  "/wishlists/join",
 ];
 
 function isPublicRoute(pathname: string): boolean {

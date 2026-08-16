@@ -6,6 +6,7 @@ import Button from "@/src/components/ui/Button";
 import { generateBrokerReferralLink, type BrokerReferral } from "@/src/lib/api/broker";
 import { submitPropertyReferral } from "@/src/lib/api/referral";
 import { ApiError } from "@/src/lib/api/client";
+import { onBrokerStatusChanged } from "@/src/lib/brokerStatusSync";
 import { LOCATION_AREAS } from "../data/locationAreas";
 import { IoLinkOutline } from "react-icons/io5";
 
@@ -35,7 +36,11 @@ export function ReferPropertyForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  useEffect(() => { generateBrokerReferralLink().then(setReferral).catch(() => undefined); }, []);
+  useEffect(() => {
+    const load = () => generateBrokerReferralLink().then(setReferral).catch(() => undefined);
+    load();
+    return onBrokerStatusChanged(load);
+  }, []);
 
   const handleChange = (field: keyof ReferFormState) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -44,9 +49,11 @@ export function ReferPropertyForm() {
   };
 
   const handleCopyLink = () => {
-    const link = referral?.link || referral?.code;
-    if (!link) return;
-    navigator.clipboard.writeText(link);
+    // Never fall back to `referral.code` here — copying the bare code as a
+    // "link" is exactly the dead/inert share affordance this gating exists
+    // to prevent while the broker isn't approved yet.
+    if (!referral?.link) return;
+    navigator.clipboard.writeText(referral.link);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -136,20 +143,28 @@ export function ReferPropertyForm() {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleCopyLink}
-        disabled={!referral?.link && !referral?.code}
-        className="flex items-center justify-center gap-2
-         rounded-xl border border-dashed border-[#C5A358]
-         bg-[#C5A3580D] px-5 py-3.5 text-sm  
-         text-[#C5A358]  transition-colors 
-         cursor-pointer disabled:opacity-50 
-         disabled:cursor-not-allowed"
-      >
-        {copied ? <Check className="w-4 h-4" /> : <IoLinkOutline className="w-4 h-4" />}
-        {copied ? "Copied" : "Copy My Referral Link"}
-      </button>
+      {referral && !referral.link ? (
+        referral.message && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            {referral.message}
+          </div>
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          disabled={!referral?.link}
+          className="flex items-center justify-center gap-2
+           rounded-xl border border-dashed border-[#C5A358]
+           bg-[#C5A3580D] px-5 py-3.5 text-sm
+           text-[#C5A358]  transition-colors
+           cursor-pointer disabled:opacity-50
+           disabled:cursor-not-allowed"
+        >
+          {copied ? <Check className="w-4 h-4" /> : <IoLinkOutline className="w-4 h-4" />}
+          {copied ? "Copied" : "Copy My Referral Link"}
+        </button>
+      )}
 
       <Button
         type="submit"

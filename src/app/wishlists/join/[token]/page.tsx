@@ -97,7 +97,7 @@ export default function WishlistJoinPage({ params }: JoinPageProps) {
         if (status === 403 && (errCode === "ERR_WISHLIST_MEMBER_REMOVED" || errMsg.toLowerCase().includes("removed"))) {
           setErrorState({
             type: "removed",
-            message: errMsg || "You were removed from this collection. The owner must re-invite you.",
+            message: errMsg || "You were removed from this collection. The owner must invite you again.",
             canRetry: false,
           });
           return;
@@ -107,7 +107,7 @@ export default function WishlistJoinPage({ params }: JoinPageProps) {
         if (status === 404) {
           setErrorState({
             type: "not_found",
-            message: "This link is invalid, expired, or the collection no longer exists.",
+            message: "This link is no longer valid",
             canRetry: false,
           });
           return;
@@ -117,7 +117,7 @@ export default function WishlistJoinPage({ params }: JoinPageProps) {
         if (status === 400 && (errCode === "ERR_WISHLIST_LIMIT" || errMsg.toLowerCase().includes("limit"))) {
           setErrorState({
             type: "limit_reached",
-            message: errMsg || "You have reached the maximum number of joined collections (50).",
+            message: errMsg || "You've reached the maximum number of shared collections",
             canRetry: false,
           });
           return;
@@ -127,7 +127,7 @@ export default function WishlistJoinPage({ params }: JoinPageProps) {
         if (status === 429) {
           setErrorState({
             type: "rate_limited",
-            message: "Too many join requests. Please try again in a few moments.",
+            message: "Too many attempts. Please try again later.",
             canRetry: true,
           });
           return;

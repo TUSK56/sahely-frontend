@@ -13,6 +13,9 @@ import {
 import type { Notification, NotificationPreferences } from "@/src/types/notifications";
 import { ApiError, clearAuthToken } from "@/src/lib/api/client";
 import { notifyNotificationsChanged, onNotificationsChanged } from "@/src/lib/notificationsSync";
+import { notifyBrokerStatusChanged } from "@/src/lib/brokerStatusSync";
+
+const BROKER_STATUS_NOTIFICATION_TYPES = new Set(["BROKER_APPROVED", "BROKER_REJECTED"]);
 
 // This backend is not consistent about list shapes across endpoints
 // (confirmed elsewhere in this app: some return a bare array, others
@@ -77,6 +80,7 @@ export function useNotifications(poll = true): UseNotificationsReturn {
   const [updatePreferencesError, setUpdatePreferencesError] = useState<string | null>(null);
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const notifiedBrokerStatusIdsRef = useRef<Set<string>>(new Set());
 
   const handleApiError = useCallback((err: unknown, fallbackMessage: string) => {
     if (err instanceof ApiError && err.status === 401) {
@@ -132,8 +136,27 @@ export function useNotifications(poll = true): UseNotificationsReturn {
   const fetchUnreadCountOnly = useCallback(async () => {
     try {
       const res = await getNotifications(1, "false");
-      const { total: count } = extractNotificationsList(res.data);
+      const { list, total: count } = extractNotificationsList(res.data);
       setUnreadCount(count);
+
+      // The unread list this call already fetches (but previously discarded
+      // beyond its `total`) is also the only signal that a broker's
+      // application was just approved/rejected while they're sitting on a
+      // page other than the notifications list — e.g. the referral-link
+      // screen. Fire once per notification id so ReferralCodeBar can refetch
+      // immediately instead of requiring a manual reload, without polling
+      // any new endpoint or changing what this call fetches.
+      const hasNewBrokerStatusNotification = list.some((notif: any) => {
+        const type = notif?.type;
+        const id = notif?.id || notif?._id;
+        if (!id || !BROKER_STATUS_NOTIFICATION_TYPES.has(type)) return false;
+        if (notifiedBrokerStatusIdsRef.current.has(id)) return false;
+        notifiedBrokerStatusIdsRef.current.add(id);
+        return true;
+      });
+      if (hasNewBrokerStatusNotification) {
+        notifyBrokerStatusChanged();
+      }
     } catch (err) {
       // Quiet fail for background polling
       if (err instanceof ApiError && err.status === 401) {

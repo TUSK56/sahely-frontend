@@ -19,6 +19,21 @@ interface LoginErrors {
   general?: string;
 }
 
+// Shared by the email/password submit path and the Google OAuth callback path
+// (the accessToken branch below) so both resume a pending wishlist-join the
+// same way — a `redirect` query param takes priority, falling back to the
+// wishlist-join token stashed in sessionStorage before the redirect to login.
+function resolvePostLoginDestination(searchParams: { get(key: string): string | null }): string {
+  const redirectParam = searchParams.get("redirect");
+  if (redirectParam && redirectParam.startsWith("/")) return redirectParam;
+
+  const pendingToken =
+    typeof window !== "undefined" ? sessionStorage.getItem("sahely_pending_join_token") : null;
+  if (pendingToken) return `/wishlists/join/${encodeURIComponent(pendingToken)}`;
+
+  return "/welcome";
+}
+
 function GoogleLogo() {
   return (
     <svg aria-hidden="true" className="h-[18px] w-[18px] shrink-0" viewBox="0 0 18 18">
@@ -62,7 +77,7 @@ function LoginPageContent() {
       if (refreshToken) {
         localStorage.setItem("refreshToken", refreshToken);
       }
-      router.push("/welcome");
+      router.push(resolvePostLoginDestination(searchParams));
     }
   }, [searchParams, router]);
 
@@ -146,17 +161,7 @@ function LoginPageContent() {
       const data = await login({ email, password });
       console.log("Login response:", data);
 
-      // Check for redirect param or pending join token
-      const redirectParam = searchParams.get("redirect");
-      const pendingToken = typeof window !== "undefined" ? sessionStorage.getItem("sahely_pending_join_token") : null;
-
-      if (redirectParam && redirectParam.startsWith("/")) {
-        router.push(redirectParam);
-      } else if (pendingToken) {
-        router.push(`/wishlists/join/${encodeURIComponent(pendingToken)}`);
-      } else {
-        router.push("/welcome");
-      }
+      router.push(resolvePostLoginDestination(searchParams));
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Invalid credentials. Please try again.";
