@@ -90,7 +90,7 @@ export default function EmailVerification() {
   const progress = (CURRENT_STEP / TOTAL_STEPS) * 100;
 
   return (
-    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white">
       <AuthNav />
       <div className="relative hidden lg:flex lg:w-1/2 flex-col overflow-hidden">
         <Image src={verImg} fill priority className="object-cover" alt="" />

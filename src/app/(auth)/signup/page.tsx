@@ -14,6 +14,7 @@ import { getSessionId, saveRegistrationDraft } from "@/src/lib/registration-stor
 import PhoneNumberInput, {
   PHONE_REGEX,
 } from "@/src/components/shared/PhoneNumberInput";
+import AuthNav from "@/src/components/ui/AuthNav";
 
 interface FormData {
   fullName: string;
@@ -228,7 +229,8 @@ export default function Page() {
   };
 
   return (
-    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white">
+      <AuthNav />
       {/* ── Left panel ── */}
       <div className="relative hidden lg:flex lg:w-[50%] xl:w-1/2 flex-col justify-between overflow-hidden">
         <Image src={signupImg} alt="sign up" fill className="object-cover" />

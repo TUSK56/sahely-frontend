@@ -180,7 +180,7 @@ function LoginPageContent() {
     ].join(" ");
 
   return (
-    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white">
       <AuthNav />
 
       {/* ── Left panel 50% ── */}
