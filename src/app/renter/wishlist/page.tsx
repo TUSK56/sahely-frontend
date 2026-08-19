@@ -562,7 +562,7 @@ export default function WishlistPage() {
         <div className="flex-1 flex flex-col overflow-hidden h-full">
           <Navbar bgColor="bg-[#F4EBE1]" />
 
-          <div className="flex-1 overflow-y-auto px-8 pt-8 pb-16 transition-all duration-300">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-4 sm:pt-8 pb-16 transition-all duration-300">
             {loadingWishlists ? (
               <div className="flex-1 flex flex-col items-center justify-center py-32 text-center">
                 <Loader2 className="w-10 h-10 animate-spin text-[#C5A572] mb-4" />
@@ -900,8 +900,10 @@ export default function WishlistPage() {
     </div>
 
         <div
-          className={`w-[400px] bg-white h-full border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
-            chatOpen ? "mr-0 opacity-100" : "-mr-[400px] opacity-0 pointer-events-none"
+          className={`fixed inset-0 z-50 md:relative md:inset-auto md:z-auto md:w-[400px] w-full bg-white h-full md:border-l border-gray-100 flex flex-col shrink-0 transition-all duration-300 overflow-hidden ${
+            chatOpen
+              ? "translate-x-0 opacity-100 md:mr-0"
+              : "translate-x-full opacity-0 pointer-events-none md:translate-x-0 md:-mr-[400px]"
           }`}
         >
             {/* ── Chat Header with Embedded Members ── */}

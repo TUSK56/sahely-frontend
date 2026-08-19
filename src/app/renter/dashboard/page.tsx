@@ -88,32 +88,32 @@
             onClose={closePicker}
           />
         )}
-        <div className="p-3.5">
+        <div className="p-2.5 sm:p-3.5">
           <div className="flex items-start justify-between mb-1">
-            <h3 className="font-semibold text-[#1A1A1A] text-sm line-clamp-1">
+            <h3 className="font-semibold text-[#1A1A1A] text-xs sm:text-sm line-clamp-1">
               {property.title}
             </h3>
-            <div className="flex items-center gap-1 shrink-0 ml-2">
+            <div className="flex items-center gap-1 shrink-0 ml-1 sm:ml-2">
               <Star className="w-3.5 h-3.5 fill-[#C5A572] text-[#C5A572]" />
-              <span className="text-xs font-semibold text-[#1A1A1A]">
+              <span className="text-[11px] sm:text-xs font-semibold text-[#1A1A1A]">
                 {property.rating.toFixed(1)}
               </span>
             </div>
           </div>
-          <p className="text-[#5E6470] text-xs flex items-center gap-1.5 mb-3 line-clamp-1">
-            <MapPin className="w-3.5 h-3.5 text-[#C5A572] shrink-0" />
+          <p className="text-[#5E6470] text-[11px] sm:text-xs flex items-center gap-1 sm:gap-1.5 mb-2 sm:mb-3 line-clamp-1">
+            <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#C5A572] shrink-0" />
             {property.location}
           </p>
-          <div className="flex items-center justify-between pt-2 border-t border-gray-50">
-            <div>
-              <span className="text-[#1A1A1A] font-bold text-sm">
+          <div className="flex items-center justify-between pt-2 border-t border-gray-50 text-xs sm:text-sm">
+            <div className="truncate">
+              <span className="text-[#1A1A1A] font-bold text-xs sm:text-sm">
                 {formatPrice(property.price)}
               </span>
-              <span className="text-[#5E6470] text-xs"> / night</span>
+              <span className="text-[#5E6470] text-[10px] sm:text-xs"> / night</span>
             </div>
-            <div className="flex items-center gap-1.5 text-[#5E6470]">
-              <Bed className="w-4 h-4" />
-              <span className="text-xs font-medium">{property.beds} Beds</span>
+            <div className="flex items-center gap-1 sm:gap-1.5 text-[#5E6470] shrink-0 text-[11px] sm:text-xs">
+              <Bed className="w-3.5 h-3.5" />
+              <span className="font-medium">{property.beds} Beds</span>
             </div>
           </div>
         </div>
@@ -328,7 +328,7 @@
       <Navbar bgColor="bg-[#F4EBE1]" />
 
       {/* Hero Section */}
-      <div className="relative w-full h-[340px] overflow-hidden">
+      <div className="relative w-full h-[480px] sm:h-[340px] overflow-hidden">
         <img
           src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
           alt="Mediterranean Coast"
@@ -338,17 +338,17 @@
 
         {/* Text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
-          <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide font-sans">
+          <h1 className="text-white text-[28px] sm:text-[40px] font-bold drop-shadow-lg tracking-wide font-sans">
             Find Your Coast
           </h1>
-          <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed font-sans">
+          <p className="text-white/90 text-[14px] max-w-2xl leading-relaxed font-sans hidden sm:block">
             Experience the Mediterranean like never before. Exclusive villas,
             curated stays, and seamless luxury.
           </p>
 
           {/* Search Bar inside hero */}
-          <div ref={searchBarRef} className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
-            <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+          <div ref={searchBarRef} className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex flex-col sm:flex-row sm:items-center mt-3">
+            <div className="flex flex-col gap-0.5 flex-1 px-3 sm:px-5 border-b sm:border-b-0 sm:border-r border-gray-100 py-2 sm:py-0">
               <div className="flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
                 <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
@@ -362,7 +362,7 @@
                 placeholder="Where to?"
               />
             </div>
-            <div ref={datesRef} className="relative flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+            <div ref={datesRef} className="relative flex flex-col gap-0.5 flex-1 px-3 sm:px-5 border-b sm:border-b-0 sm:border-r border-gray-100 py-2 sm:py-0">
               <div
                 className="cursor-pointer"
                 onClick={() => {
@@ -390,7 +390,7 @@
                     top: datesPos.top,
                     left: datesPos.left,
                   }}
-                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[320px]"
+                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[320px] max-w-[calc(100vw-32px)]"
                 >
                   <PlanCalendar
                     checkIn={checkIn}
@@ -401,7 +401,7 @@
                 document.body
               )}
             </div>
-            <div ref={guestsRef} className="relative flex flex-col gap-0.5 flex-1 px-5">
+            <div ref={guestsRef} className="relative flex flex-col gap-0.5 flex-1 px-3 sm:px-5 py-2 sm:py-0">
               <div
                 className="cursor-pointer"
                 onClick={() => {
@@ -433,7 +433,7 @@
                     top: guestsPos.top,
                     left: guestsPos.left,
                   }}
-                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[280px]"
+                  className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[280px] max-w-[calc(100vw-32px)]"
                 >
                   <GuestRow
                     label="Guests"
@@ -448,7 +448,7 @@
             </div>
             <button
               onClick={handleSearchSubmit}
-              className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans cursor-pointer"
+              className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans cursor-pointer w-full sm:w-auto mt-1 sm:mt-0"
             >
               <Search className="w-4 h-4" /> Search
             </button>
@@ -508,17 +508,17 @@
       </div>
 
       {/* Content Wrapper */}
-      <div className="max-w-[1280px] mx-auto w-full px-6 pb-8 pt-4">
+      <div className="max-w-[1280px] mx-auto w-full px-4 sm:px-6 pb-8 pt-4">
         {/* Wave Rider */}
-        <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
+        <div className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-4 sm:p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4">
           {/* Decorative background circle matching Figma */}
               <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-white/[0.04] border border-white/[0.08] pointer-events-none" />
 
               {/* Top section: Icon, Title & Chevron */}
               <div className="relative z-10 flex justify-between items-center w-full">
-                <div className="flex items-center gap-4">
-                  <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br from-[#0EA5E9] to-[#22D3EE] flex items-center justify-center shrink-0 shadow-md">
-                    <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="w-[42px] h-[42px] sm:w-[48px] sm:h-[48px] rounded-[14px] bg-gradient-to-br from-[#0EA5E9] to-[#22D3EE] flex items-center justify-center shrink-0 shadow-md">
+                    <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 sm:w-6 sm:h-6 text-white">
                       <path
                         d="M2 12c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 16c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 8c3-2 5 2 8 0s5-2 8 0 4-1 6-2"
                         stroke="currentColor"
@@ -535,32 +535,32 @@
                     </div>
                   ) : mawsemProfileError ? (
                     <div className="flex flex-col gap-0.5">
-                      <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
-                      <p className="text-red-300 text-[13px] font-medium font-sans">{mawsemProfileError}</p>
+                      <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
+                      <p className="text-red-300 text-[12px] sm:text-[13px] font-medium font-sans">{mawsemProfileError}</p>
                     </div>
                   ) : isMawsemEmpty ? (
                     <div className="flex flex-col gap-0.5">
-                      <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
-                      <p className="text-white/50 text-[13px] font-medium font-sans">
+                      <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight font-sans">Al Mawsem</h3>
+                      <p className="text-white/50 text-[12px] sm:text-[13px] font-medium font-sans">
                         Join to start earning stars
                       </p>
                     </div>
                   ) : (
                     <div className="flex flex-col gap-0.5">
-                      <h3 className="text-white text-[19px] font-bold tracking-tight font-sans">
-                        {currentMawsemLevel?.name ?? "Al Mawsem"}
+                      <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight font-sans">
+                        {mawsemProfile?.tierName || "Al Mawsem"}
                       </h3>
-                      <p className="text-[#38BDF8] text-[13px] font-semibold flex items-center gap-1 font-sans">
-                        {mawsemStars} ★ this season
+                      <p className="text-white/70 text-[12px] sm:text-[13px] font-medium font-sans">
+                        {mawsemProfile?.stars ?? 0} Stars
                       </p>
                     </div>
                   )}
                 </div>
               <button
                   onClick={() => router.push("/renter/mawsem")}
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
                 >
-                  <ChevronRight className="w-6 h-6" />
+                  <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
                 </button>
               </div>
 
@@ -583,25 +583,25 @@
                 ) : mawsemProfileError ? (
                   <button
                     onClick={refetchMawsemProfile}
-                    className="text-white/60 text-[12.5px] font-medium font-sans hover:text-white transition-colors cursor-pointer"
+                    className="text-white/60 text-[12px] sm:text-[12.5px] font-medium font-sans hover:text-white transition-colors cursor-pointer"
                   >
                     Try again
                   </button>
                 ) : isMawsemEmpty ? (
-                  <p className="text-white/60 text-[12.5px] font-medium font-sans">No Mawsem data yet</p>
+                  <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium font-sans">No Mawsem data yet</p>
                 ) : nextMawsemLevel ? (
-                  <p className="text-white/60 text-[12.5px] font-medium font-sans">
+                  <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium font-sans">
                     {mawsemStarsToNext} ★ to {nextMawsemLevel.name}
                   </p>
                 ) : (
-                  <p className="text-white/60 text-[12.5px] font-medium font-sans">Top level reached</p>
+                  <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium font-sans">Top level reached</p>
                 )}
               </div>
             </div>
 
             {/* Book with Confidence */}
             <div
-              className="relative rounded-[24px] overflow-hidden mb-6 h-[150px] flex items-center px-8 shadow-md border border-[#C5A572]/20"
+              className="relative rounded-[24px] overflow-hidden mb-6 h-auto sm:h-[150px] flex items-center px-4 sm:px-8 py-5 sm:py-0 shadow-md border border-[#C5A572]/20"
               style={{
                 background:
                   "linear-gradient(135deg, #816639 0%, #A28755 50%, #C3A978 100%)",
@@ -615,12 +615,12 @@
               </div>
 
               <div className="relative z-10">
-                <h2 className="text-[#12233E] text-[24px] font-bold leading-tight tracking-tight font-sans">
+                <h2 className="text-[#12233E] text-[20px] sm:text-[24px] font-bold leading-tight tracking-tight font-sans">
                   Book with
                   <br />
                   Confidence
                 </h2>
-                <p className="text-[#12233E]/85 text-[14.5px] mt-1.5 font-medium max-w-sm font-sans">
+                <p className="text-[#12233E]/85 text-[13px] sm:text-[14.5px] mt-1.5 font-medium max-w-sm font-sans">
                   Secure payments, verified properties.
                 </p>
               </div>
@@ -629,18 +629,18 @@
             {/* Properties */}
             <div className="mb-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-[#1A1A1A] font-bold text-lg">
+                <h2 className="text-[#1A1A1A] font-bold text-base sm:text-lg">
                   Properties
                 </h2>
                 <Link
                   href="/renter/search"
-                  className="text-[#C5A572] text-sm font-semibold hover:underline"
+                  className="text-[#C5A572] text-xs sm:text-sm font-semibold hover:underline"
                 >
                   See All
                 </Link>
               </div>
               {loading ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   {[...Array(6)].map((_, i) => (
                     <div key={i} className="bg-white rounded-2xl overflow-hidden border border-gray-100 animate-pulse">
                       <div className="h-40 bg-gray-200" />
@@ -667,7 +667,7 @@
                   No properties found.
                 </div>
               ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                   {displayProperties.map((p) => (
                     <PropertyCard key={p.id} property={p} />
                   ))}
@@ -676,37 +676,37 @@
             </div>
 
             {/* Exclusive Partnership + Cyan Retreat */}
-            <div className="flex gap-4 mb-5">
-              <div className="relative rounded-2xl overflow-hidden flex-[1.5] h-56 shadow-sm group">
+            <div className="flex flex-col sm:flex-row gap-4 mb-5">
+              <div className="relative rounded-2xl overflow-hidden sm:flex-[1.5] h-56 shadow-sm group">
                 <img
                   src="https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=800&q=80"
                   alt="Marassi Marina"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#1B2A41]/95 via-[#1B2A41]/55 to-transparent" />
-                <div className="absolute inset-0 p-6 flex flex-col justify-end">
-                  <p className="text-[#C5A572] text-[10px] font-bold tracking-[0.2em] mb-2 uppercase">
+                <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-end">
+                  <p className="text-[#C5A572] text-[10px] font-bold tracking-[0.2em] mb-1.5 sm:mb-2 uppercase">
                     Exclusive Partnership
                   </p>
-                  <h3 className="text-white font-bold text-xl leading-tight mb-2">
+                  <h3 className="text-white font-bold text-lg sm:text-xl leading-tight mb-1.5 sm:mb-2">
                     Marassi Marina
                     <br />
                     Residences
                   </h3>
-                  <p className="text-white/60 text-xs leading-relaxed mb-4 max-w-sm">
+                  <p className="text-white/60 text-xs leading-relaxed mb-3 sm:mb-4 max-w-sm">
                     Access the most prestigious yachts and penthouse suites with
                     our concierge-level property management services.
                   </p>
                   <Link
                     href="/renter/search"
-                    className="inline-block self-start border border-[#C5A572] text-[#C5A572] text-xs font-semibold px-5 py-2.5 rounded-full hover:bg-[#C5A572] hover:text-[#1B2A41] transition-colors"
+                    className="inline-block self-start border border-[#C5A572] text-[#C5A572] text-xs font-semibold px-4 sm:px-5 py-2 sm:py-2.5 rounded-full hover:bg-[#C5A572] hover:text-[#1B2A41] transition-colors"
                   >
                     Explore Luxury Collection
                   </Link>
                 </div>
               </div>
 
-              <div className="flex-1 flex flex-col">
+              <div className="sm:flex-1 flex flex-col">
                 {cyanRetreatItem && <PropertyCard property={cyanRetreatItem} />}
               </div>
             </div>
@@ -714,43 +714,43 @@
             {/* Top Services */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-[#1A1A1A] font-bold text-lg">Top Services</h2>
+                <h2 className="text-[#1A1A1A] font-bold text-base sm:text-lg">Top Services</h2>
                 <Link
                   href="/renter/services"
-                  className="text-[#C5A572] text-sm font-semibold hover:underline"
+                  className="text-[#C5A572] text-xs sm:text-sm font-semibold hover:underline"
                 >
                   See All
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-4 h-[200px]">
-                <div className="bg-[#1B2A41] rounded-2xl px-6 py-5 flex flex-col justify-between h-full cursor-pointer hover:bg-[#243652] transition-colors">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 sm:h-[200px]">
+                <div className="bg-[#1B2A41] rounded-2xl px-5 sm:px-6 py-4 sm:py-5 flex flex-col justify-between h-32 sm:h-full cursor-pointer hover:bg-[#243652] transition-colors">
                   <span className="text-white/50 text-[10px] font-bold uppercase tracking-[0.2em]">
                     Private Chef
                   </span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-white/50 text-sm">From</span>
-                    <span className="text-white font-bold text-4xl">{formatPrice(1200)}</span>
+                    <span className="text-white/50 text-xs sm:text-sm">From</span>
+                    <span className="text-white font-bold text-2xl sm:text-4xl">{formatPrice(1200)}</span>
                   </div>
                 </div>
-                <div className="flex flex-col gap-3 h-full">
-                  <div className="bg-[#EFEFEF] rounded-2xl px-5 py-4 flex flex-col justify-between flex-1 cursor-pointer hover:bg-gray-200 transition-colors">
+                <div className="grid grid-cols-2 sm:flex sm:flex-col gap-3 sm:h-full">
+                  <div className="bg-[#EFEFEF] rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col justify-between flex-1 cursor-pointer hover:bg-gray-200 transition-colors">
                     <span className="text-[#5E6470] text-[10px] font-bold uppercase tracking-[0.2em]">
                       Airport Transfer
                     </span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-[#5E6470] text-sm">From</span>
-                      <span className="text-[#1B2A41] font-bold text-3xl">
+                    <div className="flex items-baseline gap-1.5 sm:gap-2">
+                      <span className="text-[#5E6470] text-xs sm:text-sm">From</span>
+                      <span className="text-[#1B2A41] font-bold text-lg sm:text-3xl">
                         {formatPrice(800)}
                       </span>
                     </div>
                   </div>
-                  <div className="bg-[#6B9ECA] rounded-2xl px-5 py-4 flex flex-col justify-between flex-1 cursor-pointer hover:opacity-90 transition-opacity">
+                  <div className="bg-[#6B9ECA] rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col justify-between flex-1 cursor-pointer hover:opacity-90 transition-opacity">
                     <span className="text-white/70 text-[10px] font-bold uppercase tracking-[0.2em]">
                       Beach Setup
                     </span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-white/70 text-sm">From</span>
-                      <span className="text-white font-bold text-3xl">{formatPrice(400)}</span>
+                    <div className="flex items-baseline gap-1.5 sm:gap-2">
+                      <span className="text-white/70 text-xs sm:text-sm">From</span>
+                      <span className="text-white font-bold text-lg sm:text-3xl">{formatPrice(400)}</span>
                     </div>
                   </div>
                 </div>
@@ -759,10 +759,10 @@
 
             {/* Explore North Coast */}
             <div className="mb-6">
-              <h2 className="text-[#1A1A1A] font-bold text-lg mb-4">
+              <h2 className="text-[#1A1A1A] font-bold text-base sm:text-lg mb-4">
                 Explore North Coast
               </h2>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {[
                   {
                     name: "Marassi",
@@ -780,7 +780,7 @@
                   <div
                     key={loc.name}
                     onClick={() => router.push(`/renter/search?q=${encodeURIComponent(loc.name)}`)}
-                    className="relative rounded-2xl overflow-hidden h-28 cursor-pointer group shadow-sm"
+                    className="relative rounded-2xl overflow-hidden h-24 sm:h-28 cursor-pointer group shadow-sm"
                   >
                     <img
                       src={loc.img}
@@ -788,8 +788,8 @@
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                     />
                     <div className="absolute inset-0 bg-[#1B2A41]/35 group-hover:bg-[#1B2A41]/15 transition-colors" />
-                    <div className="absolute bottom-3 left-0 w-full text-center">
-                      <span className="text-white font-bold text-sm drop-shadow-md">
+                    <div className="absolute bottom-2.5 sm:bottom-3 left-0 w-full text-center">
+                      <span className="text-white font-bold text-xs sm:text-sm drop-shadow-md">
                         {loc.name}
                       </span>
                     </div>

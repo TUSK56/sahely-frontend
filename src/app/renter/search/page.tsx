@@ -425,39 +425,28 @@ function FiltersPanel({
   );
 
   return (
-    /* Outer wrapper: normal flex child, animates width. This is the piece
-       that replaces the old `position: fixed` hack. */
-    <div
-      style={{
-        width: open ? 380 : 0,
-        flexShrink: 0,
-        overflow: "hidden",
-        transition: "width 0.28s cubic-bezier(0.22,1,0.36,1)",
-        background: "#FFFFFF",
-        borderRight: open ? "1px solid #EDEBE6" : "none",
-        height: "100vh",
-        position: "sticky",
-        top: 0,
-        alignSelf: "flex-start",
-      }}
-    >
-      {/* Inner wrapper: fixed 380px width so content doesn't squash while
-          the outer wrapper's width animates */}
-      <div
-        style={{
-          width: 380,
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          overflowY: "auto",
-        }}
-      >
-        {/* ── Header ── */}
+    <>
+      {open && (
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+          onClick={onClose}
+          className="fixed inset-0 bg-black/40 z-40 md:hidden backdrop-blur-xs transition-opacity"
+        />
+      )}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-full max-w-[340px] md:max-w-none md:relative md:inset-auto md:z-auto bg-white border-r border-[#EDEBE6] h-full md:h-screen md:sticky md:top-0 shrink-0 transition-all duration-300 md:duration-280 overflow-hidden ${
+          open
+            ? "translate-x-0 md:w-[380px]"
+            : "-translate-x-full md:translate-x-0 md:w-0 md:border-none pointer-events-none md:pointer-events-auto"
+        }`}
+      >
+        {/* Inner wrapper */}
+        <div className="w-full md:w-[380px] h-full flex flex-col overflow-y-auto">
+          {/* ── Header ── */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
             padding: "22px 24px 18px",
             borderBottom: "1px solid #F0EDE8",
             position: "sticky",
@@ -778,6 +767,7 @@ function FiltersPanel({
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -1192,14 +1182,14 @@ function SearchPageContent() {
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
         }}
       >
-        {/* ══════════════ FILTERS (flex sibling, animates its own width — no more fixed/left hacks) ══════════════ */}
+        {/* ══════════════ FILTERS ══════════════ */}
         <FiltersPanel
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
           onApply={handleApplyFilters}
         />
 
-        {/* ══════════════ MAIN (plain flex:1, no manual marginLeft anymore) ══════════════ */}
+        {/* ══════════════ MAIN ══════════════ */}
         <main
           style={{
             flex: 1,
@@ -1209,24 +1199,10 @@ function SearchPageContent() {
             background: "#F4EBE1",
           }}
         >
-
           {/* ── Navbar / Header ── */}
-          <header
-            style={{
-              position: "sticky",
-              top: 0,
-              zIndex: 30,
-              background: "rgba(247,246,243,0.97)",
-              backdropFilter: "blur(10px)",
-              borderBottom: "1px solid #EDEBE6",
-              padding: "12px 28px",
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-            }}
-          >
+          <header className="sticky top-0 z-30 bg-[#F7F6F3]/95 backdrop-blur border-b border-[#EDEBE6] px-4 sm:px-7 py-3 flex items-center gap-2 sm:gap-4">
             {/* Search bar */}
-            <div style={{ flex: 1, maxWidth: 480, position: "relative" }}>
+            <div style={{ flex: 1, maxWidth: 480, position: "relative" }} className="min-w-0">
               <Search
                 style={{
                   position: "absolute",
@@ -1290,6 +1266,7 @@ function SearchPageContent() {
                 </button>
               ) : (
                 <button
+                  onClick={() => setFiltersOpen((o) => !o)}
                   style={{
                     position: "absolute",
                     right: 12,
@@ -1309,7 +1286,7 @@ function SearchPageContent() {
             </div>
 
             {/* User info — real profile / notifications / settings (matches Navbar) */}
-            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 16 }}>
+            <div className="ml-auto flex items-center gap-2 sm:gap-4 shrink-0">
               {/* Notifications bell */}
               <div ref={notifRef} className="relative">
                 <button
@@ -1346,7 +1323,7 @@ function SearchPageContent() {
               </button>
 
               {/* Name + account label */}
-              <div style={{ textAlign: "right" }}>
+              <div className="hidden sm:block text-right">
                 <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">
                   {isProfileLoading ? "…" : displayName}
                 </p>
@@ -1372,31 +1349,18 @@ function SearchPageContent() {
           </header>
 
           {/* ── Page content ── */}
-          <div style={{ padding: "20px 28px 48px" }}>
+          <div className="px-3.5 sm:px-7 py-4 sm:py-5 pb-12">
 
             {/* ── Single unified filter bar: tabs + divider + Filters button ── */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                background: "white",
-                borderRadius: 32,
-                padding: "4px 5px",
-                border: "1px solid #EDEBE6",
-                boxShadow: "0 1px 6px rgba(0,0,0,0.07)",
-                marginBottom: 20,
-                gap: 2,
-               width: "100%",
-              }}
-            >
+            <div className="flex items-center bg-white rounded-full p-1 border border-[#EDEBE6] shadow-sm mb-5 gap-1 w-full overflow-x-auto scrollbar-none">
               {/* Filter tab pills */}
               {filterTabs.map((f) => (
                 <button
                   key={f}
                   onClick={() => setActiveFilter(f)}
-                  className="filter-pill-btn"
+                  className="filter-pill-btn shrink-0"
                   style={{
-                    padding: "7px 18px",
+                    padding: "7px 16px",
                     borderRadius: 24,
                     border: "none",
                     background: activeFilter === f ? "#1B2A41" : "transparent",
@@ -1428,7 +1392,7 @@ function SearchPageContent() {
               {/* Filters button — inside same bar, toggles the inline panel */}
               <button
                 onClick={() => setFiltersOpen((o) => !o)}
-                className="filters-trigger"
+                className="filters-trigger shrink-0"
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -1443,6 +1407,7 @@ function SearchPageContent() {
                   cursor: "pointer",
                   fontFamily: "inherit",
                   transition: "all 0.15s",
+                  whiteSpace: "nowrap",
                 }}
               >
                 <SlidersHorizontal style={{ width: 14, height: 14, color: filtersOpen ? "#C5A572" : "#C5A572" }} />
@@ -1452,19 +1417,12 @@ function SearchPageContent() {
 
             {/* ── Results count + Sort ── */}
             {filteredProperties.length > 0 && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 20,
-                }}
-              >
-                <h1 style={{ fontSize: 26, fontWeight: 800, color: "#1A1A1A", lineHeight: 1.2 }}>
-                  <span style={{ color: "#C5A572" }}>{filteredProperties.length}</span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-5">
+                <h1 className="text-lg sm:text-2xl font-extrabold text-[#1A1A1A] leading-tight">
+                  <span className="text-[#C5A572]">{filteredProperties.length}</span>
                   {" "}stays in North Coast
                 </h1>
-                <div ref={sortContainerRef} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <div ref={sortContainerRef} className="flex items-center gap-1.5 self-start sm:self-auto">
                   <span style={{ fontSize: 12.5, color: "#6B7280" }}>Sort by:</span>
                   <button
                     onClick={() => setSortOpen((o) => !o)}
