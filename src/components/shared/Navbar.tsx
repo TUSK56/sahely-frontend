@@ -112,7 +112,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
 
   return (
     <header
-      className={`sticky top-0 z-30 px-8 py-4 flex items-center gap-4 ${bgColor}`}
+      className={`sticky top-0 z-30 px-4 sm:px-8 py-4 flex items-center gap-2 sm:gap-4 ${bgColor}`}
     >
       {showBackButton && (
         <button
@@ -125,7 +125,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
         </button>
       )}
 
-      <div className="flex-1 max-w-xl relative">
+      <div className="flex-1 min-w-0 max-w-xl relative">
         <Search
           onClick={handleSearch}
           className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 cursor-pointer"
@@ -172,7 +172,7 @@ export default function Navbar({ bgColor = "bg-[#F4EBE1]" }: NavbarProps) {
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-2 sm:gap-4 shrink-0">
         {/* Notifications Bell — opens a dropdown preview; full history/settings still live at the Profile notifications page */}
      <div ref={notifRef} className="relative">
   <button
@@ -248,7 +248,7 @@ w-5
   <Settings className="w-6 h-6" />
 </button>
 
-        <div className="flex flex-col text-right">
+        <div className="hidden sm:flex flex-col text-right">
           <p className="text-sm font-semibold text-[#1A1A1A] leading-tight">
             {isLoading ? "…" : displayName}
           </p>

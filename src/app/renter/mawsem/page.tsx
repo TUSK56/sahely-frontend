@@ -24,6 +24,7 @@ import { FaArrowUpLong } from "react-icons/fa6";
 
 import { FaInstagram } from "react-icons/fa";
 import Navbar from "@/src/components/shared/Navbar";
+import { AlMawsemHeroCard } from "@/src/components/mawsem/AlMawsemHeroCard";
 import { useReferral } from "@/src/features/hooks/useReferral";
 import { useMawsemLevels } from "@/src/features/hooks/useMawsemLevels";
 import { useMawsemProfile } from "@/src/features/hooks/useMawsemProfile";
@@ -370,78 +371,17 @@ export default function AlMawsemPage() {
       <Navbar bgColor="bg-[#F4EBE1]" />
 
       <div className="w-full px-8 pt-8 pb-16">
-        {/* Hero: AL MAWSEM card */}
-        <div className="rounded-[24px] bg-[#1B2A41] text-white p-8 mb-10 relative overflow-hidden shadow-sm">
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="flex items-center gap-3 text-[#C9A04A]  font-serif text-2xl tracking-[0.15em] uppercase mb-1">
-                AL MAWSEM
-              </div>
-              <p className="text-white/60 text-[14px] font-medium tracking-wide">
-                {seasonStatusText}
-              </p>
-              {profileError && (
-                <p className="text-[#F87171] text-[12px] font-medium mt-1">
-                  {profileError}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-3 text-right">
-              <div className="text-[2.5rem] font-bold text-[#C9A04A] leading-none">
-                {profileLoadingText ?? currentStars}
-              </div>
-              <div className="text-left">
-                <div className="text-[14px] font-semibold text-white/90">
-                  Sahel Stars
-                </div>
-                <div className="text-[10px] text-[#C9A04A] mt-0.5">
-               ★ Current Balance
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-10 flex flex-col md:flex-row md:items-end justify-between gap-8">
-            <div className="flex items-center gap-4 flex-1">
-             <div className="w-14 h-14 rounded-2xl bg-[#13B4EB] flex items-center justify-center shadow-lg">
-                <Waves className="w-7 h-7 text-white opacity-90" />
-              </div>
-              <div className="flex-1">
-                <div className="text-[10px] tracking-[0.1em] uppercase text-white/50 mb-1 font-semibold">
-                  {profileLoadingText ?? (profile ? `LEVEL ${profile.level} OF 7` : "Not enrolled yet")}
-                </div>
-                <div className="text-2xl font-bold text-white mb-3">
-                  {profileLoadingText ?? (profile ? currentLevelName : "Join Al Mawsem")}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex-1 max-w-md">
-              <div className="flex items-center justify-between text-[13px] text-white/70 mb-2 font-medium">
-                <span>
-                  {profileLoadingText ??
-                    (profile ? `${profile.stars_to_next} ★ to ${nextLevelName}` : "Book a stay to start earning stars")}
-                </span>
-                <span>{profileLoadingText ?? `${nextLevelStars} ★`}</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-[#1A2A42] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#B8965A] to-[#EBD5A2]"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <div className="flex gap-3 mt-4 justify-end">
-                <div className="flex items-center gap-1.5 text-[10px] bg-[#1A2A42] border border-white/5 rounded-full px-3 py-1.5 text-white/70 font-medium">
-                  <Clock className="w-3 h-3 text-[#C9A04A]" /> {seasonStatusText}
-                </div>
-                <div className="flex items-center gap-1.5 text-[10px] bg-[#1A2A42] border border-white/5 rounded-full px-3 py-1.5 text-white/70 font-medium">
-                  <RefreshCcw className="w-3 h-3 text-[#C9A04A]" /> Resets each
-                  season
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Hero: AL MAWSEM card (Design #2) */}
+        <AlMawsemHeroCard
+          profile={profile}
+          profileLoadingText={profileLoadingText}
+          profileError={profileError}
+          currentStars={currentStars}
+          currentLevelName={currentLevelName}
+          nextLevelName={nextLevelName}
+          nextLevelStars={nextLevelStars}
+          progressPct={progressPct}
+        />
 
         {/* The 7 Levels + How to Earn Stars */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
