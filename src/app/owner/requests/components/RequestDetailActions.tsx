@@ -8,12 +8,12 @@ export function RequestDetailActions({
   onApprove,
 }: RequestDetailActionsProps) {
   return (
-<div className="bg-[#F5F0E8] pb-5">
-  <div className="flex items-center gap-3 justify-center ">
+<div className="bg-[#F5F0E8] pb-5 px-4">
+  <div className="flex items-center gap-3 justify-center max-w-md mx-auto">
     <button
       type="button"
       onClick={onDecline}
-      className="rounded-xl border border-[#B91C1C] bg-white px-8 py-3 text-sm font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] cursor-pointer"
+      className="flex-1 sm:flex-initial sm:px-8 py-3 rounded-xl border border-[#B91C1C] bg-white text-sm font-bold text-[#B91C1C] transition-colors hover:bg-[#FEF2F2] cursor-pointer text-center"
     >
       Decline
     </button>
@@ -21,7 +21,7 @@ export function RequestDetailActions({
     <button
       type="button"
       onClick={onApprove}
-      className="rounded-xl bg-[#166534] px-8 py-3 text-sm font-bold text-white transition-colors hover:bg-[#14532D] cursor-pointer"
+      className="flex-1 sm:flex-initial sm:px-8 py-3 rounded-xl bg-[#166534] text-sm font-bold text-white transition-colors hover:bg-[#14532D] cursor-pointer text-center"
     >
       Approve Booking
     </button>

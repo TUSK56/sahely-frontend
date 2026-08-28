@@ -248,11 +248,11 @@ export default function EditPropertyPage() {
                   if (file) handlePhotoUpload(file);
                 }} />
 
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                   {photos.map((photo) => (
                     <div
                       key={photo}
-                      className="relative h-56 rounded-2xl overflow-hidden border border-gray-100 group"
+                      className="relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-gray-100 group"
                     >
                       <img src={photo} alt="Property" className="w-full h-full object-cover" />
                       {coverImageUrl === photo && (
@@ -266,7 +266,7 @@ export default function EditPropertyPage() {
                       </div>
                     </div>
                   ))}
-                  <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isPhotoUpdating} className="h-56 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-2 text-[#9AA1AC] hover:text-[#C5A572] disabled:opacity-50">
+                  <button type="button" onClick={() => photoInputRef.current?.click()} disabled={isPhotoUpdating} className="h-44 sm:h-56 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#C5A572] transition-colors flex flex-col items-center justify-center gap-2 text-[#9AA1AC] hover:text-[#C5A572] disabled:opacity-50">
                     <div className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center">
                       {isPhotoUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                     </div>
@@ -283,7 +283,7 @@ export default function EditPropertyPage() {
               </div>
 
               {/* Description */}
-              <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+              <div className="bg-white rounded-2xl px-4 sm:px-6 py-5 shadow-sm border border-gray-100 mb-5">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-4">
                   Description
                 </p>
@@ -309,7 +309,7 @@ export default function EditPropertyPage() {
               </div>
 
               {/* Features & Amenities */}
-              <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100 mb-5">
+              <div className="bg-white rounded-2xl px-4 sm:px-6 py-5 shadow-sm border border-gray-100 mb-5">
                 <div className="flex items-start justify-between mb-1">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-1">
@@ -346,18 +346,18 @@ export default function EditPropertyPage() {
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center justify-end gap-3">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
                 <button
                   onClick={() => router.push(`/owner/properties/${params.id}`)}
                   disabled={isSaving}
-                  className="bg-white border border-gray-200 text-[#1A1A1A] text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+                  className="w-full sm:w-auto bg-white border border-gray-200 text-[#1A1A1A] text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 text-center justify-center cursor-pointer"
                 >
                   Discard All
                 </button>
                 <button
                   onClick={handleApplyChanges}
                   disabled={isSaving}
-                  className="flex items-center gap-2 bg-[#1B2A41] text-white text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-[#243652] transition-colors disabled:opacity-60"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#1B2A41] text-white text-sm font-semibold px-6 py-2.5 rounded-lg hover:bg-[#243652] transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                   Apply Changes

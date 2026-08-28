@@ -162,15 +162,14 @@ export default function OwnerProfilePage() {
                 onApply={(code) => void setCurrency(code)}
               />
 
-             <div className="w-full flex justify-center pt-2">
-  <button
-    className="inline-flex items-center justify-center gap-2
-     border border-[#DC2626]/60 text-[#DC2626] font-semibold text-sm px-32 py-2.5 rounded-xl hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
-  >
-    <LogOut className="w-4 h-4" />
-    Log Out
-  </button>
-</div>
+              <div className="w-full flex justify-center pt-2">
+                <button
+                  className="w-full max-w-sm inline-flex items-center justify-center gap-2 border border-[#DC2626]/60 text-[#DC2626] font-semibold text-sm px-6 py-2.5 rounded-xl hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Log Out
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -252,15 +252,15 @@ export default function OwnerPropertyDetailPage() {
           {!isLoading && !error && property && (
             <>
               {/* Hero */}
-              <div className="relative w-full h-[320px] rounded-[24px] overflow-hidden mb-6 bg-[#EAEAEA]">
+              <div className="relative w-full min-h-[320px] sm:h-[320px] rounded-[24px] overflow-hidden mb-6 bg-[#EAEAEA] flex flex-col justify-end">
                 {heroImage ? (
                   <img
                     src={heroImage}
                     alt={property.title}
-                    className="w-full h-full object-cover"
+                    className="absolute inset-0 w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#B8BCC4]">
+                  <div className="absolute inset-0 w-full h-full flex items-center justify-center text-[#B8BCC4]">
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
                       <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
                       <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
@@ -268,13 +268,13 @@ export default function OwnerPropertyDetailPage() {
                     </svg>
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 grid grid-cols-3 items-center">
-                  <div>
-                    <h1 className="text-white text-[28px] font-bold drop-shadow-lg">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                <div className="relative z-10 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                  <div className="min-w-0">
+                    <h1 className="text-white text-2xl sm:text-[28px] font-bold drop-shadow-lg leading-tight">
                       {property.title}
                     </h1>
-                    <p className="text-white/85 text-sm font-medium mt-1 flex items-center gap-2 flex-wrap">
+                    <p className="text-white/85 text-xs sm:text-sm font-medium mt-1 flex items-center gap-2 flex-wrap">
                       {location}
                       <span
                         className={`text-[10px] font-semibold px-2.5 py-1 rounded-full ${
@@ -288,24 +288,23 @@ export default function OwnerPropertyDetailPage() {
                       </span>
                     </p>
                   </div>
-                  <div className="flex items-center justify-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       onClick={() => router.push(`/owner/properties/${params.id}/edit`)}
-                      className="bg-[#1B2A41] text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#243652] transition-colors"
+                      className="bg-[#1B2A41] text-white text-xs sm:text-sm font-semibold px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg hover:bg-[#243652] transition-colors cursor-pointer"
                     >
                       Edit property
                     </button>
                     <button
                       onClick={() => router.push(`/owner/properties/${params.id}/preview`)}
-                      className="bg-white text-[#1A1A1A] text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-gray-100 transition-colors"
+                      className="bg-white text-[#1A1A1A] text-xs sm:text-sm font-semibold px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
                     >
                       Preview listing
                     </button>
-                    <button className="flex items-center gap-1.5 bg-[#D64545] text-white text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-[#C13B3B] transition-colors">
+                    <button className="flex items-center gap-1.5 bg-[#D64545] text-white text-xs sm:text-sm font-semibold px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg hover:bg-[#C13B3B] transition-colors cursor-pointer">
                       <span className="w-1.5 h-1.5 rounded-full bg-white" /> SOS
                     </button>
                   </div>
-                  <div />
                 </div>
               </div>
 
@@ -319,7 +318,7 @@ export default function OwnerPropertyDetailPage() {
               </div>
 
               {/* Stats row — Views/Saved/Bookings not wired to an endpoint yet */}
-              <div className="grid grid-cols-4 gap-4 mb-6">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
                 <div className="bg-white rounded-2xl px-6 py-5 shadow-sm border border-gray-100">
                   <p className="text-[#5E6470] text-xs font-semibold uppercase tracking-wide mb-2">Views</p>
                   <p className="text-[#1A1A1A] font-bold text-3xl mb-1">—</p>
@@ -484,7 +483,7 @@ export default function OwnerPropertyDetailPage() {
                   })}
                 </div>
 
-                <div className="flex items-center gap-5 mt-4 text-xs text-[#5E6470]">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-5 mt-4 text-xs text-[#5E6470]">
                   {[
                     { label: "Ongoing", color: "#1B7A43" },
                     { label: "Upcoming", color: "#1B2A41" },

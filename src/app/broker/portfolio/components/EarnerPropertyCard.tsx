@@ -6,12 +6,22 @@ export function EarnerPropertyCard({ property }: { property: BrokerPortfolioProp
   const hasStats = property.bookings != null && property.commission != null;
 
   return (
-   <div className="flex items-center gap-4 rounded-2xl border border-[#EDEBE6] bg-white ">
-  <img
-    src={property.image}
-    alt={property.title}
-    className="w-25 h-25 object-cover shrink-0 rounded-l-2xl "
-  />
+    <div className="flex items-center gap-4 rounded-2xl border border-[#EDEBE6] bg-white overflow-hidden">
+      {property.image ? (
+        <img
+          src={property.image}
+          alt={property.title}
+          className="w-24 h-24 sm:w-25 sm:h-25 object-cover shrink-0 rounded-l-2xl"
+        />
+      ) : (
+        <div className="w-24 h-24 sm:w-25 sm:h-25 bg-[#EAEAEA] flex items-center justify-center text-[#B8BCC4] shrink-0 rounded-l-2xl">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="8.5" cy="8.5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M21 15l-5-5L5 21" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </div>
+      )}
 
   <div className="flex-1 min-w-0">
     <p className="truncate text-sm font-medium text-[#041539]">

@@ -307,12 +307,12 @@ export default function OwnerPropertiesPage() {
             <span className="text-[#1A1A1A] font-medium">My Properties</span>
           </p>
 
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-2 sm:gap-3 mb-3 overflow-x-auto pb-1.5 scrollbar-none flex-nowrap">
             {filters.map((f) => (
               <button
                 key={f.key}
                 onClick={() => setFilter(f.key)}
-                className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4EBE1] ${
+                className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-colors shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#C5A572] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4EBE1] ${
                   filter === f.key
                     ? "bg-[#1B2A41] text-white"
                     : "bg-white text-[#5E6470] hover:bg-gray-100 border border-gray-100"
@@ -323,7 +323,7 @@ export default function OwnerPropertiesPage() {
             ))}
           </div>
 
-          <p className="text-[#5E6470] text-sm mb-6">
+          <p className="text-[#5E6470] text-xs sm:text-sm mb-5 sm:mb-6">
             Manage and monitor performance across your {visibleListings.length} listed properties.
             {searchQuery.trim() !== "" && (
               <span className="text-[#1A1A1A] font-medium">
@@ -341,9 +341,9 @@ export default function OwnerPropertiesPage() {
           )}
 
           {!isLoading && !error && (
-            <div className="grid grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
               {searchedListings.length === 0 ? (
-                <div className="col-span-3 bg-white rounded-2xl px-6 py-10
+                <div className="col-span-1 sm:col-span-2 lg:col-span-3 bg-white rounded-2xl px-6 py-10
                  text-center border border-gray-100">
                   <p className="text-[#5E6470] text-sm">
                     {searchQuery.trim() !== ""

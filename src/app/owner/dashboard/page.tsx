@@ -407,7 +407,7 @@ export default function OwnerDashboardPage() {
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar bgColor="bg-white" />
 
-        <div className="relative w-full h-[340px] overflow-hidden">
+        <div className="relative w-full h-[480px] sm:h-[340px] overflow-hidden">
           <img
             src="https://images.unsplash.com/photo-1613977257592-4871e5fcd7c4?w=1400&q=80"
             alt="Mediterranean Coast"
@@ -415,16 +415,16 @@ export default function OwnerDashboardPage() {
           />
           <div className="absolute inset-0 bg-[#1B2A41]/40" />
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 gap-2 pb-4">
-            <h1 className="text-white text-[40px] font-bold drop-shadow-lg tracking-wide">
+            <h1 className="text-white text-[28px] sm:text-[40px] font-bold drop-shadow-lg tracking-wide">
               Find Your Coast
             </h1>
-            <p className="text-white/90 text-[13px] max-w-2xl leading-relaxed">
+            <p className="text-white/90 text-[13px] max-w-2xl leading-relaxed hidden sm:block">
               Experience the Mediterranean like never before. Exclusive
               villas, curated stays, and seamless luxury.
             </p>
             {/* Search Bar inside hero */}
-            <div ref={searchBarRef} className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex items-center mt-3">
-              <div className="flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+            <div ref={searchBarRef} className="w-full max-w-[780px] bg-white rounded-[16px] shadow-xl px-2 py-2 flex flex-col sm:flex-row sm:items-center mt-3">
+              <div className="flex flex-col gap-0.5 flex-1 px-3 sm:px-5 border-b sm:border-b-0 sm:border-r border-gray-100 py-2 sm:py-0">
                 <div className="flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#C5A572]" />
                   <span className="text-[10px] font-bold tracking-[0.15em] uppercase text-[#1B2A41]">
@@ -438,7 +438,7 @@ export default function OwnerDashboardPage() {
                   placeholder="Where to?"
                 />
               </div>
-              <div ref={datesRef} className="relative flex flex-col gap-0.5 flex-1 px-5 border-r border-gray-100">
+              <div ref={datesRef} className="relative flex flex-col gap-0.5 flex-1 px-3 sm:px-5 border-b sm:border-b-0 sm:border-r border-gray-100 py-2 sm:py-0">
                 <div
                   className="cursor-pointer"
                   onClick={() => {
@@ -466,7 +466,7 @@ export default function OwnerDashboardPage() {
                       top: datesPos.top,
                       left: datesPos.left,
                     }}
-                    className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[320px]"
+                    className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[320px] max-w-[calc(100vw-32px)]"
                   >
                     <PlanCalendar
                       checkIn={checkIn}
@@ -477,7 +477,7 @@ export default function OwnerDashboardPage() {
                   document.body
                 )}
               </div>
-              <div ref={guestsRef} className="relative flex flex-col gap-0.5 flex-1 px-5">
+              <div ref={guestsRef} className="relative flex flex-col gap-0.5 flex-1 px-3 sm:px-5 py-2 sm:py-0">
                 <div
                   className="cursor-pointer"
                   onClick={() => {
@@ -509,7 +509,7 @@ export default function OwnerDashboardPage() {
                       top: guestsPos.top,
                       left: guestsPos.left,
                     }}
-                    className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[280px]"
+                    className="z-50 bg-white rounded-2xl shadow-lg border border-gray-100 p-4 w-[280px] max-w-[calc(100vw-32px)]"
                   >
                     <GuestRow
                       label="Guests"
@@ -525,7 +525,7 @@ export default function OwnerDashboardPage() {
               <button
                 type="button"
                 onClick={handleSearchSubmit}
-                className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans cursor-pointer"
+                className="bg-[#1A1A1A] text-white px-6 py-3.5 rounded-[12px] text-[14px] font-semibold flex items-center justify-center gap-2 hover:bg-[#2A2A2A] transition-colors shrink-0 font-sans cursor-pointer w-full sm:w-auto mt-1 sm:mt-0"
               >
                 <Search className="w-4 h-4" /> Search
               </button>
@@ -584,19 +584,19 @@ export default function OwnerDashboardPage() {
           </div>
         </div>
 
-        <div className="w-full px-8 pb-8 pt-4">
+        <div className="w-full px-4 sm:px-8 pb-8 pt-4">
           {/* Wave Rider */}
           <div
             onClick={() => router.push("/owner/stay/mawsem")}
-            className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4 cursor-pointer"
+            className="relative overflow-hidden bg-[#1B2A41] rounded-[24px] p-4 sm:p-6 mb-6 border border-white/5 shadow-md flex flex-col gap-4 cursor-pointer"
           >
             <div className="absolute -right-20 top-1/2 -translate-y-1/2 w-64 h-64 rounded-full bg-white/[0.04] border border-white/[0.08] pointer-events-none" />
             <div className="relative z-10 flex justify-between items-center w-full">
-              <div className="flex items-center gap-4">
-                <div className="w-[48px] h-[48px] rounded-[14px] bg-gradient-to-br
+              <div className="flex items-center gap-3 sm:gap-4">
+                <div className="w-[42px] h-[42px] sm:w-[48px] sm:h-[48px] rounded-[14px] bg-gradient-to-br
                  from-[#0EA5E9] to-[#22D3EE] flex items-center 
                  justify-center shrink-0 shadow-md">
-                  <svg viewBox="0 0 24 24" fill="none" className="w-6 h-6 text-white">
+                  <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 sm:w-6 sm:h-6 text-white">
                     <path
                       d="M2 12c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 16c3-2 5 2 8 0s5-2 8 0 4-1 6-2M2 8c3-2 5 2 8 0s5-2 8 0 4-1 6-2"
                       stroke="currentColor"
@@ -613,22 +613,22 @@ export default function OwnerDashboardPage() {
                   </div>
                 ) : mawsemProfileError ? (
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
-                    <p className="text-red-300 text-[13px] font-medium">{mawsemProfileError}</p>
+                    <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-red-300 text-[12px] sm:text-[13px] font-medium">{mawsemProfileError}</p>
                   </div>
                 ) : isMawsemEmpty ? (
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="text-white text-[19px] font-bold tracking-tight">Al Mawsem</h3>
-                    <p className="text-white/50 text-[13px] font-medium">
+                    <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight">Al Mawsem</h3>
+                    <p className="text-white/50 text-[12px] sm:text-[13px] font-medium">
                       Join to start earning stars
                     </p>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="text-white text-[19px] font-bold tracking-tight">
+                    <h3 className="text-white text-[17px] sm:text-[19px] font-bold tracking-tight">
                       {currentMawsemLevel?.name ?? "Al Mawsem"}
                     </h3>
-                    <p className="text-[#38BDF8] text-[13px] font-semibold">
+                    <p className="text-[#38BDF8] text-[12px] sm:text-[13px] font-semibold">
                       {mawsemStars} ★ this season
                     </p>
                   </div>
@@ -636,9 +636,9 @@ export default function OwnerDashboardPage() {
               </div>
               <button
                 onClick={() => router.push("/owner/stay/mawsem")}
-                className="w-10 h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/5 transition-colors"
               >
-                <ChevronRight className="w-6 h-6" />
+                <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
             </div>
             <div className="relative z-10 w-full">
@@ -660,25 +660,25 @@ export default function OwnerDashboardPage() {
                     e.stopPropagation();
                     refetchMawsemProfile();
                   }}
-                  className="text-white/60 text-[12.5px] font-medium hover:text-white transition-colors cursor-pointer"
+                  className="text-white/60 text-[12px] sm:text-[12.5px] font-medium hover:text-white transition-colors cursor-pointer"
                 >
                   Try again
                 </button>
               ) : isMawsemEmpty ? (
-                <p className="text-white/60 text-[12.5px] font-medium">No Mawsem data yet</p>
+                <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium">No Mawsem data yet</p>
               ) : nextMawsemLevel ? (
-                <p className="text-white/60 text-[12.5px] font-medium">
+                <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium">
                   {mawsemStarsToNext} ★ to {nextMawsemLevel.name}
                 </p>
               ) : (
-                <p className="text-white/60 text-[12.5px] font-medium">Top level reached</p>
+                <p className="text-white/60 text-[12px] sm:text-[12.5px] font-medium">Top level reached</p>
               )}
             </div>
           </div>
 
           {/* Book with Confidence */}
           <div
-            className="relative rounded-[24px] overflow-hidden mb-6 h-[150px] flex items-center px-8 shadow-md border border-[#C5A572]/20"
+            className="relative rounded-[24px] overflow-hidden mb-6 h-auto sm:h-[150px] flex items-center px-4 sm:px-8 py-5 sm:py-0 shadow-md border border-[#C5A572]/20"
             style={{
               background:
                 "linear-gradient(135deg, #816639 0%, #A28755 50%, #C3A978 100%)",
@@ -690,12 +690,12 @@ export default function OwnerDashboardPage() {
               <div className="absolute -right-44 top-1/2 -translate-y-1/2 w-96 h-96 rounded-full bg-[#12233E]/3 border border-[#12233E]/5" />
             </div>
             <div className="relative z-10">
-              <h2 className="text-[#12233E] text-[24px] font-bold leading-tight tracking-tight">
+              <h2 className="text-[#12233E] text-[20px] sm:text-[24px] font-bold leading-tight tracking-tight">
                 Book with
                 <br />
                 Confidence
               </h2>
-              <p className="text-[#12233E]/85 text-[14.5px] mt-1.5 font-medium max-w-sm">
+              <p className="text-[#12233E]/85 text-[13px] sm:text-[14.5px] mt-1.5 font-medium max-w-sm">
                 Secure payments, verified properties.
               </p>
             </div>

@@ -36,7 +36,7 @@ interface CommissionStatsRowProps {
 
 export function CommissionStatsRow({ stats, period }: CommissionStatsRowProps) {
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
       <StatCard label={PERIOD_LABEL[period]} value={formatCompact(stats.earned)} />
       <StatCard
         label="Pending"

@@ -152,12 +152,12 @@ const checklistRight: ChecklistItem[] = [
 
 function StepIndicator({ current }: { current: number }) {
   return (
-    <div className="flex items-center mb-10">
+    <div className="flex items-center mb-8 sm:mb-10 overflow-x-auto pb-2 scrollbar-none">
       {steps.map((step, i) => (
-        <div key={step.id} className="flex items-center flex-1 last:flex-none">
-          <div className="flex flex-col items-center gap-2">
+        <div key={step.id} className="flex items-center flex-1 last:flex-none min-w-[60px] sm:min-w-0">
+          <div className="flex flex-col items-center gap-1 sm:gap-2">
             <div
-              className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
+              className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold transition-all ${
                 step.id === current
                   ? "bg-[#1B2A41] text-white shadow-md"
                   : step.id < current
@@ -168,7 +168,7 @@ function StepIndicator({ current }: { current: number }) {
               {step.id}
             </div>
             <span
-              className={`text-[11px] font-semibold tracking-wide ${
+              className={`text-[9.5px] sm:text-[11px] font-semibold tracking-wide text-center truncate max-w-[64px] sm:max-w-none ${
                 step.id === current ? "text-[#1A1A1A]" : step.id < current ? "text-[#C5A572]" : "text-[#B8B8B8]"
               }`}
             >
@@ -177,7 +177,7 @@ function StepIndicator({ current }: { current: number }) {
           </div>
           {i < steps.length - 1 && (
             <div
-              className={`flex-1 h-[2px] mx-3 -mt-6 rounded-full ${
+              className={`flex-1 h-[2px] mx-1.5 sm:mx-3 -mt-4 sm:-mt-6 rounded-full ${
                 step.id < current ? "bg-[#C5A572]" : "bg-[#E5E0D8]"
               }`}
             />
@@ -200,21 +200,21 @@ function CounterField({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="bg-white rounded-xl border border-[#EDE8E0] px-5 py-4">
-      <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-3">
-        <span className="flex items-center gap-1.5"><Icon className="w-3.5 h-3.5 text-[#C5A572]" /> <span className="w-1.5 h-1.5 rounded-full bg-[#C5A572] inline-block" /></span> {label}
+    <div className="bg-white rounded-xl border border-[#EDE8E0] px-3 sm:px-5 py-3 sm:py-4">
+      <p className="flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#5E6470] mb-2 sm:mb-3 truncate">
+        <span className="flex items-center gap-1 sm:gap-1.5"><Icon className="w-3.5 h-3.5 text-[#C5A572] shrink-0" /> <span className="w-1.5 h-1.5 rounded-full bg-[#C5A572] inline-block shrink-0" /></span> {label}
       </p>
       <div className="flex items-center justify-between">
         <button
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="w-8 h-8 rounded-full border border-[#E5E0D8] flex items-center justify-center text-[#9AA1AC] hover:bg-gray-50 hover:border-[#C5A572] transition-all"
+          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#E5E0D8] flex items-center justify-center text-[#9AA1AC] hover:bg-gray-50 hover:border-[#C5A572] transition-all cursor-pointer"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
-        <span className="text-[#1A1A1A] font-bold text-xl">{value}</span>
+        <span className="text-[#1A1A1A] font-bold text-lg sm:text-xl">{value}</span>
         <button
           onClick={() => onChange(value + 1)}
-          className="w-8 h-8 rounded-full border border-[#C5A572] flex items-center justify-center text-[#C5A572] hover:bg-[#F4EBE1] transition-all"
+          className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#C5A572] flex items-center justify-center text-[#C5A572] hover:bg-[#F4EBE1] transition-all cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -804,7 +804,7 @@ const handlePublish = async () => {
       onBackToManage={() => router.push("/owner/properties")}
     />
   ) : (
-    <div className="bg-white rounded-2xl px-8 py-8 shadow-sm border border-[#EDE8E0]">
+    <div className="bg-white rounded-2xl px-4 sm:px-8 py-6 sm:py-8 shadow-sm border border-[#EDE8E0]">
 
             <StepIndicator current={step} />
 
@@ -817,7 +817,7 @@ const handlePublish = async () => {
 
             {step === 1 && (
               <>
-                <div className="grid grid-cols-2 gap-5 mb-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 mb-5">
                   <div>
                     <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Property Title</p>
                     <input
@@ -872,7 +872,7 @@ const handlePublish = async () => {
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   Accommodations
                 </p>
-                <div className="grid grid-cols-4 gap-4 mb-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
                   <CounterField
                     icon={Bed}
                     label="Bedrooms"
@@ -902,7 +902,7 @@ const handlePublish = async () => {
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-3">
                   House Rules
                 </p>
-                <div className="grid grid-cols-3 gap-4 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
                   <YesNoField
                     label="Pets allowed?"
                     value={info.petsAllowed}
@@ -984,8 +984,7 @@ const handlePublish = async () => {
                   }}
                 />
 
-
-                <div className="grid grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
                   <div>
                     <p className="text-xs font-bold text-[#C5A572] mb-2 tracking-wide">Resort/Area</p>
                     <select
@@ -1023,9 +1022,9 @@ const handlePublish = async () => {
 
             {step === 3 && (
               <>
-                <div className="flex items-start gap-3 bg-[#F4EBE1] rounded-2xl px-6 py-5 mb-8">
+                <div className="flex items-start gap-3 bg-[#F4EBE1] rounded-2xl px-4 sm:px-6 py-4 sm:py-5 mb-6 sm:mb-8">
                   <Info className="w-4 h-4 text-[#C5A572] mt-0.5 shrink-0" />
-                  <p className="text-sm text-[#8A6A2E] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#8A6A2E] leading-relaxed">
                     <span className="font-bold">What is this?</span> List everything in your
                     home. Guests use this exact list as their arrival checklist — only add
                     what&apos;s really there, or you may get a violation.
@@ -1080,7 +1079,7 @@ const handlePublish = async () => {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-bold text-[#1A1A1A]">Additional Gallery Photos</p>
                     <span className="bg-[#F4EBE1] text-[#8A6A2E] text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">
@@ -1101,7 +1100,7 @@ const handlePublish = async () => {
                   }}
                   onDragLeave={() => setIsDraggingCover(false)}
                   onDrop={handleCoverDrop}
-                  className={`relative flex flex-col items-center justify-center gap-2 w-full h-[220px] rounded-2xl border-2 border-dashed cursor-pointer mb-6 overflow-hidden transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-2 w-full h-[180px] sm:h-[220px] rounded-2xl border-2 border-dashed cursor-pointer mb-6 overflow-hidden transition-colors ${
                     isDraggingCover
                       ? "border-[#C5A572] bg-[#F4EBE1]"
                       : "border-[#E5E0D8] bg-[#FAFAF8] hover:bg-[#FAF6EF]"
@@ -1145,10 +1144,10 @@ const handlePublish = async () => {
                   ) : (
                     <>
                       <Camera className="w-7 h-7 text-[#C5A572]" />
-                      <p className="text-sm font-semibold text-[#C5A572]">
+                      <p className="text-sm font-semibold text-[#C5A572] text-center px-2">
                         Drag &amp; drop your best shot here
                       </p>
-                      <p className="text-xs text-[#9AA1AC]">
+                      <p className="text-xs text-[#9AA1AC] text-center px-2">
                         or <span className="text-[#C5A572] font-semibold">Browse files</span> from
                         your computer
                       </p>
@@ -1167,11 +1166,11 @@ const handlePublish = async () => {
                   />
                 </label>
 
-                <div className="bg-[#FAFAF8] rounded-2xl border border-[#EDE8E0] px-6 py-5 mb-8">
+                <div className="bg-[#FAFAF8] rounded-2xl border border-[#EDE8E0] px-4 sm:px-6 py-4 sm:py-5 mb-8">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#1A1A1A] mb-4">
                     Checklist Status
                   </p>
-                  <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
                     <div className="flex flex-col gap-3">
                       {checklistLeft.map((item) => (
                         <ChecklistRow key={item.id} item={item} />
@@ -1185,13 +1184,13 @@ const handlePublish = async () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
                   <p className="text-xs font-bold text-[#C5A572] tracking-wide">Additional Gallery Photos</p>
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#9AA1AC]">
                     Minimum 6 photos
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-4 max-w-2xl">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-2xl">
                   {galleryPhotos.map((photo, i) => (
                     <GallerySlot
                       key={i}
@@ -1211,11 +1210,11 @@ const handlePublish = async () => {
               </>
             )}
 
-            <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#EDE8E0]">
+            <div className="flex items-center justify-between mt-8 pt-6 border-t border-[#EDE8E0] flex-wrap gap-4">
               <button
                 onClick={() => setShowDiscardConfirm(true)}
                 disabled={isDiscarding}
-                className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 text-sm font-semibold text-[#5E6470] hover:text-[#D64545] transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <X className="w-4 h-4" /> Discard Draft
               </button>
@@ -1228,7 +1227,7 @@ const handlePublish = async () => {
                   goToNextStep();
                 }}
                 disabled={isSaving}
-                className="flex items-center gap-2 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-7 py-3 rounded-xl hover:bg-[#B49667] transition-all shadow-sm hover:shadow-md disabled:opacity-60"
+                className="flex items-center gap-2 bg-[#C5A572] text-[#1B2A41] text-sm font-bold px-6 sm:px-7 py-3 rounded-xl hover:bg-[#B49667] transition-all shadow-sm hover:shadow-md disabled:opacity-60 cursor-pointer w-full sm:w-auto justify-center"
               >
                 {isSaving ? (
                   <>
