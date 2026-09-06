@@ -53,10 +53,10 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
   let safeSender: SafeMessageSender | null = null;
   if (raw.sender && typeof raw.sender === "object") {
     safeSender = {
-      id: String(raw.sender.id || ""),
-      firstName: String(raw.sender.firstName || ""),
-      lastName: String(raw.sender.lastName || ""),
-      avatarUrl: raw.sender.avatarUrl ? String(raw.sender.avatarUrl) : null,
+      id: String(raw.sender.id || raw.sender._id || ""),
+      firstName: String(raw.sender.firstName || raw.sender.first_name || ""),
+      lastName: String(raw.sender.lastName || raw.sender.last_name || ""),
+      avatarUrl: raw.sender.avatarUrl || raw.sender.avatar_url ? String(raw.sender.avatarUrl || raw.sender.avatar_url) : null,
     };
   }
 
@@ -66,7 +66,12 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
     raw.role ||
     raw.senderType ||
     raw.sender_type ||
-    raw.type;
+    raw.type ||
+    (raw.sender && typeof raw.sender === "object"
+      ? raw.sender.role || raw.sender.senderRole || raw.sender.type
+      : typeof raw.sender === "string"
+      ? raw.sender
+      : null);
 
   // Prefer an explicit role from the API. When role is missing, default to AI —
   // previously any message with a senderId and no aiIntent yet became "USER", so
@@ -75,11 +80,16 @@ export function sanitizeMessage(raw: any): ChatbotMessage {
   const normalizedRole = rawRole ? String(rawRole).toUpperCase() : null;
   const senderRole = (normalizedRole || "AI") as ChatbotMessage["senderRole"];
 
+  const rawDateStr = raw.createdAt || raw.created_at;
+  const parsedDate = rawDateStr && !isNaN(new Date(rawDateStr).getTime())
+    ? new Date(rawDateStr).toISOString()
+    : new Date().toISOString();
+
   return {
     id: String(raw.id || raw._id || crypto.randomUUID()),
-    createdAt: String(raw.createdAt || raw.created_at || new Date().toISOString()),
+    createdAt: parsedDate,
     conversationId: String(raw.conversationId || raw.conversation_id || ""),
-    senderId: String(raw.senderId || raw.sender_id || raw.userId || raw.user_id || ""),
+    senderId: String(raw.senderId || raw.sender_id || raw.userId || raw.user_id || safeSender?.id || ""),
     senderRole,
     message: String(raw.message || raw.text || raw.content || ""),
     attachmentUrl: raw.attachmentUrl || raw.attachment_url ? String(raw.attachmentUrl || raw.attachment_url) : null,
@@ -153,11 +163,36 @@ export async function listChatbotConversations(
   page: number = 1,
   limit: number = 20
 ): Promise<PaginatedData<ChatbotConversation>> {
-  const response = await apiFetch<
-    ApiResponseEnvelope<PaginatedData<ChatbotConversation>>
-  >(`/chatbot/conversations?page=${page}&limit=${limit}`);
+  const response = await apiFetch<any>(
+    `/chatbot/conversations?page=${page}&limit=${limit}`
+  );
 
-  return response.data;
+  const rawList: any[] = Array.isArray(response)
+    ? response
+    : Array.isArray(response?.data)
+    ? response.data
+    : Array.isArray(response?.data?.data)
+    ? response.data.data
+    : Array.isArray(response?.data?.conversations)
+    ? response.data.conversations
+    : Array.isArray(response?.conversations)
+    ? response.conversations
+    : [];
+
+  const normalized = rawList.map((conv: any) => ({
+    ...conv,
+    id: resolveChatbotConversationId(conv) || String(conv.id || conv._id || ""),
+  }));
+
+  const total =
+    response?.data?.total ??
+    response?.total ??
+    normalized.length;
+
+  return {
+    data: normalized,
+    total,
+  };
 }
 
 /**
@@ -182,21 +217,31 @@ export async function listChatbotMessages(
   page: number = 1,
   limit: number = 20
 ): Promise<PaginatedData<ChatbotMessage>> {
-  const response = await apiFetch<
-    ApiResponseEnvelope<PaginatedData<any>>
-  >(
+  const response = await apiFetch<any>(
     `/chatbot/conversations/${encodeURIComponent(
       conversationId
     )}/messages?page=${page}&limit=${limit}`
   );
 
-  const rawList = response.data?.data || [];
+  // Handle various payload structures: direct array, data: [...], data.data: [...], data.messages: [...]
+  const rawList: any[] = Array.isArray(response)
+    ? response
+    : Array.isArray(response?.data)
+    ? response.data
+    : Array.isArray(response?.data?.data)
+    ? response.data.data
+    : Array.isArray(response?.data?.messages)
+    ? response.data.messages
+    : Array.isArray(response?.messages)
+    ? response.messages
+    : [];
+
   // Messages from API are returned newest-first — reverse so oldest is first
   const sanitized = [...rawList].reverse().map(sanitizeMessage);
 
   return {
     data: sanitized,
-    total: response.data?.total || sanitized.length,
+    total: response?.data?.total ?? response?.total ?? sanitized.length,
   };
 }
 

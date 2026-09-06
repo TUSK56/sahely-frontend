@@ -227,6 +227,7 @@ function PayDetailsPageContent() {
               checkIn={checkIn}
               checkOut={checkOut}
               onSelectDate={handleSelectDate}
+              blockedDates={blockedDates}
             />
             {selectingCheckOut && (
               <p className="mt-3 text-xs text-[#9CA3AF] text-center">

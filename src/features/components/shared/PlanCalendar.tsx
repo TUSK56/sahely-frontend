@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/src/lib/utils";
+import { cn, toDateOnlyString } from "@/src/lib/utils";
 
 /* Calendar helpers  */
 
@@ -40,11 +40,16 @@ export interface CalendarProps {
   checkIn: Date | null;
   checkOut: Date | null;
   onSelectDate: (date: Date) => void;
+  blockedDates?: { date: string; reason: string; booking_id: string }[];
 }
 
-export function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps) {
+export function PlanCalendar({ checkIn, checkOut, onSelectDate, blockedDates }: CalendarProps) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+
+  const blockedDateSet = useMemo(() => {
+    return new Set(blockedDates?.map((b) => b.date) ?? []);
+  }, [blockedDates]);
 
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
@@ -112,6 +117,9 @@ export function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps)
             );
 
           const isPast = date < today;
+          const dateStr = toDateOnlyString(date);
+          const isBlocked = blockedDateSet.has(dateStr);
+          const isDisabled = isPast || isBlocked;
           const isStart = checkIn ? isSameDay(date, checkIn) : false;
           const isEnd = checkOut ? isSameDay(date, checkOut) : false;
           const inRange = isInRange(date, checkIn, checkOut);
@@ -123,23 +131,32 @@ export function PlanCalendar({ checkIn, checkOut, onSelectDate }: CalendarProps)
               className="flex items-center justify-center"
             >
               <button
-                onClick={() => !isPast && onSelectDate(date)}
-                disabled={isPast}
+                type="button"
+                onClick={() => !isDisabled && onSelectDate(date)}
+                disabled={isDisabled}
                 className={cn(
-                  "flex h-9 w-9 items-center justify-center  text-sm font-medium transition-colors duration-200",
+                  "flex h-9 w-9 items-center justify-center text-sm font-medium transition-colors duration-200",
                   isPast &&
                     "cursor-not-allowed text-[#D1D5DB]",
                   !isPast &&
-                    isSelected &&
-                    "bg-[#1B2A41] text-white shadow-md",
+                    isBlocked &&
+                    !isSelected &&
+                    "cursor-not-allowed pointer-events-none rounded-lg bg-[#F4EBE1] text-[#9CA3AF] line-through opacity-70",
                   !isPast &&
+                    isBlocked &&
+                    isSelected &&
+                    "cursor-not-allowed pointer-events-none rounded-full bg-[#1B2A41] text-white line-through opacity-80",
+                  !isDisabled &&
+                    isSelected &&
+                    "rounded-full bg-[#1B2A41] text-white shadow-md",
+                  !isDisabled &&
                     !isSelected &&
                     inRange &&
-                    "bg-[#E2DCCB] text-[#1B2A41]",
-                  !isPast &&
+                    "rounded-lg bg-[#E2DCCB] text-[#1B2A41]",
+                  !isDisabled &&
                     !isSelected &&
                     !inRange &&
-                    "cursor-pointer text-[#374151] hover:bg-[#F3F4F6]"
+                    "cursor-pointer rounded-full text-[#374151] hover:bg-[#F3F4F6]"
                 )}
               >
                 {date.getDate()}

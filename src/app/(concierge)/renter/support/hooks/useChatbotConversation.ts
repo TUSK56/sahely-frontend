@@ -101,22 +101,27 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
   // Map API conversations to sidebar threads
   const updateSidebarThreads = useCallback(
     (convs: ChatbotConversation[], firstMessagesMap: Record<string, string> = {}) => {
-      const threads: InquiryThread[] = convs.map((conv) => {
-        let titleText = firstMessagesMap[conv.id] || conv.title || conv.lastMessage;
-        if (!titleText || !titleText.trim()) {
-          const dateLabel = new Date(conv.createdAt).toLocaleDateString();
-          titleText = `Conversation (${dateLabel})`;
-        } else {
-          titleText = truncate(titleText.trim(), 40);
-        }
+      const threads: InquiryThread[] = convs
+        .map((conv) => {
+          const convId = resolveChatbotConversationId(conv) || conv.id;
+          if (!convId) return null;
 
-        return {
-          id: conv.id,
-          title: titleText,
-          timeLabel: formatRelativeTime(conv.createdAt),
-          unreadCount: conv.userUnreadCount || 0,
-        };
-      });
+          let titleText = firstMessagesMap[convId] || conv.title || conv.lastMessage;
+          if (!titleText || !titleText.trim()) {
+            const dateLabel = conv.createdAt ? new Date(conv.createdAt).toLocaleDateString() : "Recent";
+            titleText = `Conversation (${dateLabel})`;
+          } else {
+            titleText = truncate(titleText.trim(), 40);
+          }
+
+          return {
+            id: convId,
+            title: titleText,
+            timeLabel: conv.createdAt ? formatRelativeTime(conv.createdAt) : "Recently",
+            unreadCount: conv.userUnreadCount || 0,
+          };
+        })
+        .filter((t): t is InquiryThread => t !== null);
       setConversations(threads);
     },
     []
@@ -124,18 +129,17 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
 
   // Fetch messages for a specific conversation ID
   const fetchMessagesForConv = useCallback(async (convId: string) => {
+    if (!convId) return "";
     const paginated = await listChatbotMessages(convId, 1, 50);
-    const mapped = paginated.data.map(mapToComponentMessage);
+    const msgList = Array.isArray(paginated?.data) ? paginated.data : [];
+    const mapped = msgList.map(mapToComponentMessage);
     setMessages(mapped);
 
     // Extract first user message for title if needed
-    const firstUserMsg = paginated.data.find(
-      (m) =>
-        m.senderRole === "RENTER" ||
-        m.senderRole === "OWNER" ||
-        m.senderRole === "BROKER" ||
-        m.senderRole === "USER"
-    );
+    const firstUserMsg = msgList.find((m) => {
+      const r = String(m.senderRole || "").toUpperCase();
+      return r === "RENTER" || r === "OWNER" || r === "BROKER" || r === "USER";
+    });
 
     return firstUserMsg?.message || "";
   }, []);
@@ -146,7 +150,11 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
     setError(null);
     try {
       const paginatedConvs = await listChatbotConversations(1, 20);
-      const convList = paginatedConvs.data || [];
+      const convList = Array.isArray(paginatedConvs?.data)
+        ? paginatedConvs.data
+        : Array.isArray(paginatedConvs)
+        ? (paginatedConvs as any)
+        : [];
       setRawConversations(convList);
 
       const count = await getChatbotUnreadCount().catch(() => 0);
@@ -154,12 +162,17 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
 
       if (convList.length > 0) {
         const firstConv = convList[0];
-        setActiveConversationId(firstConv.id);
+        const firstConvId = resolveChatbotConversationId(firstConv) || firstConv.id;
+        if (firstConvId) {
+          setActiveConversationId(firstConvId);
 
-        const firstMsgText = await fetchMessagesForConv(firstConv.id);
-        updateSidebarThreads(convList, { [firstConv.id]: firstMsgText });
+          const firstMsgText = await fetchMessagesForConv(firstConvId);
+          updateSidebarThreads(convList, { [firstConvId]: firstMsgText });
 
-        await markChatbotConversationRead(firstConv.id).catch(() => {});
+          await markChatbotConversationRead(firstConvId).catch(() => {});
+        } else {
+          updateSidebarThreads(convList);
+        }
       } else {
         updateSidebarThreads([]);
         setMessages([
@@ -188,7 +201,7 @@ export function useChatbotConversation(role: "renter" | "owner" | "broker"): Use
 
   // Select an existing conversation thread
   const handleSelectInquiry = async (id: string) => {
-    if (id === activeConversationId) return;
+    if (!id || id === activeConversationId) return;
     setActiveConversationId(id);
     setLoading(true);
     try {
